@@ -483,8 +483,18 @@ dialog::backdrop{background:#000a}
 <script>
 /* ---------- Add to Home screen ---------- */
 (() => {
-  if ("serviceWorker" in navigator && location.protocol !== "file:")
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js?v=20261210c").then(reg => {
+      try { reg.update(); } catch (e) {}
+      if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!sessionStorage.getItem("nfbSwReloaded")) {
+        sessionStorage.setItem("nfbSwReloaded", "1");
+        location.reload();
+      }
+    });
+  }
   const buttons = document.querySelectorAll(".install-btn"), help = document.querySelector(".install-help");
   const ua = navigator.userAgent;
   const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -970,7 +980,7 @@ function openSchoolPortal(school, access, user) {
   sessionStorage.removeItem("nfbSelectedSchoolId");
   sessionStorage.setItem("nfbActiveSchoolId", school.id);
   $("schoolPortalName").textContent = school.name || "School Portal";
-  $("schoolPortalMeta").textContent = "School ID: " + school.id;
+  $("schoolPortalMeta").textContent = "School ID: " + school.id + " · Menu v31";
   const role = (access.role || "school_user").replaceAll("_", " ");
   $("schoolPortalRole").textContent = role.toUpperCase();
   $("schoolUserChip").textContent = (sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || user.displayName || user.email || "School user");
