@@ -1,2 +1,0 @@
-# NafbaseAbj
-Cloud
