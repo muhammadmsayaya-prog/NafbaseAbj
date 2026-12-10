@@ -46,6 +46,7 @@ input:focus{border-color:var(--green)}
 .message{padding:12px;margin-top:14px;border-radius:8px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .success{background:#e3f4e8;color:#004d26;border:1px solid #b9e0c6}.error{background:#fde8e8;color:#9a1414;border:1px solid #f3bcbc}
 .auth-foot{margin-top:18px;text-align:center;font-size:11px;color:var(--muted)}
+.school-step-counter{font-size:12px;font-weight:700;color:var(--green);background:#e9f4ed;border-radius:20px;padding:8px 12px;display:inline-block;margin:0 0 8px}.school-wizard-step .btn{margin-top:18px}.school-wizard-step .link-btn{margin:10px 0 0}.school-wizard-step input{margin-bottom:4px}
 
 /* ---------- dashboard shell ---------- */
 #dashboard{--sbw:276px;min-height:100vh}
@@ -330,23 +331,45 @@ dialog::backdrop{background:#000a}
     <h3>Welcome back</h3>
     <p class="lead" id="loginLead">Sign in to manage NAFBASE SCHOOLS ABJ.</p>
     <form id="loginForm">
-      <div id="schoolLoginFields" class="hidden">
-        <label for="schoolLoginPhone">Phone number</label>
-        <input type="tel" id="schoolLoginPhone" placeholder="Phone number" autocomplete="tel" inputmode="tel">
+      <div id="schoolWizard" class="hidden">
+        <div id="schoolStepCounter" class="school-step-counter">Step 4 of 7</div>
+        <div id="schoolLoginFields">
+          <section class="school-wizard-step" id="schoolStep1">
+            <label for="schoolLoginPhone">Step 4 — Phone number</label>
+            <input type="tel" id="schoolLoginPhone" placeholder="Enter your phone number" autocomplete="tel" inputmode="tel">
+            <button type="button" class="btn" id="schoolNext1">Continue</button>
+          </section>
+          <section class="school-wizard-step hidden" id="schoolStep2">
+            <label for="loginEmail">Step 5 — Choose your email address</label>
+            <input type="email" id="loginEmail" placeholder="Enter an email address you use" autocomplete="email">
+            <button type="button" class="btn" id="schoolNext2">Continue</button>
+            <button type="button" class="link-btn" id="schoolBack2">Back</button>
+          </section>
+          <section class="school-wizard-step hidden" id="schoolStep3">
+            <label for="loginPassword" id="loginPasswordLabel">Step 6 — School Password (given by Admin)</label>
+            <div class="pw">
+              <input type="password" id="loginPassword" placeholder="School Password" autocomplete="off">
+              <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
+            </div>
+            <button type="button" class="btn" id="schoolNext3">Continue</button>
+            <button type="button" class="link-btn" id="schoolBack3">Back</button>
+          </section>
+          <section class="school-wizard-step hidden" id="schoolStep4">
+            <label for="schoolLoginFullName">Step 7 — Your full name</label>
+            <input type="text" id="schoolLoginFullName" placeholder="Enter your full name" autocomplete="name">
+            <button class="btn" id="loginBtn">COMPLETE AND OPEN DASHBOARD</button>
+            <button type="button" class="link-btn" id="schoolBack4">Back</button>
+          </section>
+        </div>
       </div>
-      <label for="loginEmail">Email address</label>
-      <input type="email" id="loginEmail" placeholder="Owner Email Address" autocomplete="username" required>
-      <div id="schoolFullNameField" class="hidden">
-        <label for="schoolLoginFullName">Full name</label>
-        <input type="text" id="schoolLoginFullName" placeholder="Enter your full name" autocomplete="name">
+      <div id="ownerLoginFields">
+        <label for="loginEmailOwner">Email address</label>
+        <input type="email" id="loginEmailOwner" placeholder="Owner Email Address" autocomplete="username" required>
+        <label for="loginPasswordOwner">Password</label>
+        <div class="pw"><input type="password" id="loginPasswordOwner" placeholder="Password" autocomplete="current-password" required></div>
+        <div class="row-end"><button type="button" class="link-btn" id="forgotBtn">Forgot password?</button></div>
+        <button type="button" class="btn" id="ownerLoginBtn">LOGIN TO PLATFORM</button>
       </div>
-      <label for="loginPassword" id="loginPasswordLabel">Password</label>
-      <div class="pw">
-        <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
-        <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
-      </div>
-      <div class="row-end"><button type="button" class="link-btn" id="forgotBtn">Forgot password?</button></div>
-      <button class="btn" id="loginBtn">LOGIN TO PLATFORM</button>
     </form>
     <button type="button" class="btn-outline hidden" id="ownerLoginModeBtn" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid var(--green);border-radius:10px;background:#fff;color:var(--green);font-weight:700;font-size:13px">Platform Owner Login</button>
     <button type="button" class="btn-outline" id="backToLandingBtn" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid var(--green);border-radius:10px;background:#fff;color:var(--green);font-weight:700;font-size:13px">← Back to Portal</button>
@@ -568,39 +591,67 @@ let pendingSchoolProfile = null;
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   const btn = $("loginBtn");
+  if (!selectedSchool) return;
   btn.disabled = true; btn.textContent = "PLEASE WAIT...";
   try {
     const email = $("loginEmail").value.trim().toLowerCase();
     const password = $("loginPassword").value;
-    if (selectedSchool) {
-      const phone = $("schoolLoginPhone").value.trim();
-      const fullName = $("schoolLoginFullName").value.trim();
-      if (!phone || phone.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number.");
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
-      if (fullName.length < 2) throw new Error("Enter your full name.");
-      if (!password) throw new Error("Enter the School Password given by the Admin.");
-      sessionStorage.setItem("nfbSelectedSchoolId", selectedSchool.id);
-      sessionStorage.removeItem("nfbActiveSchoolId");
-      sessionStorage.setItem("nfbLogin", "school");
-      const result = await callSchoolSignIn({ schoolId: selectedSchool.id, phone, email, fullName, schoolPassword: password });
-      await signInWithCustomToken(auth, result.data.customToken);
-      showMessage($("loginMessage"), "School access confirmed. Opening your dashboard...", "success");
-    } else {
-      pendingSchoolProfile = null;
-      sessionStorage.removeItem("nfbSelectedSchoolId");
-      sessionStorage.removeItem("nfbActiveSchoolId");
-      sessionStorage.setItem("nfbLogin", "1");
-      await signInWithEmailAndPassword(auth, email, password);
-      showMessage($("loginMessage"), "Login successful. Checking account...", "success");
-    }
+    const phone = $("schoolLoginPhone").value.trim();
+    const fullName = $("schoolLoginFullName").value.trim();
+    if (!phone || phone.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+    if (!password) throw new Error("Enter the School Password given by the Admin.");
+    if (fullName.length < 2) throw new Error("Enter your full name.");
+    sessionStorage.setItem("nfbSelectedSchoolId", selectedSchool.id);
+    sessionStorage.removeItem("nfbActiveSchoolId");
+    sessionStorage.setItem("nfbLogin", "school");
+    const result = await callSchoolSignIn({ schoolId: selectedSchool.id, phone, email, fullName, schoolPassword: password });
+    if (!result || !result.data || !result.data.customToken) throw new Error("The school login service did not return a valid login session. Please contact the Platform Admin.");
+    await signInWithCustomToken(auth, result.data.customToken);
+    showMessage($("loginMessage"), "Successful. Opening your school dashboard...", "success");
   } catch (error) {
     pendingSchoolProfile = null;
     sessionStorage.removeItem("nfbLogin");
-    showMessage($("loginMessage"), error.code ? friendlyAuthError(error) : (error.message || "School sign-in failed."), "error");
+    const code = error && error.code || "";
+    let message = error && error.message || "School sign-in failed.";
+    if (code === "functions/internal" || code === "internal") message = "The School Password was submitted, but Firebase's school-login service failed. This is a server-side Cloud Function error, not a wrong password. The schoolSignIn function must be checked and updated in Firebase Functions Logs.";
+    else if (code === "functions/unauthenticated") message = "The school login service could not create a login session. Please try again or contact the Platform Admin.";
+    showMessage($("loginMessage"), message, "error");
   } finally {
-    btn.disabled = false; btn.textContent = selectedSchool ? "PROCEED TO DASHBOARD" : "LOGIN TO PLATFORM";
+    btn.disabled = false; btn.textContent = "COMPLETE AND OPEN DASHBOARD";
   }
 });
+
+$("ownerLoginBtn").addEventListener("click", async () => {
+  const email = $("loginEmailOwner").value.trim().toLowerCase();
+  const password = $("loginPasswordOwner").value;
+  if (!email || !password) { showMessage($("loginMessage"), "Enter the owner email and password.", "error"); return; }
+  try {
+    sessionStorage.removeItem("nfbSelectedSchoolId"); sessionStorage.removeItem("nfbActiveSchoolId"); sessionStorage.setItem("nfbLogin", "1");
+    await signInWithEmailAndPassword(auth, email, password);
+    showMessage($("loginMessage"), "Login successful. Checking account...", "success");
+  } catch (error) { sessionStorage.removeItem("nfbLogin"); showMessage($("loginMessage"), friendlyAuthError(error), "error"); }
+});
+function setSchoolWizardStep(step) {
+  for (let i=1;i<=4;i++) $("schoolStep"+i).classList.toggle("hidden", i !== step);
+  // The first three screens are Welcome, Organization, and Confirmation.
+  // The school-user details therefore continue as Steps 4 through 7.
+  $("schoolStepCounter").textContent = "Step " + (step + 3) + " of 7";
+}
+function schoolStepNext(step, inputId, message) {
+  const input = $(inputId), value = input.value.trim();
+  if (!value) { showMessage($("loginMessage"), message, "error"); input.focus(); return; }
+  if (inputId === "schoolLoginPhone" && value.replace(/\D/g, "").length < 7) { showMessage($("loginMessage"), "Enter a valid phone number.", "error"); input.focus(); return; }
+  if (inputId === "loginEmail" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { showMessage($("loginMessage"), "Enter a valid email address.", "error"); input.focus(); return; }
+  setSchoolWizardStep(step+1); $("loginMessage").replaceChildren();
+}
+$("schoolNext1").addEventListener("click",()=>schoolStepNext(1,"schoolLoginPhone","Enter your phone number."));
+$("schoolNext2").addEventListener("click",()=>schoolStepNext(2,"loginEmail","Enter a valid email address."));
+$("schoolNext3").addEventListener("click",()=>schoolStepNext(3,"loginPassword","Enter the School Password given by the Admin."));
+$("schoolBack2").addEventListener("click",()=>setSchoolWizardStep(1));
+$("schoolBack3").addEventListener("click",()=>setSchoolWizardStep(2));
+$("schoolBack4").addEventListener("click",()=>setSchoolWizardStep(3));
+
 
 let pendingNotice = "";
 let selectedSchool = null, schoolSession = null;
@@ -608,18 +659,17 @@ function setLoginMode(mode, school) {
   selectedSchool = mode === "school" ? school : null;
   $("loginModePill").textContent = selectedSchool ? selectedSchool.name : "Platform Owner";
   $("loginLead").textContent = selectedSchool
-    ? "Enter your phone number, choose any email you own, enter your full name, then use the School Password set by the Admin."
+    ? "Enter your details in order. The School Password supplied by the Admin is the only school credential."
     : "Sign in to manage NAFBASE SCHOOLS ABJ.";
-  $("loginEmail").placeholder = selectedSchool ? "Your personal email address" : "Owner Email Address";
-  $("loginPasswordLabel").textContent = selectedSchool ? "School Password (given by Admin)" : "Password";
-  $("loginPassword").placeholder = selectedSchool ? "School Password" : "Password";
-  $("schoolLoginFields").classList.toggle("hidden", !selectedSchool);
-  $("schoolFullNameField").classList.toggle("hidden", !selectedSchool);
+  $("schoolWizard").classList.toggle("hidden", !selectedSchool);
+  $("ownerLoginFields").classList.toggle("hidden", !!selectedSchool);
+  $("loginEmail").required = !!selectedSchool;
+  $("loginPassword").required = !!selectedSchool;
   $("schoolLoginPhone").required = !!selectedSchool;
   $("schoolLoginFullName").required = !!selectedSchool;
   $("forgotBtn").classList.toggle("hidden", !!selectedSchool);
-  $("loginBtn").textContent = selectedSchool ? "PROCEED TO DASHBOARD" : "LOGIN TO PLATFORM";
   $("ownerLoginModeBtn").classList.toggle("hidden", !selectedSchool);
+  if (selectedSchool) setSchoolWizardStep(1);
   $("loginMessage").replaceChildren();
 }
 async function rejectSession(text) {
@@ -1142,7 +1192,7 @@ $("pwToggle").addEventListener("click", () => {
   $("pwToggle").setAttribute("aria-label", show ? "Hide password" : "Show password");
 });
 $("forgotBtn").addEventListener("click", async () => {
-  const email = $("loginEmail").value.trim().toLowerCase();
+  const email = (selectedSchool ? $("loginEmail").value : $("loginEmailOwner").value).trim().toLowerCase();
   if (!email) { showMessage($("loginMessage"), "Enter your email address above first, then choose Forgot password.", "error"); return; }
   try { await sendPasswordResetEmail(auth, email); } catch (error) { /* same message either way, so account existence is not revealed */ }
   showMessage($("loginMessage"), "If an account exists for " + email + ", a password reset link has been sent to it.", "success");
