@@ -1241,6 +1241,20 @@ function cleanSchoolFields(values) {
     ownerEmail: (values.ownerEmail || "").trim().toLowerCase()
   };
 }
+// School passwords are generated consistently from the school name.
+// Example: "Madrasatu Sabeelil-huda A-lislamiyyah" -> "Sabeelilhudaabj".
+function generatedSchoolPassword(schoolName) {
+  let base = String(schoolName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  base = base.replace(/\bmadrasatu\b/gi, " ").replace(/\bmadrasa\b/gi, " ");
+  base = base.replace(/\ba[\s-]*l[\s-]*islamiyyah\b/gi, " ")
+    .replace(/\bal[\s-]*islamiyyah\b/gi, " ")
+    .replace(/\bislamiyyah\b/gi, " ").replace(/\bislamiyya\b/gi, " ");
+  base = base.replace(/[^a-z0-9]/gi, "");
+  if (!base) base = "School";
+  base = base.charAt(0).toUpperCase() + base.slice(1);
+  if (base.length < 5) base += "School";
+  return base.slice(0, 125) + "abj";
+}
 async function registerSchool(values) {
   let id = "";
   for (let i = 0; i < 6; i++) {
@@ -1263,8 +1277,18 @@ async function registerSchool(values) {
   }
   batch.set(doc(collection(db, "auditLogs")), auditEntry("school.created", "Registered school", school));
   await batch.commit();
+  const schoolPassword = generatedSchoolPassword(values.name);
+  try {
+    // Store only a server-side password hash; never write the plain password to Firestore.
+    await callSetSchoolPassword({ schoolId: id, schoolPassword });
+  } catch (error) {
+    const detail = schoolAdminActionError(error, "Creating the School Password");
+    const partial = new Error("The school was registered (School ID: " + id + "), but its automatic School Password could not be saved. " + detail + " Use the Set School Password action to retry.");
+    partial.schoolCreated = true;
+    throw partial;
+  }
   try { await loadSchools(); } catch (refreshError) { /* cache refreshes on the next list load */ }
-  return id;
+  return { id, schoolPassword };
 }
 async function updateSchoolInfo(school, values) {
   const batch = writeBatch(db);
@@ -1486,9 +1510,9 @@ function schoolForm(school, item) {
     try {
       if (editing) { await updateSchoolInfo(school, values); toast("School information saved."); renderLive(PAGES[currentPageKey]); }
       else {
-        const id = await registerSchool(values);
-        showMessage(message, "School registered. Its School ID is " + id + ".", "success");
-        toast("School registered: " + id);
+        const created = await registerSchool(values);
+        showMessage(message, "School registered successfully.\nSchool ID: " + created.id + "\nSchool Password: " + created.schoolPassword + "\nGive this password to the school. Keep it private.", "success");
+        toast("School registered and its School Password was created automatically.");
         form.reset(); form.elements.state.value = "FCT Abuja";
       }
     } catch (error) { showMessage(message, explain(error), "error"); }
