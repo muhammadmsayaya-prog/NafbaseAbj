@@ -535,8 +535,7 @@ dialog::backdrop{background:#000a}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signInWithCustomToken, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where, deleteDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -552,9 +551,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const functions = getFunctions(app, "us-central1");
-const callSchoolSignIn = httpsCallable(functions, "schoolSignIn");
-const callDeleteSchool = httpsCallable(functions, "deleteSchoolPermanently");
+// School login uses Firebase Auth only (no Cloud Functions).
+// Optional: deleteSchoolPermanently is handled client-side by the Platform Owner where rules allow.
 
 const $ = id => document.getElementById(id);
 const loading = $("loading"), landingPage = $("landingPage"), loginPage = $("loginPage"), activationPage = $("activationPage"), dashboard = $("dashboard");
@@ -617,20 +615,49 @@ $("loginForm").addEventListener("submit", async event => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
     if (!password) throw new Error("Enter the School Password given by the Admin.");
     if (fullName.length < 2) throw new Error("Enter your full name.");
+    if (selectedSchool.status && selectedSchool.status !== "active") {
+      throw new Error("This school is not active. Contact the Platform Owner.");
+    }
+
+    // Resolve the Firebase Auth email created when the Platform Owner set the School Password.
+    let loginEmail = "";
+    try {
+      const dirSnap = await getDoc(doc(db, "schoolDirectory", selectedSchool.id));
+      if (dirSnap.exists() && dirSnap.data().authLoginEmail) loginEmail = String(dirSnap.data().authLoginEmail).trim().toLowerCase();
+    } catch (e) { /* directory is public; ignore */ }
+    if (!loginEmail) {
+      try {
+        const credSnap = await getDoc(doc(db, "schoolCredentials", selectedSchool.id));
+        if (credSnap.exists() && credSnap.data().authLoginEmail) loginEmail = String(credSnap.data().authLoginEmail).trim().toLowerCase();
+      } catch (e) { /* may be blocked by rules if not published yet */ }
+    }
+    if (!loginEmail) {
+      throw new Error("This school has no login password set yet. Ask the Platform Owner to open the school list and use Set School Password.");
+    }
+
     sessionStorage.setItem("nfbSelectedSchoolId", selectedSchool.id);
-    sessionStorage.removeItem("nfbActiveSchoolId");
+    sessionStorage.setItem("nfbActiveSchoolId", selectedSchool.id);
     sessionStorage.setItem("nfbLogin", "school");
-    const result = await callSchoolSignIn({ schoolId: selectedSchool.id, phone, email, fullName, schoolPassword: password });
-    if (!result || !result.data || !result.data.customToken) throw new Error("The school login service did not return a valid login session. Please contact the Platform Admin.");
-    await signInWithCustomToken(auth, result.data.customToken);
+    sessionStorage.setItem("nfbSchoolDisplayName", fullName);
+    sessionStorage.setItem("nfbSchoolDisplayPhone", phone);
+    sessionStorage.setItem("nfbSchoolDisplayEmail", email);
+
+    try {
+      await signInWithEmailAndPassword(auth, loginEmail, password);
+    } catch (authErr) {
+      const code = (authErr && authErr.code) || "";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-email") {
+        throw new Error("The School Password is not correct, or the password has not been set for this school. Ask the Platform Owner to use Set School Password.");
+      }
+      if (code === "auth/too-many-requests") throw new Error("Too many attempts. Wait a few minutes and try again.");
+      if (code === "auth/network-request-failed") throw new Error("No internet connection. Check your network and try again.");
+      throw authErr;
+    }
     showMessage($("loginMessage"), "Successful. Opening your school dashboard...", "success");
   } catch (error) {
     pendingSchoolProfile = null;
     sessionStorage.removeItem("nfbLogin");
-    const code = error && error.code || "";
-    let message = error && error.message || "School sign-in failed.";
-    if (code === "functions/internal" || code === "internal") message = "The School Password was submitted, but Firebase's school-login service failed. This is a server-side Cloud Function error, not a wrong password. The schoolSignIn function must be checked and updated in Firebase Functions Logs.";
-    else if (code === "functions/unauthenticated") message = "The school login service could not create a login session. Please try again or contact the Platform Admin.";
+    const message = (error && error.message) || "School sign-in failed.";
     showMessage($("loginMessage"), message, "error");
   } finally {
     btn.disabled = false; btn.textContent = "COMPLETE AND OPEN DASHBOARD";
@@ -712,12 +739,30 @@ onAuthStateChanged(auth, async user => {
     }
     if (selectedSchoolId) {
       const emailKey = (currentUser.email || "").trim().toLowerCase();
-      const lookupSnap = await getDoc(doc(db, "userLookup", emailKey));
-      if (!lookupSnap.exists()) { await rejectSession("This email is not linked to an active school account. Contact your School Administrator."); return; }
+      // schoolSignIn writes userLookup just before returning the token; retry briefly if the first read is empty.
+      let lookupSnap = await getDoc(doc(db, "userLookup", emailKey));
+      if (!lookupSnap.exists()) {
+        await new Promise(r => setTimeout(r, 800));
+        lookupSnap = await getDoc(doc(db, "userLookup", emailKey));
+      }
+      if (!lookupSnap.exists()) {
+        await rejectSession("Login succeeded, but this school login is not linked yet. Ask the Platform Owner to use Set School Password for this school, then try again.");
+        return;
+      }
       const access = lookupSnap.data();
-      if (access.schoolId !== selectedSchoolId || access.status !== "active") { await rejectSession("This email is not authorized for the selected school, or the account is inactive."); return; }
+      if (access.schoolId !== selectedSchoolId) {
+        await rejectSession("This email is linked to a different school. Use the email registered for the school you selected.");
+        return;
+      }
+      if (access.status !== "active") {
+        await rejectSession("This school account is inactive or suspended. Contact your School Administrator.");
+        return;
+      }
       const schoolSnap = await getDoc(doc(db, "schools", selectedSchoolId));
-      if (!schoolSnap.exists() || schoolSnap.data().status !== "active") { await rejectSession("This school profile is unavailable or inactive."); return; }
+      if (!schoolSnap.exists() || schoolSnap.data().status !== "active") {
+        await rejectSession("This school profile is unavailable or inactive.");
+        return;
+      }
       const memberProfileSnap = await getDoc(doc(db, "schools", selectedSchoolId, "memberProfiles", currentUser.uid));
       if (memberProfileSnap.exists()) {
         const memberProfile = memberProfileSnap.data();
@@ -793,7 +838,7 @@ function openSchoolPortal(school, access, user) {
   $("schoolPortalMeta").textContent = "School ID: " + school.id;
   const role = (access.role || "school_user").replaceAll("_", " ");
   $("schoolPortalRole").textContent = role.toUpperCase();
-  $("schoolUserChip").textContent = access.displayName || user.displayName || user.email || "School user";
+  $("schoolUserChip").textContent = (sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || user.displayName || user.email || "School user");
   const nav=$("schoolNav");
   nav.replaceChildren(...SCHOOL_WORKSPACES.map(item=>el("button",{type:"button",class:item.id==="overview"?"active":"",text:item.label,onclick:()=>openSchoolWorkspace(item.id)})));
   $("schoolMenuToggle").onclick=()=>$("schoolPortal").classList.toggle("menu-open");
@@ -1566,11 +1611,33 @@ async function saveSchoolPasswordDirect(schoolId, schoolPassword, schoolName) {
   if (!window.crypto || !crypto.subtle) throw new Error("Secure password hashing is unavailable in this browser. Open NAFBASE using HTTPS in an updated browser.");
   const plain = String(schoolPassword || "");
   if (plain.length < 8 || plain.length > 128) throw new Error("School Password must be between 8 and 128 characters.");
+
+  // Unique Auth email per password set so we can create a fresh Firebase Auth user without Cloud Functions.
+  const version = Date.now().toString(36);
+  const authLoginEmail = ("school." + schoolId + "." + version + "@nafbase-schools.local").toLowerCase();
+
+  // Secondary Auth app: create the school login user without signing the Platform Owner out.
+  const helperApp = initializeApp(firebaseConfig, "schoolPassHelper" + version);
+  const helperAuth = getAuth(helperApp);
+  try {
+    await createUserWithEmailAndPassword(helperAuth, authLoginEmail, plain);
+    try { await signOut(helperAuth); } catch (e) { /* ignore */ }
+  } catch (authErr) {
+    const code = (authErr && authErr.code) || "";
+    if (code === "auth/email-already-in-use") {
+      throw new Error("Could not create a fresh school login account. Try Set School Password again.");
+    }
+    if (code === "auth/weak-password") throw new Error("School Password is too weak. Use at least 8 characters.");
+    if (code === "auth/operation-not-allowed") {
+      throw new Error("Email/Password sign-in is disabled in Firebase Authentication. Enable it in Firebase Console → Authentication → Sign-in method.");
+    }
+    throw new Error((authErr && authErr.message) || "Could not create the school login account.");
+  }
+
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", encoder.encode(plain), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, key, 256);
-  // Safe base64 (no stack spread) so salt is always 24 chars and hash always 44 chars for the rules.
   const toBase64 = bytes => {
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     let s = "";
@@ -1581,15 +1648,36 @@ async function saveSchoolPasswordDirect(schoolId, schoolPassword, schoolName) {
   const hashB64 = toBase64(bits);
   if (saltB64.length !== 24) throw new Error("Password salt encoding failed. Try again in a different browser.");
   if (hashB64.length !== 44) throw new Error("Password hash encoding failed. Try again in a different browser.");
+
   const batch = writeBatch(db);
   batch.set(doc(db, "schoolCredentials", schoolId), {
     schoolId,
+    authLoginEmail,
     salt: saltB64,
     passwordHash: hashB64,
     algorithm: "pbkdf2-sha256",
     iterations: 310000,
     updatedAt: serverTimestamp(),
     updatedBy: currentOwner.uid
+  });
+  // Public directory field so school login can find the Auth email before sign-in.
+  batch.set(doc(db, "schoolDirectory", schoolId), {
+    schoolId,
+    authLoginEmail,
+    name: schoolName || "",
+    nameLower: String(schoolName || "").toLowerCase()
+  }, { merge: true });
+  batch.set(doc(db, "schools", schoolId), { authLoginEmail, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid }, { merge: true });
+  // Link the school Auth email so onAuthStateChanged can open the school portal.
+  batch.set(doc(db, "userLookup", authLoginEmail), {
+    email: authLoginEmail,
+    schoolId,
+    schoolName: schoolName || "",
+    role: "school_staff",
+    status: "active",
+    permissions: ["school.read", "school.write", "school.manage"],
+    linkedAt: serverTimestamp(),
+    linkedBy: currentOwner.uid
   });
   batch.set(doc(collection(db, "auditLogs")), {
     action: "school.password.set",
@@ -1780,16 +1868,36 @@ async function setSchoolPasswordFromAdmin(school, item) {
 }
 async function deleteSchoolFromAdmin(school, item) {
   const ok = await confirmDialog("Delete school permanently?",
-    "This will permanently delete " + school.name + ", its school profile, all records in its school database path, public school-list entry, school login mapping and school user records. This cannot be undone.",
+    "This will permanently delete " + school.name + ", its school profile, public school-list entry, school login credentials and linked lookup. Nested school records may remain until cleaned. This cannot be undone.",
     "Delete Permanently", true);
   if (!ok) return;
   try {
-    await callDeleteSchool({ schoolId: school.id });
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "schools", school.id));
+    batch.delete(doc(db, "schoolDirectory", school.id));
+    batch.delete(doc(db, "schoolCredentials", school.id));
+    if (school.authLoginEmail) batch.delete(doc(db, "userLookup", String(school.authLoginEmail).toLowerCase()));
+    if (school.ownerEmail) {
+      const lr = doc(db, "userLookup", String(school.ownerEmail).trim().toLowerCase());
+      const ls = await getDoc(lr);
+      if (ls.exists() && ls.data().schoolId === school.id) batch.delete(lr);
+    }
+    batch.set(doc(collection(db, "auditLogs")), {
+      action: "school.deleted",
+      label: "Deleted school permanently",
+      targetType: "school",
+      targetId: school.id,
+      targetName: school.name || school.id,
+      byUid: currentOwner.uid,
+      byName: currentOwner.displayName || currentOwner.email || "Platform Admin",
+      at: serverTimestamp()
+    });
+    await batch.commit();
     schools = schools.filter(x => x.id !== school.id);
-    toast(school.name + " and its school data have been permanently deleted.");
+    toast(school.name + " has been permanently deleted.");
     await loadOrgList();
     renderSchoolList(item, renderToken);
-  } catch (error) { toast(schoolAdminActionError(error, "Deleting the school"), "error"); }
+  } catch (error) { toast(explain(error), "error"); }
 }
 
 async function changeStatus(s, action, item, btn) {
@@ -1862,7 +1970,7 @@ function schoolForm(school, item) {
       if (editing) { await updateSchoolInfo(school, values); toast("School information saved."); renderLive(PAGES[currentPageKey]); }
       else {
         const created = await registerSchool(values);
-        showMessage(message, "School registered successfully.\nSchool ID: " + created.id + "\nSchool Password: " + created.schoolPassword + "\nGive this exact password to the school for the School Login screen. Keep it private. If login still fails after using this password, the schoolSignIn Cloud Function must be checked in Firebase.", "success");
+        showMessage(message, "School registered successfully.\nSchool ID: " + created.id + "\nSchool Password: " + created.schoolPassword + "\nGive this exact password to the school for the School Login screen. Keep it private. Give this exact password to the school for School Login. If login fails, use Set School Password again.", "success");
         toast("School registered and its School Password was created automatically.");
         form.reset(); form.elements.state.value = "FCT Abuja";
       }
@@ -3724,7 +3832,11 @@ function security() {
 }
 
 /* ----- public school directory (safe fields only) ----- */
-const directoryData = (id, s) => ({ schoolId: id, name: s.name || "", nameLower: s.nameLower || (s.name || "").toLowerCase(), state: s.state || "", type: s.type || "", status: s.status || "active" });
+const directoryData = (id, s) => {
+  const row = { schoolId: id, name: s.name || "", nameLower: s.nameLower || (s.name || "").toLowerCase(), state: s.state || "", type: s.type || "", status: s.status || "active" };
+  if (s.authLoginEmail) row.authLoginEmail = String(s.authLoginEmail).toLowerCase();
+  return row;
+};
 async function syncDirectory() {
   const [list, shown] = await Promise.all([loadSchools(), readAll("schoolDirectory")]);
   const have = new Map(shown.map(d => [d.id, d]));
