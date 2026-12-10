@@ -1123,6 +1123,153 @@ const MENU = [
     L("Event Announcements", "ops", { ent: "announcements", hint: "Announcements about events, as draft or published." }),
     L("Events Reports", "ops-report", { mod: "events", hint: "Printable events and activities reports." })
   ], "Events, sports, clubs and excursions."),
+  group("admissions", "Admission & Enrolment", "users",
+    "Online applications, review, approval, admission numbers and student registration. Choose a school at the top of each page.", [
+    L("Admissions Dashboard", "ops-dash", { mod: "admissions", hint: "Applications waiting and recent admissions." }),
+    L("Admission Applications", "ops", { ent: "applications", hint: "All admission applications for the selected school." }),
+    L("Review Applications", "ops", { ent: "applications", filter: "pending", hint: "Applications waiting for review." }),
+    L("Approve / Reject Admission", "ops", { ent: "applications", hint: "Open an application to approve or reject it." }),
+    L("Applicant Records", "ops", { ent: "applicants", hint: "People who applied to join the school." }),
+    L("Student Registration", "ops", { ent: "students", hint: "Register a new student after admission is approved." }),
+    L("Student Transfer In", "ops", { ent: "transfers", hint: "Students transferring into this school." }),
+    L("Admission History", "ops", { ent: "admissionHistory", hint: "Past admission decisions and letters issued." }),
+    L("Admission Reports", "ops-report", { mod: "admissions", hint: "Printable admission reports." })
+  ], "Applications, approval and registration."),
+  group("students", "Student Management", "users",
+    "All students, profiles, categories, promotion, suspension, withdrawal and medical records. Choose a school at the top of each page.", [
+    L("Students Dashboard", "ops-dash", { mod: "students", hint: "Population by class and status." }),
+    L("All Students", "ops", { ent: "students", hint: "Every student in the selected school." }),
+    L("Register New Student", "ops", { ent: "students", hint: "Add a student record." }),
+    L("Student Profiles", "ops", { ent: "students", hint: "Open View on a student for the full profile." }),
+    L("Student Categories", "ops", { ent: "studentCategories", hint: "Boarding, day, scholarship and other categories." }),
+    L("Student Promotion", "ops", { ent: "promotions", hint: "Promote students to the next class." }),
+    L("Student Repetition", "ops", { ent: "repetitions", hint: "Students repeating a class." }),
+    L("Student Suspension", "ops", { ent: "suspensions", hint: "Suspended students and return dates." }),
+    L("Student Withdrawal", "ops", { ent: "withdrawals", hint: "Students who left the school." }),
+    L("Graduated Students", "ops", { ent: "graduates", hint: "Students who completed their programme." }),
+    L("Transferred Students", "ops", { ent: "transfers", hint: "Students who transferred out or in." }),
+    L("Student Medical Info", "ops", { ent: "medical", hint: "Medical and emergency contacts." }),
+    L("Student Documents", "ops", { ent: "studentDocs", hint: "Uploaded student documents." }),
+    L("Student Reports", "ops-report", { mod: "students", hint: "Printable student reports." })
+  ], "Students, promotion and records."),
+  group("staff", "Staff & Human Resources", "admin",
+    "Teaching and non-teaching staff, departments, leave, payroll records and performance. Choose a school at the top of each page.", [
+    L("Staff Dashboard", "ops-dash", { mod: "staff", hint: "Headcount and open leave." }),
+    L("All Staff", "ops", { ent: "staff", hint: "Every staff member in the selected school." }),
+    L("Register New Staff", "ops", { ent: "staff", hint: "Add a staff record." }),
+    L("Teaching Staff", "ops", { ent: "staff", filter: "teaching", hint: "Teachers only." }),
+    L("Non-Teaching Staff", "ops", { ent: "staff", filter: "non_teaching", hint: "Admin, support and other staff." }),
+    L("Staff Departments", "ops", { ent: "departments", hint: "Departments and units." }),
+    L("Staff Designations", "ops", { ent: "designations", hint: "Job titles used in the school." }),
+    L("Staff Attendance", "ops", { ent: "staffAttendance", hint: "Daily staff attendance." }),
+    L("Staff Leave", "ops", { ent: "leave", hint: "Leave requests and approvals." }),
+    L("Staff Payroll Records", "ops", { ent: "payroll", hint: "Salary and payroll notes (not a full payroll system)." }),
+    L("Staff Performance", "ops", { ent: "performance", hint: "Appraisal records." }),
+    L("Staff Reports", "ops-report", { mod: "staff", hint: "Printable staff reports." })
+  ], "Staff records, leave and performance."),
+  group("parents", "Parents & Guardians", "user",
+    "Parent profiles, links to students and meeting records. Choose a school at the top of each page.", [
+    L("Parents Dashboard", "ops-dash", { mod: "parents", hint: "Linked parents and contacts." }),
+    L("All Parents", "ops", { ent: "parents", hint: "Every parent or guardian on record." }),
+    L("Register Parent", "ops", { ent: "parents", hint: "Add a parent or guardian." }),
+    L("Link Parent to Student", "ops", { ent: "parentLinks", hint: "Connect a parent to one or more students." }),
+    L("Parent Meetings", "ops", { ent: "parentMeetings", hint: "PTA and individual meeting notes." }),
+    L("Parent Reports", "ops-report", { mod: "parents", hint: "Printable parent reports." })
+  ], "Parents, links and meetings."),
+  group("classes", "Classes & Arms", "school",
+    "Classes, arms, capacity, class teachers and class lists. Choose a school at the top of each page.", [
+    L("Classes Dashboard", "ops-dash", { mod: "classes", hint: "Classes, arms and capacity." }),
+    L("All Classes", "ops", { ent: "classes", hint: "Nursery, primary and secondary classes." }),
+    L("Class Arms", "ops", { ent: "arms", hint: "Arms such as A, B, C under each class." }),
+    L("Assign Class Teachers", "ops", { ent: "classTeachers", hint: "Form masters and class teachers." }),
+    L("Class Lists", "ops", { ent: "classLists", hint: "Students in each class arm." }),
+    L("Class Reports", "ops-report", { mod: "classes", hint: "Printable class reports." })
+  ], "Classes, arms and teachers."),
+  group("subjects", "Subject Management", "receipt",
+    "Subjects, assignment to classes and subject teachers. Choose a school at the top of each page.", [
+    L("Subjects Dashboard", "ops-dash", { mod: "subjects", hint: "Subjects and assignments." }),
+    L("All Subjects", "ops", { ent: "subjects", hint: "Create and edit subjects." }),
+    L("Assign Subjects to Classes", "ops", { ent: "classSubjects", hint: "Which subjects each class offers." }),
+    L("Subject Teachers", "ops", { ent: "subjectTeachers", hint: "Who teaches each subject in a class." }),
+    L("Subject Combinations", "ops", { ent: "combinations", hint: "Science, arts and commercial combinations." }),
+    L("Subject Reports", "ops-report", { mod: "subjects", hint: "Printable subject reports." })
+  ], "Subjects and teachers."),
+  group("academic", "Academic Sessions & Terms", "calendar",
+    "Sessions, terms, current session and academic calendar. Choose a school at the top of each page.", [
+    L("Academic Dashboard", "ops-dash", { mod: "academic", hint: "Current session and term." }),
+    L("Academic Sessions", "ops", { ent: "sessions", hint: "Create and close academic sessions." }),
+    L("Terms", "ops", { ent: "terms", hint: "First, second and third terms." }),
+    L("Academic Calendar", "ops", { ent: "academicCalendar", hint: "Important academic dates." }),
+    L("Session Reports", "ops-report", { mod: "academic", hint: "Printable session reports." })
+  ], "Sessions and terms."),
+  group("timetable", "Timetable Management", "calendar",
+    "Class, teacher and examination timetables. Choose a school at the top of each page.", [
+    L("Timetable Dashboard", "ops-dash", { mod: "timetable", hint: "Published timetables." }),
+    L("Class Timetables", "ops", { ent: "classTimetables", hint: "Weekly class timetables." }),
+    L("Teacher Timetables", "ops", { ent: "teacherTimetables", hint: "Each teacher's periods." }),
+    L("Examination Timetable", "ops", { ent: "examTimetables", hint: "Exam dates and venues." }),
+    L("Timetable Reports", "ops-report", { mod: "timetable", hint: "Printable timetables." })
+  ], "Class and exam timetables."),
+  group("attendance", "Attendance Management", "users",
+    "Student and staff attendance, summaries and history. Choose a school at the top of each page.", [
+    L("Attendance Dashboard", "ops-dash", { mod: "attendance", hint: "Today's attendance snapshot." }),
+    L("Student Attendance", "ops", { ent: "studentAttendance", hint: "Daily student attendance by class." }),
+    L("Staff Attendance", "ops", { ent: "staffAttendance", hint: "Daily staff attendance." }),
+    L("Attendance History", "ops", { ent: "studentAttendance", hint: "Search past attendance records." }),
+    L("Attendance Reports", "ops-report", { mod: "attendance", hint: "Printable attendance reports." })
+  ], "Daily attendance records."),
+  group("examinations", "Examination & Assessment", "chart",
+    "CA, terminal exams, marks entry and verification. Choose a school at the top of each page.", [
+    L("Exams Dashboard", "ops-dash", { mod: "examinations", hint: "Open assessments and marks status." }),
+    L("Examination Setup", "ops", { ent: "examSetup", hint: "Create an examination or assessment period." }),
+    L("Continuous Assessment", "ops", { ent: "caMarks", hint: "CA 1, CA 2 and class tests." }),
+    L("Terminal Examinations", "ops", { ent: "examMarks", hint: "End-of-term examination marks." }),
+    L("Marks Entry", "ops", { ent: "examMarks", hint: "Enter or edit marks." }),
+    L("Marks Verification", "ops", { ent: "marksVerification", hint: "Verify and approve entered marks." }),
+    L("Examination Reports", "ops-report", { mod: "examinations", hint: "Printable examination reports." })
+  ], "CA, exams and marks."),
+  group("results", "Results & Report Cards", "chart",
+    "Totals, grades, positions, report cards and transcripts. Choose a school at the top of each page.", [
+    L("Results Dashboard", "ops-dash", { mod: "results", hint: "Published and locked results." }),
+    L("Compile Results", "ops", { ent: "resultSheets", hint: "Totals, grades, averages and positions." }),
+    L("Publish Results", "ops", { ent: "resultSheets", hint: "Approve and publish class results." }),
+    L("Report Cards", "ops", { ent: "reportCards", hint: "Generate student report cards." }),
+    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets." }),
+    L("Academic Transcripts", "ops", { ent: "transcripts", hint: "Multi-session transcripts." }),
+    L("Results Reports", "ops-report", { mod: "results", hint: "Printable results reports." })
+  ], "Results and report cards."),
+  group("fees", "School Fees & Finance", "card",
+    "Fee structures, invoices, payments, outstanding fees and basic financial records. Choose a school at the top of each page.", [
+    L("Fees Dashboard", "ops-dash", { mod: "fees", hint: "Collected and outstanding this term." }),
+    L("Fee Categories", "ops", { ent: "feeCategories", hint: "Tuition, PTA, boarding and other fee types." }),
+    L("Fee Structure", "ops", { ent: "feeStructure", hint: "Amounts by class and term." }),
+    L("Student Fee Accounts", "ops", { ent: "feeAccounts", hint: "What each student owes and has paid." }),
+    L("Record Payments", "ops", { ent: "feePayments", hint: "Record a fee payment and issue a receipt note." }),
+    L("Outstanding Fees", "ops", { ent: "feeAccounts", filter: "outstanding", hint: "Students with balances." }),
+    L("Expenses", "ops", { ent: "expenses", hint: "School expenses." }),
+    L("Income Records", "ops", { ent: "income", hint: "Other income besides fees." }),
+    L("Financial Reports", "ops-report", { mod: "fees", hint: "Printable fee and finance reports." })
+  ], "Fees, payments and expenses."),
+  group("library", "School Library", "box",
+    "Books, borrowers, issues, returns and overdue items. Choose a school at the top of each page.", [
+    L("Library Dashboard", "ops-dash", { mod: "library", hint: "Books out and overdue." }),
+    L("Book Categories", "ops", { ent: "bookCategories", hint: "Fiction, textbooks and other categories." }),
+    L("Book Catalogue", "ops", { ent: "books", hint: "All books in the library." }),
+    L("Issue Books", "ops", { ent: "bookIssues", hint: "Issue a book to a borrower." }),
+    L("Return Books", "ops", { ent: "bookIssues", hint: "Mark books as returned." }),
+    L("Overdue Books", "ops", { ent: "bookIssues", filter: "overdue", hint: "Books past their return date." }),
+    L("Library Reports", "ops-report", { mod: "library", hint: "Printable library reports." })
+  ], "Catalogue, issues and returns."),
+  group("certificates", "Certificates & Graduation", "receipt",
+    "Graduating students, certificates and alumni. Choose a school at the top of each page.", [
+    L("Graduation Dashboard", "ops-dash", { mod: "certificates", hint: "Current graduating set." }),
+    L("Graduating Students", "ops", { ent: "graduates", hint: "Students in the current graduating class." }),
+    L("Generate Certificates", "ops", { ent: "certificates", hint: "Certificate records issued by the school." }),
+    L("Leaving Certificates", "ops", { ent: "certificates", filter: "leaving", hint: "Leaving and transfer certificates." }),
+    L("Alumni Records", "ops", { ent: "alumni", hint: "Former students directory." }),
+    L("Certificate Reports", "ops-report", { mod: "certificates", hint: "Printable certificate reports." })
+  ], "Certificates and alumni."),
+
   group("owner", "My Owner Profile", "user",
     "Your own Platform Owner account.", [
     { label: "View Owner Profile", live: true, page: "profile" },
@@ -1417,16 +1564,28 @@ function generatedSchoolPassword(schoolName) {
 async function saveSchoolPasswordDirect(schoolId, schoolPassword, schoolName) {
   if (!currentOwner || !currentOwner.uid) throw new Error("Your Platform Admin session has expired. Sign in again.");
   if (!window.crypto || !crypto.subtle) throw new Error("Secure password hashing is unavailable in this browser. Open NAFBASE using HTTPS in an updated browser.");
+  const plain = String(schoolPassword || "");
+  if (plain.length < 8 || plain.length > 128) throw new Error("School Password must be between 8 and 128 characters.");
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", encoder.encode(schoolPassword), "PBKDF2", false, ["deriveBits"]);
+  const key = await crypto.subtle.importKey("raw", encoder.encode(plain), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, key, 256);
-  const toBase64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  // Safe base64 (no stack spread) so salt is always 24 chars and hash always 44 chars for the rules.
+  const toBase64 = bytes => {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    let s = "";
+    for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+    return btoa(s);
+  };
+  const saltB64 = toBase64(salt);
+  const hashB64 = toBase64(bits);
+  if (saltB64.length !== 24) throw new Error("Password salt encoding failed. Try again in a different browser.");
+  if (hashB64.length !== 44) throw new Error("Password hash encoding failed. Try again in a different browser.");
   const batch = writeBatch(db);
   batch.set(doc(db, "schoolCredentials", schoolId), {
     schoolId,
-    salt: toBase64(salt),
-    passwordHash: toBase64(bits),
+    salt: saltB64,
+    passwordHash: hashB64,
     algorithm: "pbkdf2-sha256",
     iterations: 310000,
     updatedAt: serverTimestamp(),
@@ -1467,14 +1626,16 @@ async function registerSchool(values) {
   }
   batch.set(doc(collection(db, "auditLogs")), auditEntry("school.created", "Registered school", school));
   await batch.commit();
+  // Always generate the same deterministic password from the school name so Admin and school users share one secret.
   const schoolPassword = generatedSchoolPassword(values.name);
   try {
-    // Hash in this browser and write only the derived hash through Admin-only Firestore Rules.
     await saveSchoolPasswordDirect(id, schoolPassword, values.name.trim());
   } catch (error) {
-    const detail = (error && error.message) || "Check your internet connection and confirm the latest Firestore Rules are published.";
-    const partial = new Error("The school was registered (School ID: " + id + "), but its automatic School Password could not be saved. " + detail + " Use the Set School Password action to retry.");
+    const detail = (error && error.message) || "Check your internet connection and publish the latest Firestore Rules.";
+    const partial = new Error("The school was registered (School ID: " + id + "), but its School Password could not be saved. " + detail + " Open the school list and use Set School Password to set it now. Until then school login will fail.");
     partial.schoolCreated = true;
+    partial.schoolId = id;
+    partial.schoolPassword = schoolPassword;
     throw partial;
   }
   try { await loadSchools(); } catch (refreshError) { /* cache refreshes on the next list load */ }
@@ -1701,7 +1862,7 @@ function schoolForm(school, item) {
       if (editing) { await updateSchoolInfo(school, values); toast("School information saved."); renderLive(PAGES[currentPageKey]); }
       else {
         const created = await registerSchool(values);
-        showMessage(message, "School registered successfully.\nSchool ID: " + created.id + "\nSchool Password: " + created.schoolPassword + "\nGive this password to the school. Keep it private.", "success");
+        showMessage(message, "School registered successfully.\nSchool ID: " + created.id + "\nSchool Password: " + created.schoolPassword + "\nGive this exact password to the school for the School Login screen. Keep it private. If login still fails after using this password, the schoolSignIn Cloud Function must be checked in Firebase.", "success");
         toast("School registered and its School Password was created automatically.");
         form.reset(); form.elements.state.value = "FCT Abuja";
       }
@@ -3758,11 +3919,327 @@ const OPS_VIEWS = (() => {
     F("status", "Status", "select", { opts: O(["draft", "published", "archived"]) }), F("message", "Message", "area", { req: true })
   ], { name: "title", sort: "date", cols: ["title", "eventId", "audience", "date", "status"] });
 
+
+  /* ---------- Admissions ---------- */
+  def("applicants", "admissionApplicants", "Applicant", "Applicant Records", [
+    F("fullName", "Full name", "text", { req: true }), F("gender", "Gender", "select", { opts: O(["male", "female"]) }),
+    F("dateOfBirth", "Date of birth", "date"), F("phone", "Phone"), F("email", "Email"),
+    F("address", "Address", "text", { full: true }), F("previousSchool", "Previous school"),
+    F("seekingClass", "Class applied for"), F("status", "Status", "select", { opts: O(["new", "reviewed", "admitted", "rejected"]) })
+  ], { name: "fullName", cols: ["fullName", "seekingClass", "phone", "status"] });
+  def("applications", "admissionApplications", "Application", "Admission Applications", [
+    F("applicantName", "Applicant name", "text", { req: true }), F("seekingClass", "Class applied for", "text", { req: true }),
+    F("session", "Session"), F("date", "Application date", "date"),
+    F("status", "Status", "select", { opts: O(["pending", "under_review", "approved", "rejected"]) }),
+    F("decisionNote", "Decision note", "area"), F("admissionNo", "Admission number issued")
+  ], { name: "applicantName", sort: "date", cols: ["applicantName", "seekingClass", "date", "status", "admissionNo"] });
+  def("admissionHistory", "admissionHistory", "Admission record", "Admission History", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("session", "Session"), F("date", "Date admitted", "date"), F("notes", "Notes", "area")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "admissionNo", "className", "session", "date"] });
+  def("transfers", "studentTransfers", "Transfer", "Student Transfers", [
+    F("studentName", "Student name", "text", { req: true }), F("direction", "Direction", "select", { opts: O(["in", "out"]) }),
+    F("fromSchool", "From school"), F("toSchool", "To school"), F("className", "Class"),
+    F("date", "Date", "date"), F("reason", "Reason", "area"),
+    F("status", "Status", "select", { opts: O(["pending", "completed", "cancelled"]) })
+  ], { name: "studentName", sort: "date", cols: ["studentName", "direction", "className", "date", "status"] });
+
+  /* ---------- Students ---------- */
+  def("students", "students", "Student", "All Students", [
+    F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no.", "text", { req: true }),
+    F("gender", "Gender", "select", { opts: O(["male", "female"]) }), F("dateOfBirth", "Date of birth", "date"),
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("session", "Session"),
+    F("status", "Status", "select", { opts: O(["active", "suspended", "withdrawn", "graduated", "transferred"]) }),
+    F("phone", "Phone"), F("address", "Address", "text", { full: true }), F("guardianName", "Guardian name"),
+    F("guardianPhone", "Guardian phone"), F("notes", "Notes", "area")
+  ], { name: "fullName", cols: ["fullName", "admissionNo", "className", "arm", "status"] });
+  def("studentCategories", "studentCategories", "Category", "Student Categories", [
+    F("name", "Category name", "text", { req: true }), F("description", "Description", "area"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "status"] });
+  def("promotions", "studentPromotions", "Promotion", "Student Promotion", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("fromClass", "From class", "text", { req: true }), F("toClass", "To class", "text", { req: true }),
+    F("session", "Session"), F("date", "Date", "date"), F("notes", "Notes", "area")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "fromClass", "toClass", "session", "date"] });
+  def("repetitions", "studentRepetitions", "Repetition", "Student Repetition", [
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class", "text", { req: true }),
+    F("session", "Session"), F("reason", "Reason", "area"), F("date", "Date", "date")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "session", "date"] });
+  def("suspensions", "studentSuspensions", "Suspension", "Student Suspension", [
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"),
+    F("reason", "Reason", "area", { req: true }), F("startDate", "Start date", "date"), F("endDate", "End date", "date"),
+    F("status", "Status", "select", { opts: O(["active", "lifted"]) })
+  ], { name: "studentName", sort: "startDate", cols: ["studentName", "className", "startDate", "endDate", "status"] });
+  def("withdrawals", "studentWithdrawals", "Withdrawal", "Student Withdrawal", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("date", "Date", "date"), F("reason", "Reason", "area"), F("status", "Status", "select", { opts: O(["completed", "reversed"]) })
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "status"] });
+  def("graduates", "graduatedStudents", "Graduate", "Graduated Students", [
+    F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no."), F("finalClass", "Final class"),
+    F("session", "Graduation session"), F("date", "Date", "date"), F("notes", "Notes", "area")
+  ], { name: "fullName", sort: "date", cols: ["fullName", "admissionNo", "finalClass", "session", "date"] });
+  def("medical", "studentMedical", "Medical record", "Student Medical Info", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("bloodGroup", "Blood group"),
+    F("allergies", "Allergies", "area"), F("conditions", "Medical conditions", "area"),
+    F("emergencyContact", "Emergency contact"), F("emergencyPhone", "Emergency phone")
+  ], { name: "studentName", cols: ["studentName", "admissionNo", "bloodGroup", "emergencyContact"] });
+  def("studentDocs", "studentDocuments", "Document", "Student Documents", [
+    F("studentName", "Student name", "text", { req: true }), F("title", "Document title", "text", { req: true }),
+    F("dtype", "Type", "select", { opts: O(["birth_certificate", "passport", "report", "transfer", "other"]) }),
+    F("date", "Date", "date"), F("notes", "Notes", "area")
+  ], { name: "title", sort: "date", cols: ["studentName", "title", "dtype", "date"] });
+
+  /* ---------- Staff ---------- */
+  def("staff", "staff", "Staff member", "All Staff", [
+    F("fullName", "Full name", "text", { req: true }), F("staffNo", "Staff no."), F("gender", "Gender", "select", { opts: O(["male", "female"]) }),
+    F("category", "Category", "select", { opts: O(["teaching", "non_teaching"]) }), F("department", "Department"),
+    F("designation", "Designation"), F("phone", "Phone"), F("email", "Email"),
+    F("dateJoined", "Date joined", "date"), F("status", "Status", "select", { opts: O(["active", "on_leave", "suspended", "resigned", "terminated"]) }),
+    F("address", "Address", "text", { full: true }), F("notes", "Notes", "area")
+  ], { name: "fullName", cols: ["fullName", "staffNo", "category", "designation", "status"] });
+  def("departments", "staffDepartments", "Department", "Staff Departments", [
+    F("name", "Department name", "text", { req: true }), F("head", "Head of department"), F("description", "Description", "area"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "head", "status"] });
+  def("designations", "staffDesignations", "Designation", "Staff Designations", [
+    F("name", "Title", "text", { req: true }), F("category", "Category", "select", { opts: O(["teaching", "non_teaching", "management"]) }),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "category", "status"] });
+  def("staffAttendance", "staffAttendance", "Staff attendance", "Staff Attendance", [
+    F("staffName", "Staff name", "text", { req: true }), F("date", "Date", "date", { req: true }),
+    F("status", "Status", "select", { opts: O(["present", "absent", "late", "on_leave"]) }), F("note", "Note")
+  ], { name: "staffName", sort: "date", cols: ["date", "staffName", "status", "note"] });
+  def("leave", "staffLeave", "Leave record", "Staff Leave", [
+    F("staffName", "Staff name", "text", { req: true }), F("leaveType", "Leave type", "select", { opts: O(["annual", "sick", "maternity", "casual", "other"]) }),
+    F("startDate", "Start date", "date"), F("endDate", "End date", "date"),
+    F("status", "Status", "select", { opts: O(["pending", "approved", "rejected", "taken"]) }), F("reason", "Reason", "area")
+  ], { name: "staffName", sort: "startDate", cols: ["staffName", "leaveType", "startDate", "endDate", "status"] });
+  def("payroll", "staffPayroll", "Payroll record", "Staff Payroll Records", [
+    F("staffName", "Staff name", "text", { req: true }), F("month", "Month", "text", { req: true }),
+    F("amount", "Amount", "number", { money: true }), F("status", "Status", "select", { opts: O(["draft", "paid", "held"]) }),
+    F("notes", "Notes", "area")
+  ], { name: "staffName", sort: "month", cols: ["staffName", "month", "amount", "status"] });
+  def("performance", "staffPerformance", "Performance record", "Staff Performance", [
+    F("staffName", "Staff name", "text", { req: true }), F("period", "Period"), F("rating", "Rating", "select", { opts: O(["excellent", "good", "fair", "poor"]) }),
+    F("comments", "Comments", "area"), F("date", "Date", "date")
+  ], { name: "staffName", sort: "date", cols: ["staffName", "period", "rating", "date"] });
+
+  /* ---------- Parents ---------- */
+  def("parents", "parents", "Parent", "All Parents", [
+    F("fullName", "Full name", "text", { req: true }), F("relationship", "Relationship", "select", { opts: O(["father", "mother", "guardian", "other"]) }),
+    F("phone", "Phone", "text", { req: true }), F("email", "Email"), F("address", "Address", "text", { full: true }),
+    F("occupation", "Occupation"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "fullName", cols: ["fullName", "relationship", "phone", "email", "status"] });
+  def("parentLinks", "parentStudentLinks", "Parent link", "Link Parent to Student", [
+    F("parentName", "Parent name", "text", { req: true }), F("studentName", "Student name", "text", { req: true }),
+    F("admissionNo", "Admission no."), F("relationship", "Relationship", "select", { opts: O(["father", "mother", "guardian", "other"]) }),
+    F("isPrimary", "Primary contact", "select", { opts: O(["yes", "no"]) })
+  ], { name: "parentName", cols: ["parentName", "studentName", "relationship", "isPrimary"] });
+  def("parentMeetings", "parentMeetings", "Meeting", "Parent Meetings", [
+    F("title", "Title", "text", { req: true }), F("date", "Date", "date"), F("attendees", "Attendees"),
+    F("notes", "Notes", "area"), F("followUp", "Follow-up", "area")
+  ], { name: "title", sort: "date", cols: ["title", "date", "attendees"] });
+
+  /* ---------- Classes ---------- */
+  def("classes", "schoolClasses", "Class", "All Classes", [
+    F("name", "Class name", "text", { req: true }), F("level", "Level", "select", { opts: O(["nursery", "primary", "jss", "sss"]) }),
+    F("capacity", "Capacity", "number"), F("status", "Status", "select", { opts: O(["active", "inactive"]) }), F("notes", "Notes", "area")
+  ], { name: "name", cols: ["name", "level", "capacity", "status"] });
+  def("arms", "classArms", "Arm", "Class Arms", [
+    F("className", "Class", "text", { req: true }), F("arm", "Arm name", "text", { req: true }),
+    F("capacity", "Capacity", "number"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "arm", nameFn: r => (r.className || "") + " " + (r.arm || ""), cols: ["className", "arm", "capacity", "status"] });
+  def("classTeachers", "classTeachers", "Class teacher", "Assign Class Teachers", [
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("teacherName", "Teacher name", "text", { req: true }),
+    F("session", "Session"), F("status", "Status", "select", { opts: O(["active", "ended"]) })
+  ], { name: "teacherName", cols: ["className", "arm", "teacherName", "session", "status"] });
+  def("classLists", "classLists", "Class list entry", "Class Lists", [
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("studentName", "Student name", "text", { req: true }),
+    F("admissionNo", "Admission no."), F("session", "Session")
+  ], { name: "studentName", cols: ["className", "arm", "studentName", "admissionNo", "session"] });
+
+  /* ---------- Subjects ---------- */
+  def("subjects", "subjects", "Subject", "All Subjects", [
+    F("name", "Subject name", "text", { req: true }), F("code", "Code"),
+    F("category", "Category", "select", { opts: O(["core", "elective", "vocational", "other"]) }),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) }), F("description", "Description", "area")
+  ], { name: "name", cols: ["name", "code", "category", "status"] });
+  def("classSubjects", "classSubjects", "Class subject", "Assign Subjects to Classes", [
+    F("className", "Class", "text", { req: true }), F("subjectName", "Subject", "text", { req: true }),
+    F("compulsory", "Compulsory", "select", { opts: O(["yes", "no"]) }), F("session", "Session")
+  ], { name: "subjectName", cols: ["className", "subjectName", "compulsory", "session"] });
+  def("subjectTeachers", "subjectTeachers", "Subject teacher", "Subject Teachers", [
+    F("className", "Class", "text", { req: true }), F("subjectName", "Subject", "text", { req: true }),
+    F("teacherName", "Teacher", "text", { req: true }), F("session", "Session"),
+    F("status", "Status", "select", { opts: O(["active", "ended"]) })
+  ], { name: "teacherName", cols: ["className", "subjectName", "teacherName", "session", "status"] });
+  def("combinations", "subjectCombinations", "Combination", "Subject Combinations", [
+    F("name", "Combination name", "text", { req: true }), F("level", "Level", "select", { opts: O(["sss", "jss", "other"]) }),
+    F("subjects", "Subjects (comma separated)", "area"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "level", "status"] });
+
+  /* ---------- Academic ---------- */
+  def("sessions", "academicSessions", "Session", "Academic Sessions", [
+    F("name", "Session name", "text", { req: true }), F("startDate", "Start date", "date"), F("endDate", "End date", "date"),
+    F("status", "Status", "select", { opts: O(["planned", "current", "closed"]) }), F("notes", "Notes", "area")
+  ], { name: "name", cols: ["name", "startDate", "endDate", "status"] });
+  def("terms", "academicTerms", "Term", "Terms", [
+    F("name", "Term name", "text", { req: true }), REF("sessionId", "Session", "sessions", { req: true }),
+    F("startDate", "Start date", "date"), F("endDate", "End date", "date"),
+    F("status", "Status", "select", { opts: O(["planned", "current", "closed"]) })
+  ], { name: "name", cols: ["name", "sessionId", "startDate", "endDate", "status"] });
+  def("academicCalendar", "academicCalendar", "Calendar entry", "Academic Calendar", [
+    F("title", "Title", "text", { req: true }), F("date", "Date", "date", { req: true }),
+    F("endDate", "End date", "date"), F("category", "Category", "select", { opts: O(["holiday", "exam", "event", "deadline", "other"]) }),
+    F("notes", "Notes", "area")
+  ], { name: "title", sort: "date", cols: ["date", "title", "category"] });
+
+  /* ---------- Timetable ---------- */
+  def("classTimetables", "classTimetables", "Class timetable", "Class Timetables", [
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("day", "Day", "select", { opts: O(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]) }),
+    F("period", "Period"), F("subjectName", "Subject"), F("teacherName", "Teacher"), F("venue", "Venue"),
+    F("session", "Session")
+  ], { name: "className", cols: ["className", "arm", "day", "period", "subjectName", "teacherName"] });
+  def("teacherTimetables", "teacherTimetables", "Teacher timetable", "Teacher Timetables", [
+    F("teacherName", "Teacher", "text", { req: true }), F("day", "Day", "select", { opts: O(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]) }),
+    F("period", "Period"), F("className", "Class"), F("subjectName", "Subject"), F("venue", "Venue"), F("session", "Session")
+  ], { name: "teacherName", cols: ["teacherName", "day", "period", "className", "subjectName"] });
+  def("examTimetables", "examTimetables", "Exam timetable", "Examination Timetable", [
+    F("title", "Exam title", "text", { req: true }), F("className", "Class"), F("subjectName", "Subject"),
+    F("date", "Date", "date"), F("startTime", "Start time"), F("venue", "Venue"), F("session", "Session")
+  ], { name: "title", sort: "date", cols: ["date", "title", "className", "subjectName", "venue"] });
+
+  /* ---------- Attendance ---------- */
+  def("studentAttendance", "studentAttendance", "Student attendance", "Student Attendance", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("date", "Date", "date", { req: true }), F("status", "Status", "select", { opts: O(["present", "absent", "late", "excused"]) }),
+    F("note", "Note")
+  ], { name: "studentName", sort: "date", cols: ["date", "studentName", "className", "status"] });
+
+  /* ---------- Examinations ---------- */
+  def("examSetup", "examSetup", "Examination", "Examination Setup", [
+    F("title", "Title", "text", { req: true }), F("examType", "Type", "select", { opts: O(["ca1", "ca2", "mid_term", "terminal", "mock", "other"]) }),
+    F("session", "Session"), F("term", "Term", "select", { opts: TERMS }), F("startDate", "Start date", "date"),
+    F("endDate", "End date", "date"), F("status", "Status", "select", { opts: O(["planned", "open", "closed", "published"]) })
+  ], { name: "title", sort: "startDate", cols: ["title", "examType", "session", "term", "status"] });
+  def("caMarks", "caMarks", "CA mark", "Continuous Assessment", [
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"), F("subjectName", "Subject", "text", { req: true }),
+    F("caType", "CA type", "select", { opts: O(["ca1", "ca2", "assignment", "class_test"]) }),
+    F("score", "Score", "number"), F("maxScore", "Max score", "number"), F("session", "Session"), F("term", "Term", "select", { opts: TERMS })
+  ], { name: "studentName", cols: ["studentName", "className", "subjectName", "caType", "score"] });
+  def("examMarks", "examMarks", "Exam mark", "Examination Marks", [
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"), F("subjectName", "Subject", "text", { req: true }),
+    F("score", "Score", "number"), F("maxScore", "Max score", "number"), F("session", "Session"),
+    F("term", "Term", "select", { opts: TERMS }), F("status", "Status", "select", { opts: O(["draft", "verified", "approved"]) })
+  ], { name: "studentName", cols: ["studentName", "className", "subjectName", "score", "status"] });
+  def("marksVerification", "marksVerification", "Verification", "Marks Verification", [
+    F("className", "Class", "text", { req: true }), F("subjectName", "Subject"), F("session", "Session"),
+    F("term", "Term", "select", { opts: TERMS }), F("verifiedBy", "Verified by"),
+    F("status", "Status", "select", { opts: O(["pending", "verified", "rejected"]) }), F("notes", "Notes", "area")
+  ], { name: "className", cols: ["className", "subjectName", "session", "term", "status"] });
+
+  /* ---------- Results ---------- */
+  def("resultSheets", "resultSheets", "Result sheet", "Compile Results", [
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("session", "Session"),
+    F("term", "Term", "select", { opts: TERMS }), F("status", "Status", "select", { opts: O(["draft", "approved", "published", "locked"]) }),
+    F("publishedAt", "Published date", "date"), F("notes", "Notes", "area")
+  ], { name: "className", cols: ["className", "arm", "session", "term", "status"] });
+  def("reportCards", "reportCards", "Report card", "Report Cards", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("session", "Session"), F("term", "Term", "select", { opts: TERMS }),
+    F("average", "Average", "number"), F("position", "Position", "number"),
+    F("teacherRemark", "Teacher remark", "area"), F("principalRemark", "Principal remark", "area"),
+    F("status", "Status", "select", { opts: O(["draft", "ready", "issued"]) })
+  ], { name: "studentName", cols: ["studentName", "className", "session", "term", "average", "status"] });
+  def("broadsheets", "broadsheets", "Broadsheet", "Broadsheets", [
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("session", "Session"),
+    F("term", "Term", "select", { opts: TERMS }), F("status", "Status", "select", { opts: O(["draft", "final"]) }), F("notes", "Notes", "area")
+  ], { name: "className", cols: ["className", "arm", "session", "term", "status"] });
+  def("transcripts", "transcripts", "Transcript", "Academic Transcripts", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("sessionsCovered", "Sessions covered"), F("date", "Date issued", "date"), F("notes", "Notes", "area")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "admissionNo", "sessionsCovered", "date"] });
+
+  /* ---------- Fees ---------- */
+  def("feeCategories", "feeCategories", "Fee category", "Fee Categories", [
+    F("name", "Name", "text", { req: true }), F("description", "Description", "area"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "status"] });
+  def("feeStructure", "feeStructure", "Fee structure", "Fee Structure", [
+    F("className", "Class", "text", { req: true }), F("category", "Fee category", "text", { req: true }),
+    F("term", "Term", "select", { opts: TERMS }), F("session", "Session"),
+    F("amount", "Amount", "number", { money: true, req: true }), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "className", cols: ["className", "category", "term", "amount", "status"] });
+  def("feeAccounts", "feeAccounts", "Fee account", "Student Fee Accounts", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("session", "Session"), F("term", "Term", "select", { opts: TERMS }),
+    F("totalDue", "Total due", "number", { money: true }), F("totalPaid", "Total paid", "number", { money: true }),
+    F("status", "Status", "select", { opts: O(["clear", "outstanding", "partial"]) })
+  ], { name: "studentName", cols: ["studentName", "className", "term", "totalDue", "totalPaid", "status"] });
+  def("feePayments", "feePayments", "Payment", "Fee Payments", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("amount", "Amount", "number", { money: true, req: true }), F("date", "Date", "date"),
+    F("method", "Method", "select", { opts: O(["cash", "transfer", "pos", "cheque", "other"]) }),
+    F("receiptNo", "Receipt no."), F("notes", "Notes", "area")
+  ], { name: "studentName", sort: "date", cols: ["date", "studentName", "amount", "method", "receiptNo"] });
+  def("expenses", "schoolExpenses", "Expense", "Expenses", [
+    F("title", "Title", "text", { req: true }), F("category", "Category"), F("amount", "Amount", "number", { money: true, req: true }),
+    F("date", "Date", "date"), F("paidTo", "Paid to"), F("notes", "Notes", "area")
+  ], { name: "title", sort: "date", cols: ["date", "title", "category", "amount"] });
+  def("income", "schoolIncome", "Income", "Income Records", [
+    F("title", "Title", "text", { req: true }), F("source", "Source"), F("amount", "Amount", "number", { money: true, req: true }),
+    F("date", "Date", "date"), F("notes", "Notes", "area")
+  ], { name: "title", sort: "date", cols: ["date", "title", "source", "amount"] });
+
+  /* ---------- Library ---------- */
+  def("bookCategories", "bookCategories", "Book category", "Book Categories", [
+    F("name", "Name", "text", { req: true }), F("description", "Description", "area"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "status"] });
+  def("books", "libraryBooks", "Book", "Book Catalogue", [
+    F("title", "Title", "text", { req: true }), F("author", "Author"), F("isbn", "ISBN"),
+    F("category", "Category"), F("copies", "Copies", "number"), F("available", "Available", "number"),
+    F("status", "Status", "select", { opts: O(["available", "low", "unavailable"]) })
+  ], { name: "title", cols: ["title", "author", "category", "copies", "available", "status"] });
+  def("bookIssues", "bookIssues", "Book issue", "Issue / Return Books", [
+    F("bookTitle", "Book title", "text", { req: true }), F("borrowerName", "Borrower", "text", { req: true }),
+    F("borrowerType", "Borrower type", "select", { opts: O(["student", "staff"]) }),
+    F("issueDate", "Issue date", "date"), F("dueDate", "Due date", "date"), F("returnDate", "Return date", "date"),
+    F("status", "Status", "select", { opts: O(["issued", "returned", "overdue", "lost"]) })
+  ], { name: "bookTitle", sort: "issueDate", cols: ["bookTitle", "borrowerName", "issueDate", "dueDate", "status"] });
+
+  /* ---------- Certificates ---------- */
+  def("certificates", "certificates", "Certificate", "Certificates", [
+    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("ctype", "Type", "select", { opts: O(["completion", "leaving", "transfer", "graduation", "other"]) }),
+    F("date", "Date issued", "date"), F("serialNo", "Serial no."), F("notes", "Notes", "area"),
+    F("status", "Status", "select", { opts: O(["draft", "issued", "revoked"]) })
+  ], { name: "studentName", sort: "date", cols: ["studentName", "ctype", "date", "serialNo", "status"] });
+  def("alumni", "alumni", "Alumni", "Alumni Records", [
+    F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no."), F("graduationYear", "Graduation year"),
+    F("finalClass", "Final class"), F("phone", "Phone"), F("email", "Email"), F("notes", "Notes", "area")
+  ], { name: "fullName", cols: ["fullName", "admissionNo", "graduationYear", "finalClass", "phone"] });
+
   const MODS = {
     transport: { label: "Transport", ents: ["vehicles", "drivers", "routes", "registrations", "tfees", "assignments", "tattendance"] },
     facilities: { label: "Facilities & Inventory", ents: ["buildings", "classrooms", "labs", "furniture", "equipment", "assets", "inventory", "stock", "maintenance"] },
     discipline: { label: "Discipline & Welfare", ents: ["behaviour", "cases", "warnings", "rewards", "counselling", "welfare", "incidents", "followups"] },
-    events: { label: "Events & Activities", ents: ["events", "competitions", "sports", "cultural", "clubs", "excursions", "assembly", "announcements"] }
+    events: { label: "Events & Activities", ents: ["events", "competitions", "sports", "cultural", "clubs", "excursions", "assembly", "announcements"] },
+    admissions: { label: "Admission & Enrolment", ents: ["applicants", "applications", "admissionHistory", "transfers", "students"] },
+    students: { label: "Student Management", ents: ["students", "studentCategories", "promotions", "repetitions", "suspensions", "withdrawals", "graduates", "transfers", "medical", "studentDocs"] },
+    staff: { label: "Staff & HR", ents: ["staff", "departments", "designations", "staffAttendance", "leave", "payroll", "performance"] },
+    parents: { label: "Parents & Guardians", ents: ["parents", "parentLinks", "parentMeetings"] },
+    classes: { label: "Classes & Arms", ents: ["classes", "arms", "classTeachers", "classLists"] },
+    subjects: { label: "Subject Management", ents: ["subjects", "classSubjects", "subjectTeachers", "combinations"] },
+    academic: { label: "Academic Sessions", ents: ["sessions", "terms", "academicCalendar"] },
+    timetable: { label: "Timetable", ents: ["classTimetables", "teacherTimetables", "examTimetables"] },
+    attendance: { label: "Attendance", ents: ["studentAttendance", "staffAttendance"] },
+    examinations: { label: "Examinations", ents: ["examSetup", "caMarks", "examMarks", "marksVerification"] },
+    results: { label: "Results", ents: ["resultSheets", "reportCards", "broadsheets", "transcripts"] },
+    fees: { label: "Fees & Finance", ents: ["feeCategories", "feeStructure", "feeAccounts", "feePayments", "expenses", "income"] },
+    library: { label: "Library", ents: ["bookCategories", "books", "bookIssues"] },
+    certificates: { label: "Certificates & Graduation", ents: ["graduates", "certificates", "alumni"] }
   };
 
   /* ---------- helpers ---------- */
@@ -3931,10 +4408,25 @@ const OPS_VIEWS = (() => {
     const e = E[item.ent];
     await load([item.ent], school.id);
     if (token !== renderToken) return;
-    const all = list(item.ent);
+    // Optional preset filter from the menu item (status, category, ctype, direction, etc.).
+    const preset = item.filter || "";
+    let base = list(item.ent);
+    if (preset) {
+      base = base.filter(r =>
+        r.status === preset || r.category === preset || r.ctype === preset || r.direction === preset ||
+        r.examType === preset || r.btype === preset || (preset === "overdue" && (r.status === "overdue" || (r.status === "issued" && r.dueDate && r.dueDate < today()))) ||
+        (preset === "outstanding" && (r.status === "outstanding" || r.status === "partial")) ||
+        (preset === "leaving" && r.ctype === "leaving") ||
+        (preset === "pending" && (r.status === "pending" || r.status === "under_review")) ||
+        (preset === "teaching" && r.category === "teaching") ||
+        (preset === "non_teaching" && r.category === "non_teaching")
+      );
+    }
+    const all = base;
     const st = e.fields.find(f => f.k === "status");
     const search = el("input", { type: "search", placeholder: "Search " + e.title.toLowerCase(), "aria-label": "Search" });
     const filter = st ? el("select", { "aria-label": "Filter by " + st.label.toLowerCase() }, el("option", { value: "", text: "All " + st.label.toLowerCase() }), ...st.opts.map(([v, t]) => el("option", { value: v, text: t }))) : null;
+    if (filter && preset && st && st.opts.some(o => o[0] === preset)) filter.value = preset;
     const count = el("span", { class: "count" }), table = el("div");
     const shown = () => {
       const q = search.value.trim().toLowerCase();
@@ -4033,7 +4525,131 @@ const OPS_VIEWS = (() => {
         ["Assembly records", list("assembly").length, "Recorded assemblies"],
         ["Published announcements", an.filter(x => x.status === "published").length, an.length + " in total"]
       ] };
-    }
+    },
+    admissions: () => {
+      const apps = list("applications"), pending = apps.filter(x => x.status === "pending" || x.status === "under_review");
+      return { alerts: pending.slice(0, 8).map(x => "Application: " + x.applicantName + " · " + (x.seekingClass || "") + " (" + pretty(x.status) + ")"), stats: [
+        ["Applications", apps.length, pending.length + " waiting"],
+        ["Approved", apps.filter(x => x.status === "approved").length, "Ready for registration"],
+        ["Rejected", apps.filter(x => x.status === "rejected").length, ""],
+        ["Applicants", list("applicants").length, ""],
+        ["Students registered", list("students").length, "Active records"],
+        ["Transfers", list("transfers").length, ""]
+      ] };
+    },
+    students: () => {
+      const st = list("students");
+      return { alerts: list("suspensions").filter(x => x.status === "active").slice(0, 6).map(x => "Suspended: " + x.studentName), stats: [
+        ["Active students", st.filter(x => x.status === "active").length, st.length + " in total"],
+        ["Suspended", st.filter(x => x.status === "suspended").length, ""],
+        ["Withdrawn", list("withdrawals").length, ""],
+        ["Graduated", list("graduates").length, ""],
+        ["Promotions recorded", list("promotions").length, ""],
+        ["Medical records", list("medical").length, ""]
+      ] };
+    },
+    staff: () => {
+      const s = list("staff");
+      return { alerts: list("leave").filter(x => x.status === "pending").slice(0, 6).map(x => "Leave pending: " + x.staffName), stats: [
+        ["Active staff", s.filter(x => x.status === "active").length, s.length + " in total"],
+        ["Teaching", s.filter(x => x.category === "teaching").length, ""],
+        ["Non-teaching", s.filter(x => x.category === "non_teaching").length, ""],
+        ["On leave", s.filter(x => x.status === "on_leave").length, ""],
+        ["Departments", list("departments").length, ""],
+        ["Leave requests", list("leave").length, list("leave").filter(x => x.status === "pending").length + " pending"]
+      ] };
+    },
+    parents: () => {
+      const p = list("parents");
+      return { alerts: [], stats: [
+        ["Parents / guardians", p.length, p.filter(x => x.status === "active").length + " active"],
+        ["Links to students", list("parentLinks").length, ""],
+        ["Meetings recorded", list("parentMeetings").length, ""]
+      ] };
+    },
+    classes: () => {
+      const c = list("classes");
+      return { alerts: [], stats: [
+        ["Classes", c.length, c.filter(x => x.status === "active").length + " active"],
+        ["Arms", list("arms").length, ""],
+        ["Class teachers", list("classTeachers").filter(x => x.status === "active").length, ""],
+        ["Class list entries", list("classLists").length, ""],
+        ["Total capacity", sum(c, "capacity"), ""]
+      ] };
+    },
+    subjects: () => {
+      const s = list("subjects");
+      return { alerts: [], stats: [
+        ["Subjects", s.length, s.filter(x => x.status === "active").length + " active"],
+        ["Class assignments", list("classSubjects").length, ""],
+        ["Subject teachers", list("subjectTeachers").filter(x => x.status === "active").length, ""],
+        ["Combinations", list("combinations").length, ""]
+      ] };
+    },
+    academic: () => {
+      const sess = list("sessions"), cur = sess.filter(x => x.status === "current");
+      return { alerts: cur.map(x => "Current session: " + x.name), alertsTitle: "Current", stats: [
+        ["Sessions", sess.length, cur.length + " current"],
+        ["Terms", list("terms").length, list("terms").filter(x => x.status === "current").length + " current"],
+        ["Calendar entries", list("academicCalendar").length, ""]
+      ] };
+    },
+    timetable: () => ({ alerts: [], stats: [
+      ["Class timetable rows", list("classTimetables").length, ""],
+      ["Teacher timetable rows", list("teacherTimetables").length, ""],
+      ["Exam timetable rows", list("examTimetables").length, ""]
+    ] }),
+    attendance: () => {
+      const t = today(), sa = list("studentAttendance").filter(x => x.date === t), sta = list("staffAttendance").filter(x => x.date === t);
+      return { alerts: sa.filter(x => x.status === "absent").slice(0, 8).map(x => "Absent today: " + x.studentName), stats: [
+        ["Students present today", sa.filter(x => x.status === "present").length, sa.length + " marked"],
+        ["Students absent today", sa.filter(x => x.status === "absent").length, ""],
+        ["Staff present today", sta.filter(x => x.status === "present").length, sta.length + " marked"],
+        ["Attendance records", list("studentAttendance").length, "All time"]
+      ] };
+    },
+    examinations: () => {
+      const setup = list("examSetup");
+      return { alerts: setup.filter(x => x.status === "open").map(x => "Open: " + x.title), stats: [
+        ["Exam setups", setup.length, setup.filter(x => x.status === "open").length + " open"],
+        ["CA mark rows", list("caMarks").length, ""],
+        ["Exam mark rows", list("examMarks").length, ""],
+        ["Pending verification", list("marksVerification").filter(x => x.status === "pending").length, ""]
+      ] };
+    },
+    results: () => {
+      const sheets = list("resultSheets");
+      return { alerts: sheets.filter(x => x.status === "draft").slice(0, 6).map(x => "Draft results: " + x.className + " " + (x.term || "")), stats: [
+        ["Result sheets", sheets.length, sheets.filter(x => x.status === "published").length + " published"],
+        ["Report cards", list("reportCards").length, ""],
+        ["Broadsheets", list("broadsheets").length, ""],
+        ["Transcripts", list("transcripts").length, ""]
+      ] };
+    },
+    fees: () => {
+      const acc = list("feeAccounts"), outstanding = acc.filter(x => x.status === "outstanding" || x.status === "partial");
+      return { alerts: outstanding.slice(0, 8).map(x => "Outstanding: " + x.studentName + " (" + money(x.totalDue - (x.totalPaid || 0)) + ")"), stats: [
+        ["Fee accounts", acc.length, outstanding.length + " outstanding"],
+        ["Payments recorded", list("feePayments").length, "Total " + money(sum(list("feePayments"), "amount"))],
+        ["Fee structures", list("feeStructure").length, ""],
+        ["Expenses", list("expenses").length, money(sum(list("expenses"), "amount"))],
+        ["Other income", list("income").length, money(sum(list("income"), "amount"))]
+      ] };
+    },
+    library: () => {
+      const issues = list("bookIssues"), overdue = issues.filter(x => x.status === "overdue" || (x.status === "issued" && x.dueDate && x.dueDate < today()));
+      return { alerts: overdue.slice(0, 8).map(x => "Overdue: " + x.bookTitle + " · " + x.borrowerName), stats: [
+        ["Books in catalogue", list("books").length, ""],
+        ["Currently issued", issues.filter(x => x.status === "issued").length, ""],
+        ["Overdue", overdue.length, ""],
+        ["Categories", list("bookCategories").length, ""]
+      ] };
+    },
+    certificates: () => ({ alerts: [], stats: [
+      ["Graduates", list("graduates").length, ""],
+      ["Certificates issued", list("certificates").filter(x => x.status === "issued").length, list("certificates").length + " records"],
+      ["Alumni", list("alumni").length, ""]
+    ] })
   };
   async function dashView(holder, school, item, token) {
     const mod = MODS[item.mod];
@@ -4096,6 +4712,67 @@ const OPS_VIEWS = (() => {
       { title: "Clubs & societies", heads: ["Kind", "Count"], rows: tally(list("clubs"), r => r.ctype) },
       { title: "Excursions by status", heads: ["Status", "Excursions"], rows: tally(list("excursions"), r => r.status) },
       { title: "Announcements by status", heads: ["Status", "Announcements"], rows: tally(list("announcements"), r => r.status) }
+    ],
+    admissions: () => [
+      { title: "Applications by status", heads: ["Status", "Count"], rows: tally(list("applications"), r => r.status) },
+      { title: "Applicants by status", heads: ["Status", "Count"], rows: tally(list("applicants"), r => r.status) },
+      { title: "Transfers by direction", heads: ["Direction", "Count"], rows: tally(list("transfers"), r => r.direction) }
+    ],
+    students: () => [
+      { title: "Students by status", heads: ["Status", "Count"], rows: tally(list("students"), r => r.status) },
+      { title: "Students by class", heads: ["Class", "Count"], rows: tally(list("students"), r => r.className) },
+      { title: "Promotions", heads: ["From class", "Count"], rows: tally(list("promotions"), r => r.fromClass) }
+    ],
+    staff: () => [
+      { title: "Staff by category", heads: ["Category", "Count"], rows: tally(list("staff"), r => r.category) },
+      { title: "Staff by status", heads: ["Status", "Count"], rows: tally(list("staff"), r => r.status) },
+      { title: "Leave by type", heads: ["Type", "Count"], rows: tally(list("leave"), r => r.leaveType) }
+    ],
+    parents: () => [
+      { title: "Parents by relationship", heads: ["Relationship", "Count"], rows: tally(list("parents"), r => r.relationship) },
+      { title: "Parent links", heads: ["Relationship", "Count"], rows: tally(list("parentLinks"), r => r.relationship) }
+    ],
+    classes: () => [
+      { title: "Classes by level", heads: ["Level", "Count"], rows: tally(list("classes"), r => r.level) },
+      { title: "Arms by class", heads: ["Class", "Arms"], rows: tally(list("arms"), r => r.className) }
+    ],
+    subjects: () => [
+      { title: "Subjects by category", heads: ["Category", "Count"], rows: tally(list("subjects"), r => r.category) },
+      { title: "Class subject assignments", heads: ["Class", "Count"], rows: tally(list("classSubjects"), r => r.className) }
+    ],
+    academic: () => [
+      { title: "Sessions by status", heads: ["Status", "Count"], rows: tally(list("sessions"), r => r.status) },
+      { title: "Terms by status", heads: ["Status", "Count"], rows: tally(list("terms"), r => r.status) }
+    ],
+    timetable: () => [
+      { title: "Class timetable by day", heads: ["Day", "Rows"], rows: tally(list("classTimetables"), r => r.day) },
+      { title: "Exam timetable entries", heads: ["Class", "Count"], rows: tally(list("examTimetables"), r => r.className) }
+    ],
+    attendance: () => [
+      { title: "Student attendance by status", heads: ["Status", "Count"], rows: tally(list("studentAttendance"), r => r.status) },
+      { title: "Staff attendance by status", heads: ["Status", "Count"], rows: tally(list("staffAttendance"), r => r.status) }
+    ],
+    examinations: () => [
+      { title: "Exam setups by type", heads: ["Type", "Count"], rows: tally(list("examSetup"), r => r.examType) },
+      { title: "Exam marks by status", heads: ["Status", "Count"], rows: tally(list("examMarks"), r => r.status) }
+    ],
+    results: () => [
+      { title: "Result sheets by status", heads: ["Status", "Count"], rows: tally(list("resultSheets"), r => r.status) },
+      { title: "Report cards by status", heads: ["Status", "Count"], rows: tally(list("reportCards"), r => r.status) }
+    ],
+    fees: () => [
+      { title: "Fee accounts by status", heads: ["Status", "Count"], rows: tally(list("feeAccounts"), r => r.status) },
+      { title: "Payments by method", heads: ["Method", "Count"], rows: tally(list("feePayments"), r => r.method) },
+      { title: "Expenses by category", heads: ["Category", "Count"], rows: tally(list("expenses"), r => r.category) }
+    ],
+    library: () => [
+      { title: "Books by status", heads: ["Status", "Count"], rows: tally(list("books"), r => r.status) },
+      { title: "Issues by status", heads: ["Status", "Count"], rows: tally(list("bookIssues"), r => r.status) }
+    ],
+    certificates: () => [
+      { title: "Certificates by type", heads: ["Type", "Count"], rows: tally(list("certificates"), r => r.ctype) },
+      { title: "Certificates by status", heads: ["Status", "Count"], rows: tally(list("certificates"), r => r.status) },
+      { title: "Alumni by year", heads: ["Year", "Count"], rows: tally(list("alumni"), r => r.graduationYear) }
     ]
   };
   async function reportView(holder, school, item, token) {
