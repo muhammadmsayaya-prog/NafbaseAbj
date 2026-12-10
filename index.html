@@ -260,10 +260,80 @@ dialog::backdrop{background:#000a}
 @media(max-width:600px){.form-grid,.detail-grid{grid-template-columns:1fr}.toolbar .count{margin-left:0;width:100%}}
 
 /* School workspace dashboard */
-.school-app{min-height:100vh;background:#f4f7f5;color:#17251d;display:flex}.school-sidebar{width:260px;flex:0 0 260px;background:#103e2a;color:#fff;display:flex;flex-direction:column;min-height:100vh;position:sticky;top:0;height:100vh;z-index:30}.school-brand{display:flex;align-items:center;gap:10px;padding:20px 17px;border-bottom:1px solid #ffffff22}.school-brand strong{display:block;font-size:13px;letter-spacing:.4px}.school-brand small{display:block;color:#c7dfd0;font-size:11px;margin-top:3px}.school-brand-name{padding:18px 17px 12px;border-bottom:1px solid #ffffff22}.school-brand-name strong{display:block;font-size:14px;line-height:1.4}.school-brand-name small{display:block;color:#c7dfd0;font-size:11px;margin-top:4px}.school-nav{padding:12px 9px;overflow:auto;flex:1}.school-nav button{display:flex;width:100%;border:0;background:transparent;color:#e6f2ea;padding:11px 12px;border-radius:9px;text-align:left;font-size:13px;margin:2px 0;cursor:pointer}.school-nav-group{margin:10px 0 4px;padding:6px 12px 2px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#9ec4ae;font-weight:700}.school-nav button.active,.school-nav button:hover{background:#ffffff20;color:#fff}.school-side-foot{padding:14px 16px;border-top:1px solid #ffffff22;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#d5e8dc}.school-side-foot .logout{border:1px solid #ffffff55;background:transparent;color:#fff;border-radius:7px;padding:7px 10px}.school-main{min-width:0;flex:1}.school-topbar{height:70px;background:#fff;border-bottom:1px solid #e2e9e4;display:flex;align-items:center;gap:14px;padding:0 24px;position:sticky;top:0;z-index:10}.school-topbar h1{font-size:18px;margin:0}.school-topbar small{display:block;color:#6d7d72;font-size:11px;margin-top:4px}.school-user-chip{margin-left:auto;border-radius:30px;background:#e8f3eb;color:#185b36;padding:8px 12px;font-size:11px;font-weight:700}.school-menu-toggle{display:none;border:0;background:#eaf2ec;border-radius:8px;padding:8px 11px;font-size:19px}.school-workspace{padding:24px;max-width:1500px;margin:auto}.school-welcome{background:linear-gradient(120deg,#10452e,#1d7445);border-radius:15px;padding:24px;color:white;margin-bottom:20px}.school-welcome h2{margin:0 0 7px;font-size:23px}.school-welcome p{margin:0;color:#e0f0e5;font-size:13px}.school-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0 22px}.school-stat{background:#fff;border:1px solid #e4ebe6;border-radius:12px;padding:16px}.school-stat small{display:block;color:#708076;font-size:11px}.school-stat strong{display:block;font-size:25px;margin-top:7px;color:#155c36}.school-panel{background:#fff;border:1px solid #e3eae5;border-radius:12px;padding:18px;margin:14px 0}.school-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.school-panel h3{font-size:16px;margin:0}.school-muted{color:#718078;font-size:12px}.school-btn{border:0;background:#17633a;color:#fff;padding:10px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}.school-btn.secondary{background:#eaf2ec;color:#185b36}.school-btn.danger{background:#a52a2a}.school-table-wrap{overflow:auto}.school-table{border-collapse:collapse;width:100%;font-size:12px}.school-table th,.school-table td{padding:11px 9px;border-bottom:1px solid #edf1ee;text-align:left;vertical-align:top;white-space:nowrap}.school-table th{background:#f7faf8;color:#637268;font-size:11px}.school-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.school-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px;color:#536257}.school-field input,.school-field select,.school-field textarea{width:100%;border:1px solid #d7e1da;border-radius:8px;padding:10px;font:inherit;font-size:13px;background:#fff;color:#17251d}.school-field textarea{min-height:85px;resize:vertical}.school-form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.school-empty{padding:24px;text-align:center;color:#718078;font-size:13px}.school-alert{background:#fff7e6;border:1px solid #f1dfb6;color:#74510d;padding:12px;border-radius:9px;font-size:12px;margin:12px 0}.school-menu-shade{display:none}
-@media(max-width:850px){.school-sidebar{position:fixed;left:-270px;top:0;transition:left .2s}.school-app.menu-open .school-sidebar{left:0}.school-menu-toggle{display:block}.school-menu-shade{position:fixed;inset:0;background:#0007;z-index:20}.school-app.menu-open .school-menu-shade{display:block}.school-workspace{padding:14px}.school-topbar{padding:0 14px}.school-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.school-app{min-height:100vh;background:#f4f7f5;color:#17251d;display:flex;position:relative}
+.school-sidebar{width:300px;flex:0 0 300px;background:#fff;color:#1a1a1a;display:flex;flex-direction:column;min-height:100vh;position:sticky;top:0;height:100vh;z-index:30;box-shadow:2px 0 18px #00000014;border-right:1px solid #e8ece9}
+.school-side-head{background:#0b0b0b;color:#fff;padding:16px 16px 14px;display:flex;align-items:center;gap:12px;flex:none}
+.school-side-head .logo-mark{width:48px;height:52px;background-size:contain;flex:none}
+.school-side-user{min-width:0;flex:1}
+.school-side-user strong{display:block;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.school-side-user small{display:block;font-size:11px;color:#c9c9c9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.school-side-user .clocked{display:block;font-size:10px;color:#9a9a9a;margin-top:3px}
+.school-side-brand{background:#0b0b0b;padding:0 16px 14px;border-bottom:1px solid #ffffff18}
+.school-side-brand .nfb-word{font-size:22px;font-weight:800;letter-spacing:.5px;color:#fff;line-height:1}
+.school-side-brand .nfb-word span{color:#2ecc71}
+.school-nav{padding:10px 0 18px;overflow:auto;flex:1;background:#fff}
+.school-nav-group{margin:12px 16px 4px;padding:0;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8a968e;font-weight:700}
+.school-nav button{display:flex;align-items:center;gap:14px;width:100%;border:0;background:transparent;color:#1f2a24;padding:13px 18px;text-align:left;font-size:14.5px;font-weight:500;cursor:pointer;border-radius:0}
+.school-nav button .ni{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:none;opacity:.9}
+.school-nav button.active{background:#eef7f1;color:#0f5c32;font-weight:700}
+.school-nav button:hover{background:#f5f8f6}
+.school-side-foot{padding:0;border-top:1px solid #e8ece9;background:#fafbfa;flex:none}
+.school-side-foot .sf-row{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #eef1ef}
+.school-side-foot .sf-row:last-child{border-bottom:0}
+.school-side-foot .sf-school{min-width:0;flex:1}
+.school-side-foot .sf-school strong{display:block;font-size:12.5px;color:#173026;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.school-side-foot .sf-school small{display:block;font-size:10px;color:#7a8a80;margin-top:2px}
+.school-side-foot .sf-btn{border:0;background:transparent;color:#2a3a31;font-size:12.5px;font-weight:600;padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;text-align:left}
+.school-side-foot .sf-btn:hover{background:#eef2ef}
+.school-side-foot .sf-btn.danger{color:#a52a2a}
+.school-main{min-width:0;flex:1;display:flex;flex-direction:column;min-height:100vh}
+.school-topbar{height:64px;background:#fff;border-bottom:1px solid #e2e9e4;display:flex;align-items:center;gap:12px;padding:0 18px;position:sticky;top:0;z-index:10}
+.school-topbar h1{font-size:17px;margin:0}
+.school-topbar small{display:block;color:#6d7d72;font-size:11px;margin-top:3px}
+.school-top-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.school-user-chip{border-radius:30px;background:#e8f3eb;color:#185b36;padding:8px 12px;font-size:11px;font-weight:700}
+.school-menu-toggle,.school-back-btn{display:none;border:0;background:#eaf2ec;border-radius:8px;padding:8px 11px;font-size:17px;cursor:pointer;color:#185b36;font-weight:700}
+.school-back-btn.show{display:inline-flex}
+.school-workspace{padding:20px;max-width:1500px;margin:0 auto;width:100%;box-sizing:border-box;flex:1}
+.school-welcome{background:linear-gradient(120deg,#10452e,#1d7445);border-radius:15px;padding:24px;color:white;margin-bottom:20px}
+.school-welcome h2{margin:0 0 7px;font-size:23px}
+.school-welcome p{margin:0;color:#e0f0e5;font-size:13px}
+.school-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0 22px}
+.school-stat{background:#fff;border:1px solid #e4ebe6;border-radius:12px;padding:16px}
+.school-stat small{display:block;color:#708076;font-size:11px}
+.school-stat strong{display:block;font-size:25px;margin-top:7px;color:#155c36}
+.school-panel{background:#fff;border:1px solid #e3eae5;border-radius:12px;padding:18px;margin:14px 0}
+.school-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.school-panel h3{font-size:16px;margin:0}
+.school-muted{color:#718078;font-size:12px}
+.school-btn{border:0;background:#17633a;color:#fff;padding:10px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
+.school-btn.secondary{background:#eaf2ec;color:#185b36}
+.school-btn.danger{background:#a52a2a}
+.school-table-wrap{overflow:auto}
+.school-table{border-collapse:collapse;width:100%;font-size:12px}
+.school-table th,.school-table td{padding:11px 9px;border-bottom:1px solid #edf1ee;text-align:left;vertical-align:top;white-space:nowrap}
+.school-table th{background:#f7faf8;color:#637268;font-size:11px}
+.school-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.school-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px;color:#536257}
+.school-field input,.school-field select,.school-field textarea{width:100%;border:1px solid #d7e1da;border-radius:8px;padding:10px;font:inherit;font-size:13px;background:#fff;color:#17251d}
+.school-field textarea{min-height:85px;resize:vertical}
+.school-form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.school-empty{padding:24px;text-align:center;color:#718078;font-size:13px}
+.school-alert{background:#fff7e6;border:1px solid #f1dfb6;color:#74510d;padding:12px;border-radius:9px;font-size:12px;margin:12px 0}
+.school-menu-shade{display:none}
+.school-activity{list-style:none;padding:0;margin:0}
+.school-activity li{padding:10px 0;border-bottom:1px solid #eef2ef;font-size:13px}
+@media(max-width:900px){
+  .school-sidebar{position:fixed;left:-310px;top:0;width:300px;transition:left .22s ease;box-shadow:none}
+  .school-app.menu-open .school-sidebar{left:0;box-shadow:8px 0 28px #0005}
+  .school-menu-toggle{display:inline-flex}
+  .school-menu-shade{position:fixed;inset:0;background:#0007;z-index:25}
+  .school-app.menu-open .school-menu-shade{display:block}
+  .school-workspace{padding:14px}
+  .school-topbar{padding:0 12px}
+  .school-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:520px){.school-stat-grid{gap:8px}.school-stat{padding:12px}.school-stat strong{font-size:21px}.school-form-grid{grid-template-columns:1fr}.school-user-chip{font-size:10px;padding:7px 9px}.school-welcome{padding:19px}.school-welcome h2{font-size:19px}}
-
 </style>
 </head>
 <body>
@@ -387,14 +457,43 @@ dialog::backdrop{background:#000a}
 </div>
 
 <div id="schoolPortal" class="school-app hidden">
-  <aside class="school-sidebar">
-    <div class="school-brand"><span class="logo-mark" aria-hidden="true"></span><div><strong>NAFBASE SCHOOLS</strong><small>School Workspace</small></div></div>
-    <div class="school-brand-name"><strong id="schoolPortalName">School Portal</strong><small id="schoolPortalMeta">School ID</small></div>
+  <aside class="school-sidebar" id="schoolSidebar">
+    <div class="school-side-head">
+      <span class="logo-mark" role="img" aria-label="NAFBASE SCHOOLS ABJ logo"></span>
+      <div class="school-side-user">
+        <strong id="schoolUserChip">School user</strong>
+        <small id="schoolPortalRole">School Admin</small>
+        <span class="clocked" id="schoolClockedIn">Clocked-in</span>
+      </div>
+    </div>
+    <div class="school-side-brand">
+      <div class="nfb-word">NAF<span>BASE</span></div>
+    </div>
     <nav id="schoolNav" class="school-nav" aria-label="School menu"></nav>
-    <div class="school-side-foot"><span id="schoolPortalRole">School user</span><button class="logout" id="schoolLogoutBtn" type="button">Logout</button></div>
+    <div class="school-side-foot">
+      <div class="sf-row">
+        <div class="sf-school">
+          <strong id="schoolPortalName">School Portal</strong>
+          <small id="schoolPortalMeta">School ID</small>
+        </div>
+      </div>
+      <button type="button" class="sf-btn" id="schoolSwitchAccountBtn">⇄ Switch school / account</button>
+      <button type="button" class="sf-btn" id="schoolOpenSettingsBtn">⚙ School settings</button>
+      <button type="button" class="sf-btn danger" id="schoolLogoutBtn">Logout</button>
+    </div>
   </aside>
   <main class="school-main">
-    <header class="school-topbar"><button type="button" id="schoolMenuToggle" class="school-menu-toggle" aria-label="Open school menu">☰</button><div><h1 id="schoolTopTitle">Dashboard</h1><small id="schoolTopSub">School Management System</small></div><span class="school-user-chip" id="schoolUserChip">School user</span></header>
+    <header class="school-topbar">
+      <button type="button" id="schoolBackBtn" class="school-back-btn" aria-label="Go back">←</button>
+      <button type="button" id="schoolMenuToggle" class="school-menu-toggle" aria-label="Open school menu">☰</button>
+      <div>
+        <h1 id="schoolTopTitle">Dashboard</h1>
+        <small id="schoolTopSub">School Management System</small>
+      </div>
+      <div class="school-top-actions">
+        <span class="school-user-chip" id="schoolTopChip">NAFBASE</span>
+      </div>
+    </header>
     <section id="schoolWorkspace" class="school-workspace" aria-live="polite"></section>
   </main>
   <div id="schoolMenuShade" class="school-menu-shade"></div>
@@ -484,7 +583,7 @@ dialog::backdrop{background:#000a}
 /* ---------- Add to Home screen ---------- */
 (() => {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js?v=20261210c").then(reg => {
+    navigator.serviceWorker.register("sw.js?v=20261210d").then(reg => {
       try { reg.update(); } catch (e) {}
       if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
     }).catch(() => {});
@@ -637,7 +736,7 @@ $("loginForm").addEventListener("submit", async event => {
       }
       throw authErr;
     }
-    showMessage($("loginMessage"), "Successful. Opening school dashboard...", "success");
+    showMessage($("loginMessage"), "Welcome. Opening school portal...", "success");
   } catch (error) {
     sessionStorage.removeItem("nfbLogin");
     showMessage($("loginMessage"), (error && error.message) || "School sign-in failed.", "error");
@@ -975,40 +1074,100 @@ function schoolCanWrite(){
   if (Array.isArray(a.permissions) && a.permissions.includes("school.write")) return true;
   return ["school_proprietor","school_admin","headteacher"].includes(a.role);
 }
+const SCHOOL_ICONS = {
+  overview:"📊", "school-profile":"🏫", "school-info":"ℹ️", "school-branding":"🎨", "school-settings":"⚙", "school-branches":"🏛",
+  "admission-apps":"📝", "admission-new":"➕", "admission-records":"📁", "admission-enquiries":"💬",
+  "students-all":"👨‍🎓", "students-register":"➕", "students-promotion":"⬆", "students-transfer":"⇄", "students-graduated":"🎓", "students-suspended":"⏸", "students-ids":"🪪",
+  "parents-all":"👪", "parents-register":"➕", "parents-link":"🔗", "parents-comm":"✉",
+  "staff-all":"👩‍🏫", "staff-teaching":"📚", "staff-nonteaching":"🛠", "staff-attendance":"📅", "staff-records":"📁", "staff-ids":"🪪",
+  "classes-all":"🏫", "classes-arms":"🔖", "classes-teachers":"👩‍🏫", "classes-lists":"📋",
+  "subjects-all":"📖", "subjects-class":"🔗", "subjects-teachers":"👩‍🏫", "subjects-categories":"🏷",
+  "academic-sessions":"📆", "academic-terms":"🗓", "academic-calendar":"📅", "academic-promotion":"⬆",
+  "tt-class":"⏰", "tt-exam":"📝", "tt-teacher":"👩‍🏫", "tt-periods":"⏱",
+  "att-students":"✅", "att-staff":"✅", "att-daily":"📅", "att-reports":"📈",
+  "exam-setup":"🧪", "exam-ca":"📌", "exam-scores":"💯", "exam-approve":"✔",
+  "res-student":"📄", "res-broadsheet":"📊", "res-cards":"🪪", "res-stats":"📈",
+  "rc-generate":"🖨", "rc-certificates":"📜", "rc-transcripts":"📁",
+  "fee-categories":"🏷", "fee-structure":"💰", "fee-accounts":"📒", "fee-payments":"💳", "fee-outstanding":"⚠", "fee-expenses":"📉", "fee-reports":"📈",
+  "cbt-questions":"❓", "cbt-exams":"💻", "cbt-practice":"📝", "cbt-attempts":"📊",
+  "elearn-materials":"📚", "elearn-assignments":"📎", "elearn-submissions":"📤", "elearn-progress":"📈",
+  "lib-books":"📖", "lib-issues":"📕", "lib-members":"👥", "lib-reports":"📈",
+  "tr-vehicles":"🚌", "tr-drivers":"🧑‍✈", "tr-routes":"🗺", "tr-students":"👨‍🎓", "tr-fees":"💰",
+  "fac-buildings":"🏢", "fac-inventory":"📦", "fac-stock":"📦", "fac-maintenance":"🔧",
+  "disc-behaviour":"👁", "disc-cases":"⚖", "disc-warnings":"⚠", "disc-counselling":"💚", "disc-welfare":"🤝",
+  "ev-events":"🎉", "ev-sports":"⚽", "ev-competitions":"🏆", "ev-excursions":"🚌", "ev-calendar":"📅",
+  "com-announce":"📢", "com-parents":"✉", "com-teachers":"✉", "com-board":"📌",
+  "grad-records":"🎓", "grad-certs":"📜", "alumni-all":"👥", "alumni-activities":"🎉",
+  "rep-student":"📈", "rep-staff":"📈", "rep-academic":"📈", "rep-finance":"📈",
+  "users-all":"👤", "users-roles":"🔑", "users-login":"🕒",
+  "doc-school":"📁", "doc-student":"📁", "doc-staff":"📁",
+  "sec-activity":"🛡", "sec-access":"🔐",
+  "set-general":"⚙", "set-grading":"💯", "set-result":"📄", "set-fee":"💰",
+  "my-profile":"👤", "my-logout":"🚪"
+};
+let schoolNavHistory = [];
 function openSchoolPortal(school, access, user) {
   schoolSession = { school, access, user };
+  schoolNavHistory = ["overview"];
   sessionStorage.removeItem("nfbSelectedSchoolId");
   sessionStorage.setItem("nfbActiveSchoolId", school.id);
   $("schoolPortalName").textContent = school.name || "School Portal";
-  $("schoolPortalMeta").textContent = "School ID: " + school.id + " · Menu v31";
+  $("schoolPortalMeta").textContent = "School ID: " + school.id;
   const role = (access.role || "school_user").replaceAll("_", " ");
-  $("schoolPortalRole").textContent = role.toUpperCase();
-  $("schoolUserChip").textContent = (sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || user.displayName || user.email || "School user");
+  $("schoolPortalRole").textContent = role.replace(/\b\w/g, c => c.toUpperCase()) + (access.role ? "" : "");
+  const displayName = sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || user.displayName || school.name || "School user";
+  $("schoolUserChip").textContent = displayName;
+  $("schoolTopChip").textContent = (school.name || "NAFBASE").slice(0, 22);
+  const now = new Date();
+  $("schoolClockedIn").textContent = "Clocked-in · " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const nav = $("schoolNav");
   nav.replaceChildren();
   SCHOOL_MENU.forEach(g => {
     nav.append(el("div", { class: "school-nav-group", text: g.group }));
     g.items.forEach(item => {
-      nav.append(el("button", {
+      const icon = SCHOOL_ICONS[item.id] || "•";
+      const btn = el("button", {
         type: "button",
         class: item.id === "overview" ? "active" : "",
-        text: item.label,
         "data-school-id": item.id,
         onclick: () => {
           if (item.logout) { $("schoolLogoutBtn").click(); return; }
-          openSchoolWorkspace(item.id);
+          openSchoolWorkspace(item.id, true);
         }
-      }));
+      });
+      btn.append(el("span", { class: "ni", text: icon }), document.createTextNode(item.label));
+      nav.append(btn);
     });
   });
   $("schoolMenuToggle").onclick = () => $("schoolPortal").classList.toggle("menu-open");
   $("schoolMenuShade").onclick = () => $("schoolPortal").classList.remove("menu-open");
+  $("schoolBackBtn").onclick = () => schoolGoBack();
+  $("schoolSwitchAccountBtn").onclick = async () => {
+    sessionStorage.removeItem("nfbSelectedSchoolId");
+    sessionStorage.removeItem("nfbActiveSchoolId");
+    sessionStorage.removeItem("nfbLogin");
+    schoolSession = null;
+    try { await signOut(auth); } finally { showPage(landingPage); showWelcomeStep && showWelcomeStep(); }
+  };
+  $("schoolOpenSettingsBtn").onclick = () => openSchoolWorkspace("set-general", true);
+  // Open portal immediately — do not wait on dashboard data.
   showPage($("schoolPortal"));
-  openSchoolWorkspace("overview");
+  openSchoolWorkspace("overview", false);
   if (sessionStorage.getItem("nfbLogin") === "school") {
     sessionStorage.removeItem("nfbLogin");
     writeSchoolLoginAudit(school, user).catch(() => {});
   }
+}
+function schoolGoBack() {
+  if (schoolNavHistory.length > 1) {
+    schoolNavHistory.pop();
+    const prev = schoolNavHistory[schoolNavHistory.length - 1] || "overview";
+    openSchoolWorkspace(prev, false);
+    return;
+  }
+  // Stay inside portal on overview — never dump to landing on back.
+  openSchoolWorkspace("overview", false);
+  $("schoolPortal").classList.remove("menu-open");
 }
 async function schoolReadCollection(name) {
   const sid = schoolSession.school.id;
@@ -1022,12 +1181,19 @@ async function schoolReadCollection(name) {
 function schoolEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-async function openSchoolWorkspace(id) {
+async function openSchoolWorkspace(id, pushHistory) {
   const item = SCHOOL_WORKSPACES.find(x => x.id === id) || SCHOOL_WORKSPACES[0];
+  if (pushHistory) {
+    const last = schoolNavHistory[schoolNavHistory.length - 1];
+    if (last !== id) schoolNavHistory.push(id);
+  }
   $("schoolPortal").classList.remove("menu-open");
+  const backBtn = $("schoolBackBtn");
+  if (backBtn) backBtn.classList.toggle("show", schoolNavHistory.length > 1 || id !== "overview");
   [...$("schoolNav").querySelectorAll("button")].forEach(b => b.classList.toggle("active", b.getAttribute("data-school-id") === id));
   $("schoolTopTitle").textContent = item.label;
   $("schoolTopSub").textContent = schoolSession.school.name || "School Management System";
+  try { history.pushState({ nfbSchool: id }, "", "#/" + id); } catch (e) {}
   const host = $("schoolWorkspace");
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading " + item.label + "..." }));
   try {
@@ -1090,7 +1256,7 @@ async function renderSchoolOverview() {
   <div class="school-panel"><div class="school-panel-head"><h3>Quick actions</h3><span class="school-muted">Open a section</span></div><div class="school-form-grid">${quick.map(x=>`<button class="school-btn secondary" data-school-open="${x.id}" type="button">${schoolEscape(x.label)} →</button>`).join("")}</div></div>
   <div class="school-panel"><div class="school-panel-head"><h3>Recent activities</h3></div>${recent.length?`<ul class="school-activity">${recent.map(r=>`<li><strong>${schoolEscape(r.label||r.action||"Activity")}</strong><span class="school-muted"> · ${schoolEscape(r.byEmail||"")} · ${r.at&&r.at.toDate?schoolEscape(r.at.toDate().toLocaleString()):"—"}</span></li>`).join("")}</ul>`:'<p class="school-muted">No activity recorded yet.</p>'}</div>
   <div class="school-panel"><h3>Account</h3><p class="school-muted" style="margin-top:9px">Role: ${schoolEscape(access.role||"school_member")} · Status: ${schoolEscape(access.status||"active")}</p></div>`;
-  host.querySelectorAll("[data-school-open]").forEach(b => b.addEventListener("click", () => openSchoolWorkspace(b.dataset.schoolOpen)));
+  host.querySelectorAll("[data-school-open]").forEach(b => b.addEventListener("click", () => openSchoolWorkspace(b.dataset.schoolOpen, true)));
 }
 function renderSchoolDataModule(item, rows) {
   const host = $("schoolWorkspace"), canWrite = schoolCanWrite() && !item.readonly;
@@ -1168,6 +1334,12 @@ async function writeSchoolLoginAudit(school,user) {
   await setDoc(doc(collection(db,"schools",school.id,"auditLogs")),{action:"auth.login",label:"School user signed in",byUid:user.uid,byEmail:user.email||"",schoolId:school.id,at:serverTimestamp()});
 }
 $("schoolLogoutBtn").addEventListener("click",async()=>{sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;try{await signOut(auth);}finally{showPage(landingPage);}});
+window.addEventListener("popstate", () => {
+  if (schoolSession && !$("schoolPortal").classList.contains("hidden")) {
+    schoolGoBack();
+  }
+});
+
 $("ownerLoginModeBtn").addEventListener("click",()=>{ $("loginForm").reset(); setLoginMode("owner"); });
 let currentOwner = null;
 
