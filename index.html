@@ -516,7 +516,6 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const callSchoolSignIn = httpsCallable(functions, "schoolSignIn");
-const callSetSchoolPassword = httpsCallable(functions, "setSchoolPassword");
 const callDeleteSchool = httpsCallable(functions, "deleteSchoolPermanently");
 
 const $ = id => document.getElementById(id);
@@ -1255,6 +1254,37 @@ function generatedSchoolPassword(schoolName) {
   if (base.length < 5) base += "School";
   return base.slice(0, 125) + "abj";
 }
+async function saveSchoolPasswordDirect(schoolId, schoolPassword, schoolName) {
+  if (!currentOwner || !currentOwner.uid) throw new Error("Your Platform Admin session has expired. Sign in again.");
+  if (!window.crypto || !crypto.subtle) throw new Error("Secure password hashing is unavailable in this browser. Open NAFBASE using HTTPS in an updated browser.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(schoolPassword), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, key, 256);
+  const toBase64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  const batch = writeBatch(db);
+  batch.set(doc(db, "schoolCredentials", schoolId), {
+    schoolId,
+    salt: toBase64(salt),
+    passwordHash: toBase64(bits),
+    algorithm: "pbkdf2-sha256",
+    iterations: 310000,
+    updatedAt: serverTimestamp(),
+    updatedBy: currentOwner.uid
+  });
+  batch.set(doc(collection(db, "auditLogs")), {
+    action: "school.password.set",
+    label: "Set school login password",
+    targetType: "school",
+    targetId: schoolId,
+    targetName: schoolName || schoolId,
+    byUid: currentOwner.uid,
+    byName: currentOwner.displayName || currentOwner.email || "Platform Admin",
+    at: serverTimestamp()
+  });
+  await batch.commit();
+}
+
 async function registerSchool(values) {
   let id = "";
   for (let i = 0; i < 6; i++) {
@@ -1279,10 +1309,10 @@ async function registerSchool(values) {
   await batch.commit();
   const schoolPassword = generatedSchoolPassword(values.name);
   try {
-    // Store only a server-side password hash; never write the plain password to Firestore.
-    await callSetSchoolPassword({ schoolId: id, schoolPassword });
+    // Hash in this browser and write only the derived hash through Admin-only Firestore Rules.
+    await saveSchoolPasswordDirect(id, schoolPassword, values.name.trim());
   } catch (error) {
-    const detail = schoolAdminActionError(error, "Creating the School Password");
+    const detail = (error && error.message) || "Check your internet connection and confirm the latest Firestore Rules are published.";
     const partial = new Error("The school was registered (School ID: " + id + "), but its automatic School Password could not be saved. " + detail + " Use the Set School Password action to retry.");
     partial.schoolCreated = true;
     throw partial;
@@ -1423,7 +1453,7 @@ async function setSchoolPasswordFromAdmin(school, item) {
   if (confirmPassword === null) return;
   if (password !== confirmPassword) { toast("The passwords do not match.", "error"); return; }
   try {
-    await callSetSchoolPassword({ schoolId: school.id, schoolPassword: password });
+    await saveSchoolPasswordDirect(school.id, password, school.name);
     toast("School Password saved for " + school.name + ".");
   } catch (error) { toast(schoolAdminActionError(error, "Setting the School Password"), "error"); }
 }
