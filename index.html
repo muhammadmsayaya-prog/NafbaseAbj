@@ -561,7 +561,7 @@ function friendlyAuthError(error) {
 }
 function friendlyAccountError(error) {
   if (error && error.code === "permission-denied")
-    return "Firestore security rules blocked reading your owner profile (platformAdmins). Add the NAFBASE rules from firestore-nafbase-rules.txt in Firebase Console and try again.";
+    return "Firestore security rules blocked reading your owner profile (platformAdmins). Publish the updated firestore.rules file in Firebase Console, then try again.";
   return "Account check failed: " + error.message;
 }
 
@@ -695,7 +695,7 @@ $("activationForm").addEventListener("submit", async event => {
     showMessage(message, "Super Admin account activated successfully!", "success");
     setTimeout(() => location.reload(), 1200);
   } catch (error) {
-    showMessage(message, error.code === "permission-denied" ? "Activation blocked by Firestore rules. Put your own email in ownerEmail() in the rules file, publish the rules, then try again." : "Activation Error: " + error.message, "error");
+    showMessage(message, error.code === "permission-denied" ? "Activation blocked by Firestore rules. Confirm you are signed in with the verified owner email mmsayaya03@gmail.com and publish the updated firestore.rules file, then try again." : "Activation Error: " + error.message, "error");
   } finally {
     btn.disabled = false; btn.textContent = "ACTIVATE SUPER ADMIN";
   }
@@ -1378,6 +1378,19 @@ function schoolRow(s, item) {
     el("td", null, el("span", { class: "badge " + s.status, text: STATUS_LABEL[s.status] || s.status })),
     el("td", { text: fmtDate(s.createdAt) }), el("td", null, actions));
 }
+function schoolAdminActionError(error, action) {
+  const code = (error && error.code) || "";
+  const message = (error && (error.details || error.message)) || "Unknown server error.";
+  if (code === "functions/unauthenticated" || code === "unauthenticated")
+    return "Your Admin session has expired. Sign out, sign in again, then retry.";
+  if (code === "functions/permission-denied" || code === "permission-denied")
+    return "Permission denied. Sign in with an active Super Admin or Platform Admin account.";
+  if (code === "functions/not-found" || code === "not-found") return message;
+  if (code === "functions/invalid-argument" || code === "invalid-argument") return message;
+  if (code === "functions/internal" || code === "internal")
+    return action + " failed inside Firebase Cloud Functions. Deploy the latest functions and check Firebase Console → Functions → Logs. " + (message !== "internal" ? message : "The server did not return a detailed error.");
+  return message;
+}
 async function setSchoolPasswordFromAdmin(school, item) {
   const password = prompt("Set a School Password for " + school.name + "\nMinimum 8 characters. This is the shared password school users will enter.");
   if (password === null) return;
@@ -1388,7 +1401,7 @@ async function setSchoolPasswordFromAdmin(school, item) {
   try {
     await callSetSchoolPassword({ schoolId: school.id, schoolPassword: password });
     toast("School Password saved for " + school.name + ".");
-  } catch (error) { toast(error.message || "Could not save School Password.", "error"); }
+  } catch (error) { toast(schoolAdminActionError(error, "Setting the School Password"), "error"); }
 }
 async function deleteSchoolFromAdmin(school, item) {
   const ok = await confirmDialog("Delete school permanently?",
@@ -1401,7 +1414,7 @@ async function deleteSchoolFromAdmin(school, item) {
     toast(school.name + " and its school data have been permanently deleted.");
     await loadOrgList();
     renderSchoolList(item, renderToken);
-  } catch (error) { toast(error.message || "Could not delete this school.", "error"); }
+  } catch (error) { toast(schoolAdminActionError(error, "Deleting the school"), "error"); }
 }
 
 async function changeStatus(s, action, item, btn) {
