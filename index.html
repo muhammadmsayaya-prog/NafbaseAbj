@@ -338,34 +338,14 @@ dialog::backdrop{background:#000a}
     <p class="lead" id="loginLead">Sign in to manage NAFBASE SCHOOLS ABJ.</p>
     <form id="loginForm">
       <div id="schoolWizard" class="hidden">
-        <div id="schoolStepCounter" class="school-step-counter">Step 4 of 7</div>
         <div id="schoolLoginFields">
-          <section class="school-wizard-step" id="schoolStep1">
-            <label for="schoolLoginPhone">Step 4 — Phone number</label>
-            <input type="tel" id="schoolLoginPhone" placeholder="Enter your phone number" autocomplete="tel" inputmode="tel">
-            <button type="button" class="btn" id="schoolNext1">Continue</button>
-          </section>
-          <section class="school-wizard-step hidden" id="schoolStep2">
-            <label for="loginEmail">Step 5 — Choose your email address</label>
-            <input type="email" id="loginEmail" placeholder="Enter an email address you use" autocomplete="email">
-            <button type="button" class="btn" id="schoolNext2">Continue</button>
-            <button type="button" class="link-btn" id="schoolBack2">Back</button>
-          </section>
-          <section class="school-wizard-step hidden" id="schoolStep3">
-            <label for="loginPassword" id="loginPasswordLabel">Step 6 — School Password (given by Admin)</label>
-            <div class="pw">
-              <input type="password" id="loginPassword" placeholder="School Password" autocomplete="off">
-              <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
-            </div>
-            <button type="button" class="btn" id="schoolNext3">Continue</button>
-            <button type="button" class="link-btn" id="schoolBack3">Back</button>
-          </section>
-          <section class="school-wizard-step hidden" id="schoolStep4">
-            <label for="schoolLoginFullName">Step 7 — Your full name</label>
-            <input type="text" id="schoolLoginFullName" placeholder="Enter your full name" autocomplete="name">
-            <button class="btn" id="loginBtn">COMPLETE AND OPEN DASHBOARD</button>
-            <button type="button" class="link-btn" id="schoolBack4">Back</button>
-          </section>
+          <p id="schoolLoginHint" style="margin:0 0 14px;font-size:13.5px;color:#5a6b60;line-height:1.45">Enter the School Password set by the Platform Owner. No other details are required.</p>
+          <label for="loginPassword" id="loginPasswordLabel">School Password</label>
+          <div class="pw">
+            <input type="password" id="loginPassword" placeholder="School Password" autocomplete="current-password">
+            <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
+          </div>
+          <button type="submit" class="btn" id="loginBtn" style="margin-top:14px">OPEN SCHOOL DASHBOARD</button>
         </div>
       </div>
       <div id="ownerLoginFields">
@@ -603,64 +583,57 @@ function friendlyAccountError(error) {
 let pendingSchoolProfile = null;
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
-  const btn = $("loginBtn");
   if (!selectedSchool) return;
-  btn.disabled = true; btn.textContent = "PLEASE WAIT...";
+  const btn = $("loginBtn");
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = "PLEASE WAIT...";
   try {
-    const email = $("loginEmail").value.trim().toLowerCase();
-    const password = $("loginPassword").value;
-    const phone = $("schoolLoginPhone").value.trim();
-    const fullName = $("schoolLoginFullName").value.trim();
-    if (!phone || phone.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+    const password = ($("loginPassword") && $("loginPassword").value) || "";
     if (!password) throw new Error("Enter the School Password given by the Admin.");
-    if (fullName.length < 2) throw new Error("Enter your full name.");
     if (selectedSchool.status && selectedSchool.status !== "active") {
       throw new Error("This school is not active. Contact the Platform Owner.");
     }
 
-    // Resolve the Firebase Auth email created when the Platform Owner set the School Password.
+    // authLoginEmail is written when the Platform Owner sets the School Password.
     let loginEmail = "";
-    try {
-      const dirSnap = await getDoc(doc(db, "schoolDirectory", selectedSchool.id));
-      if (dirSnap.exists() && dirSnap.data().authLoginEmail) loginEmail = String(dirSnap.data().authLoginEmail).trim().toLowerCase();
-    } catch (e) { /* directory is public; ignore */ }
-    if (!loginEmail) {
-      try {
-        const credSnap = await getDoc(doc(db, "schoolCredentials", selectedSchool.id));
-        if (credSnap.exists() && credSnap.data().authLoginEmail) loginEmail = String(credSnap.data().authLoginEmail).trim().toLowerCase();
-      } catch (e) { /* may be blocked by rules if not published yet */ }
+    const dirSnap = await getDoc(doc(db, "schoolDirectory", selectedSchool.id));
+    if (dirSnap.exists() && dirSnap.data().authLoginEmail) {
+      loginEmail = String(dirSnap.data().authLoginEmail).trim().toLowerCase();
+    }
+    if (!loginEmail && selectedSchool.authLoginEmail) {
+      loginEmail = String(selectedSchool.authLoginEmail).trim().toLowerCase();
     }
     if (!loginEmail) {
-      throw new Error("This school has no login password set yet. Ask the Platform Owner to open the school list and use Set School Password.");
+      throw new Error("No School Password has been set for this school yet. Ask the Platform Owner to open Schools → Set School Password, then try again.");
     }
 
     sessionStorage.setItem("nfbSelectedSchoolId", selectedSchool.id);
     sessionStorage.setItem("nfbActiveSchoolId", selectedSchool.id);
     sessionStorage.setItem("nfbLogin", "school");
-    sessionStorage.setItem("nfbSchoolDisplayName", fullName);
-    sessionStorage.setItem("nfbSchoolDisplayPhone", phone);
-    sessionStorage.setItem("nfbSchoolDisplayEmail", email);
+    sessionStorage.setItem("nfbSchoolDisplayName", selectedSchool.name || "School user");
 
     try {
       await signInWithEmailAndPassword(auth, loginEmail, password);
     } catch (authErr) {
       const code = (authErr && authErr.code) || "";
       if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-email") {
-        throw new Error("The School Password is not correct, or the password has not been set for this school. Ask the Platform Owner to use Set School Password.");
+        throw new Error("Wrong School Password. Check the password from the Platform Owner, or ask them to set it again.");
       }
       if (code === "auth/too-many-requests") throw new Error("Too many attempts. Wait a few minutes and try again.");
       if (code === "auth/network-request-failed") throw new Error("No internet connection. Check your network and try again.");
+      if (code === "auth/operation-not-allowed") {
+        throw new Error("Email/Password sign-in is disabled in Firebase. Enable it under Authentication → Sign-in method.");
+      }
       throw authErr;
     }
-    showMessage($("loginMessage"), "Successful. Opening your school dashboard...", "success");
+    showMessage($("loginMessage"), "Successful. Opening school dashboard...", "success");
   } catch (error) {
-    pendingSchoolProfile = null;
     sessionStorage.removeItem("nfbLogin");
-    const message = (error && error.message) || "School sign-in failed.";
-    showMessage($("loginMessage"), message, "error");
+    showMessage($("loginMessage"), (error && error.message) || "School sign-in failed.", "error");
   } finally {
-    btn.disabled = false; btn.textContent = "COMPLETE AND OPEN DASHBOARD";
+    btn.disabled = false;
+    btn.textContent = "OPEN SCHOOL DASHBOARD";
   }
 });
 
@@ -674,25 +647,13 @@ $("ownerLoginBtn").addEventListener("click", async () => {
     showMessage($("loginMessage"), "Login successful. Checking account...", "success");
   } catch (error) { sessionStorage.removeItem("nfbLogin"); showMessage($("loginMessage"), friendlyAuthError(error), "error"); }
 });
-function setSchoolWizardStep(step) {
-  for (let i=1;i<=4;i++) $("schoolStep"+i).classList.toggle("hidden", i !== step);
-  // The first three screens are Welcome, Organization, and Confirmation.
-  // The school-user details therefore continue as Steps 4 through 7.
-  $("schoolStepCounter").textContent = "Step " + (step + 3) + " of 7";
-}
-function schoolStepNext(step, inputId, message) {
-  const input = $(inputId), value = input.value.trim();
-  if (!value) { showMessage($("loginMessage"), message, "error"); input.focus(); return; }
-  if (inputId === "schoolLoginPhone" && value.replace(/\D/g, "").length < 7) { showMessage($("loginMessage"), "Enter a valid phone number.", "error"); input.focus(); return; }
-  if (inputId === "loginEmail" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { showMessage($("loginMessage"), "Enter a valid email address.", "error"); input.focus(); return; }
-  setSchoolWizardStep(step+1); $("loginMessage").replaceChildren();
-}
-$("schoolNext1").addEventListener("click",()=>schoolStepNext(1,"schoolLoginPhone","Enter your phone number."));
-$("schoolNext2").addEventListener("click",()=>schoolStepNext(2,"loginEmail","Enter a valid email address."));
-$("schoolNext3").addEventListener("click",()=>schoolStepNext(3,"loginPassword","Enter the School Password given by the Admin."));
-$("schoolBack2").addEventListener("click",()=>setSchoolWizardStep(1));
-$("schoolBack3").addEventListener("click",()=>setSchoolWizardStep(2));
-$("schoolBack4").addEventListener("click",()=>setSchoolWizardStep(3));
+
+
+
+
+
+
+
 
 
 let pendingNotice = "";
@@ -701,17 +662,16 @@ function setLoginMode(mode, school) {
   selectedSchool = mode === "school" ? school : null;
   $("loginModePill").textContent = selectedSchool ? selectedSchool.name : "Platform Owner";
   $("loginLead").textContent = selectedSchool
-    ? "Enter your details in order. The School Password supplied by the Admin is the only school credential."
+    ? "Enter the School Password for this school to open its dashboard."
     : "Sign in to manage NAFBASE SCHOOLS ABJ.";
   $("schoolWizard").classList.toggle("hidden", !selectedSchool);
   $("ownerLoginFields").classList.toggle("hidden", !!selectedSchool);
-  $("loginEmail").required = !!selectedSchool;
-  $("loginPassword").required = !!selectedSchool;
-  $("schoolLoginPhone").required = !!selectedSchool;
-  $("schoolLoginFullName").required = !!selectedSchool;
+  if ($("loginPassword")) $("loginPassword").required = !!selectedSchool;
+  if ($("loginEmailOwner")) $("loginEmailOwner").required = !selectedSchool;
+  if ($("loginPasswordOwner")) $("loginPasswordOwner").required = !selectedSchool;
   $("forgotBtn").classList.toggle("hidden", !!selectedSchool);
   $("ownerLoginModeBtn").classList.toggle("hidden", !selectedSchool);
-  if (selectedSchool) setSchoolWizardStep(1);
+  if ($("loginPassword")) $("loginPassword").value = "";
   $("loginMessage").replaceChildren();
 }
 async function rejectSession(text) {
@@ -813,22 +773,27 @@ $("activationForm").addEventListener("submit", async event => {
 });
 
 const SCHOOL_WORKSPACES = [
-  {id:"overview",label:"Dashboard",icon:"▦"},
+  {id:"overview",label:"Dashboard"},
   {id:"students",label:"Students",collection:"students",fields:[["admissionNo","Admission number"],["fullName","Student full name"],["className","Class"],["gender","Gender"],["guardianName","Parent / guardian"],["guardianPhone","Guardian phone"]]},
-  {id:"staff",label:"Staff",collection:"staff",fields:[["staffId","Staff ID"],["fullName","Staff full name"],["roleTitle","Position / role"],["phone","Phone number"],["email","Email address"]]},
-  {id:"classes",label:"Classes",collection:"classes",fields:[["className","Class name"],["section","Section"],["classTeacher","Class teacher"]]},
-  {id:"attendance",label:"Attendance",collection:"attendance",fields:[["date","Date","date"],["className","Class"],["present","Present students","number"],["absent","Absent students","number"],["notes","Notes","textarea"]]},
-  {id:"results",label:"Exams & Results",collection:"results",fields:[["studentName","Student name"],["className","Class"],["subject","Subject"],["score","Score","number"],["term","Term"]]},
-  {id:"fees",label:"Fees",collection:"fees",fields:[["studentName","Student name"],["className","Class"],["amount","Amount","number"],["paid","Amount paid","number"],["dueDate","Due date","date"]]},
-  {id:"timetable",label:"Timetable",collection:"timetable",fields:[["className","Class"],["subject","Subject"],["day","Day"],["startTime","Start time","time"],["endTime","End time","time"],["teacher","Teacher"]]},
-  {id:"parents",label:"Parents / Guardians",collection:"parents",fields:[["fullName","Parent full name"],["phone","Phone number"],["email","Email address"],["studentName","Student name"]]},
+  {id:"staff",label:"Staff",collection:"staff",fields:[["staffNo","Staff no."],["fullName","Staff full name"],["category","Category"],["designation","Position / role"],["phone","Phone number"],["email","Email address"],["status","Status"]]},
+  {id:"classes",label:"Classes",collection:"schoolClasses",fields:[["name","Class name"],["level","Level"],["capacity","Capacity","number"],["status","Status"]]},
+  {id:"subjects",label:"Subjects",collection:"subjects",fields:[["name","Subject name"],["code","Code"],["category","Category"],["status","Status"]]},
+  {id:"attendance",label:"Attendance",collection:"studentAttendance",fields:[["date","Date","date"],["studentName","Student name"],["className","Class"],["status","Status"],["note","Note"]]},
+  {id:"results",label:"Exams & Results",collection:"examMarks",fields:[["studentName","Student name"],["className","Class"],["subjectName","Subject"],["score","Score","number"],["term","Term"],["status","Status"]]},
+  {id:"fees",label:"Fees",collection:"feePayments",fields:[["studentName","Student name"],["admissionNo","Admission no."],["amount","Amount","number"],["date","Date","date"],["method","Method"],["receiptNo","Receipt no."]]},
+  {id:"timetable",label:"Timetable",collection:"classTimetables",fields:[["className","Class"],["arm","Arm"],["day","Day"],["period","Period"],["subjectName","Subject"],["teacherName","Teacher"]]},
+  {id:"parents",label:"Parents / Guardians",collection:"parents",fields:[["fullName","Parent full name"],["phone","Phone number"],["email","Email address"],["relationship","Relationship"],["status","Status"]]},
   {id:"notices",label:"Notices",collection:"notices",fields:[["title","Notice title"],["message","Message","textarea"],["date","Date","date"]]},
+  {id:"transport",label:"Transport",collection:"transportRoutes",fields:[["name","Route name"],["startPoint","Start"],["endPoint","End"],["status","Status"]]},
+  {id:"library",label:"Library",collection:"libraryBooks",fields:[["title","Title"],["author","Author"],["category","Category"],["copies","Copies","number"],["available","Available","number"],["status","Status"]]},
   {id:"activities",label:"School Activities",collection:"auditLogs",readonly:true,fields:[["label","Activity"],["byEmail","Performed by"],["at","Date / time"]]},
   {id:"profile",label:"School Profile",profile:true}
 ];
 function schoolCanWrite(){
   const a=schoolSession && schoolSession.access;
-  return !!a && ["school_proprietor","school_admin","headteacher"].includes(a.role) && Array.isArray(a.permissions) && a.permissions.includes("school.write");
+  if (!a) return false;
+  if (Array.isArray(a.permissions) && a.permissions.includes("school.write")) return true;
+  return ["school_proprietor","school_admin","headteacher"].includes(a.role);
 }
 function openSchoolPortal(school, access, user) {
   schoolSession = { school, access, user };
@@ -1492,7 +1457,7 @@ $("pwToggle").addEventListener("click", () => {
   $("pwToggle").setAttribute("aria-label", show ? "Hide password" : "Show password");
 });
 $("forgotBtn").addEventListener("click", async () => {
-  const email = (selectedSchool ? $("loginEmail").value : $("loginEmailOwner").value).trim().toLowerCase();
+  const email = ($("loginEmailOwner") && $("loginEmailOwner").value || "").trim().toLowerCase();
   if (!email) { showMessage($("loginMessage"), "Enter your email address above first, then choose Forgot password.", "error"); return; }
   try { await sendPasswordResetEmail(auth, email); } catch (error) { /* same message either way, so account existence is not revealed */ }
   showMessage($("loginMessage"), "If an account exists for " + email + ", a password reset link has been sent to it.", "success");
@@ -1673,7 +1638,7 @@ async function saveSchoolPasswordDirect(schoolId, schoolPassword, schoolName) {
     email: authLoginEmail,
     schoolId,
     schoolName: schoolName || "",
-    role: "school_staff",
+    role: "school_admin",
     status: "active",
     permissions: ["school.read", "school.write", "school.manage"],
     linkedAt: serverTimestamp(),
@@ -1863,7 +1828,7 @@ async function setSchoolPasswordFromAdmin(school, item) {
   if (password !== confirmPassword) { toast("The passwords do not match.", "error"); return; }
   try {
     await saveSchoolPasswordDirect(school.id, password, school.name);
-    toast("School Password saved for " + school.name + ".");
+    toast("School Password saved for " + school.name + ". School users only need this password to open the school dashboard.");
   } catch (error) { toast(schoolAdminActionError(error, "Setting the School Password"), "error"); }
 }
 async function deleteSchoolFromAdmin(school, item) {
