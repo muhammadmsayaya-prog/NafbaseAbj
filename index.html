@@ -172,7 +172,7 @@ footer .logo-mark{width:20px;height:22px}
 .search-box input{width:100%;padding:12px 14px;border:0;border-bottom:1.5px solid #d0d9d2;background:transparent;font-size:15px;outline:none}
 .search-box input:focus{border-bottom-color:var(--green)}
 .org-list{flex:1;overflow-y:auto;padding:0}
-.org-item{display:block;width:100%;text-align:left;padding:16px 18px;border:0;border-bottom:1px solid #eee;background:#fff;font-size:15px;color:var(--ink);line-height:1.4}
+.org-item.selected{border-color:var(--green);background:#eef8f1;box-shadow:0 0 0 1px var(--green)}.org-item{display:block;width:100%;text-align:left;padding:16px 18px;border:0;border-bottom:1px solid #eee;background:#fff;font-size:15px;color:var(--ink);line-height:1.4}
 .org-item:hover,.org-item:active{background:#f4f8f5}
 .org-item .org-name{font-weight:600;display:block}
 .org-item .org-meta{font-size:12px;color:var(--muted);margin-top:3px}
@@ -368,7 +368,7 @@ dialog::backdrop{background:#000a}
       <p class="welcome-desc">One secure place for school administration, learning and academic management.</p>
       <p class="terms-note">By continuing you agree to the NAFBASE terms of use.</p>
       <button type="button" class="btn btn-get-started" id="getStartedBtn">Get Started →</button>
-      <button type="button" class="btn-outline btn-owner" id="goOwnerLoginBtn">Platform Owner Login</button>
+      <button type="button" class="btn-outline btn-owner" id="goOwnerLoginBtn">Demo Login</button>
       <button type="button" class="btn-outline btn-owner install-btn" style="margin-top:10px">Add to Home screen</button>
       <p class="terms-note install-help hidden" role="status" style="margin:10px 0 0;font-size:12.5px;color:#fff"></p>
     </div>
@@ -388,8 +388,8 @@ dialog::backdrop{background:#000a}
         <div class="org-loading">Loading schools...</div>
       </div>
       <div class="select-org-footer">
-        <button type="button" class="btn-outline" id="goOwnerFromSelect">Platform Owner Login</button>
-        <p class="select-note">Only registered schools appear here. New schools are added by the Platform Owner.</p>
+        <button type="button" class="btn" id="orgNextBtn" disabled style="width:100%;opacity:.45">Next →</button>
+        <p class="select-note">Select your school, then tap Next to enter the School Password.</p>
       </div>
     </div>
   </div>
@@ -415,7 +415,7 @@ dialog::backdrop{background:#000a}
             <input type="password" id="loginPassword" placeholder="School Password" autocomplete="current-password">
             <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
           </div>
-          <button type="submit" class="btn" id="loginBtn" style="margin-top:14px">OPEN SCHOOL DASHBOARD</button>
+          <button type="submit" class="btn" id="loginBtn" style="margin-top:14px">LOGIN TO DASHBOARD</button>
         </div>
       </div>
       <div id="ownerLoginFields">
@@ -742,7 +742,7 @@ $("loginForm").addEventListener("submit", async event => {
     showMessage($("loginMessage"), (error && error.message) || "School sign-in failed.", "error");
   } finally {
     btn.disabled = false;
-    btn.textContent = "OPEN SCHOOL DASHBOARD";
+    btn.textContent = "LOGIN TO DASHBOARD";
   }
 });
 
@@ -769,7 +769,7 @@ let pendingNotice = "";
 let selectedSchool = null, schoolSession = null;
 function setLoginMode(mode, school) {
   selectedSchool = mode === "school" ? school : null;
-  $("loginModePill").textContent = selectedSchool ? selectedSchool.name : "Platform Owner";
+  $("loginModePill").textContent = selectedSchool ? selectedSchool.name : "Demo Login";
   $("loginLead").textContent = selectedSchool
     ? "Enter the School Password for this school to open its dashboard."
     : "Sign in to manage NAFBASE SCHOOLS ABJ.";
@@ -779,7 +779,8 @@ function setLoginMode(mode, school) {
   if ($("loginEmailOwner")) $("loginEmailOwner").required = !selectedSchool;
   if ($("loginPasswordOwner")) $("loginPasswordOwner").required = !selectedSchool;
   $("forgotBtn").classList.toggle("hidden", !!selectedSchool);
-  $("ownerLoginModeBtn").classList.toggle("hidden", !selectedSchool);
+  // Never show Demo/Platform Owner switch on the school password screen.
+  $("ownerLoginModeBtn").classList.add("hidden");
   if ($("loginPassword")) $("loginPassword").value = "";
   $("loginMessage").replaceChildren();
 }
@@ -1928,13 +1929,21 @@ function showWelcomeStep() {
 function showSelectOrgStep() {
   $("welcomeStep").classList.add("hidden");
   $("selectOrgStep").classList.remove("hidden");
+  pendingOrg = null;
+  const next = $("orgNextBtn");
+  if (next) { next.disabled = true; next.style.opacity = ".45"; }
   loadOrgList();
 }
 
 $("getStartedBtn").addEventListener("click", showSelectOrgStep);
 $("backToWelcomeBtn").addEventListener("click", showWelcomeStep);
 $("goOwnerLoginBtn").addEventListener("click", () => { setLoginMode("owner"); showPage(loginPage); });
-$("goOwnerFromSelect").addEventListener("click", () => { setLoginMode("owner"); showPage(loginPage); });
+let pendingOrg = null;
+$("orgNextBtn").addEventListener("click", () => {
+  if (!pendingOrg) return;
+  setLoginMode("school", pendingOrg);
+  showPage(loginPage);
+});
 $("backToLandingBtn").addEventListener("click", () => { setLoginMode("owner"); showPage(landingPage); showWelcomeStep(); });
 
 async function loadOrgList() {
@@ -1959,11 +1968,17 @@ async function loadOrgList() {
     listEl.replaceChildren(...rows.map(s => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "org-item";
+      btn.className = "org-item" + (pendingOrg && pendingOrg.id === s.id ? " selected" : "");
       btn.innerHTML = '<span class="org-name"></span><span class="org-meta"></span>';
       btn.querySelector(".org-name").textContent = s.name;
       btn.querySelector(".org-meta").textContent = (s.state || "") + (s.type ? " · " + s.type : "");
-      btn.addEventListener("click", () => { setLoginMode("school", s); showPage(loginPage); });
+      btn.addEventListener("click", () => {
+        pendingOrg = s;
+        listEl.querySelectorAll(".org-item").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        const next = $("orgNextBtn");
+        if (next) { next.disabled = false; next.style.opacity = "1"; }
+      });
       return btn;
     }));
   }
