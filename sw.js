@@ -1,5 +1,5 @@
 /* NAFBASE SCHOOLS ABJ service worker — bump CACHE when index.html changes */
-const CACHE = "nafbase-school-v20261210c";
+const CACHE = "nafbase-school-v20261210d";
 const PRECACHE = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
