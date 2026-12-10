@@ -636,13 +636,15 @@ onAuthStateChanged(auth, async user => {
     await reload(user);
     await user.getIdToken(true);
     const currentUser = auth.currentUser;
-    if (!currentUser.emailVerified) {
+    const selectedSchoolId = sessionStorage.getItem("nfbSelectedSchoolId") || sessionStorage.getItem("nfbActiveSchoolId");
+    // School membership is verified by the server-side School Password check.
+    // Email verification remains mandatory for Platform Owner accounts.
+    if (!selectedSchoolId && !currentUser.emailVerified) {
       let verifyNote = "Please verify your email before continuing.";
       try { await sendEmailVerification(currentUser); verifyNote += " A new verification link has been sent to " + currentUser.email + "."; } catch (mailError) { /* keep the basic message */ }
       await rejectSession(verifyNote);
       return;
     }
-    const selectedSchoolId = sessionStorage.getItem("nfbSelectedSchoolId") || sessionStorage.getItem("nfbActiveSchoolId");
     if (selectedSchoolId) {
       const emailKey = (currentUser.email || "").trim().toLowerCase();
       const lookupSnap = await getDoc(doc(db, "userLookup", emailKey));
