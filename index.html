@@ -326,13 +326,21 @@ dialog::backdrop{background:#000a}
     <ul><li>Register and manage every school from one dashboard</li><li>Every important action is recorded in the audit log</li></ul>
   </section>
   <section class="auth-side"><div class="auth-box">
-    <span class="role-pill">Platform Owner</span>
+    <span class="role-pill" id="loginModePill">Platform Owner</span>
     <h3>Welcome back</h3>
-    <p class="lead">Sign in to manage NAFBASE SCHOOLS ABJ.</p>
+    <p class="lead" id="loginLead">Sign in to manage NAFBASE SCHOOLS ABJ.</p>
     <form id="loginForm">
+      <div id="schoolLoginFields" class="hidden">
+        <label for="schoolLoginPhone">Phone number</label>
+        <input type="tel" id="schoolLoginPhone" placeholder="Phone number" autocomplete="tel" inputmode="tel">
+      </div>
       <label for="loginEmail">Email address</label>
       <input type="email" id="loginEmail" placeholder="Owner Email Address" autocomplete="username" required>
-      <label for="loginPassword">Password</label>
+      <div id="schoolFullNameField" class="hidden">
+        <label for="schoolLoginFullName">Full name</label>
+        <input type="text" id="schoolLoginFullName" placeholder="Enter your full name" autocomplete="name">
+      </div>
+      <label for="loginPassword" id="loginPasswordLabel">Password</label>
       <div class="pw">
         <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
         <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
@@ -340,6 +348,7 @@ dialog::backdrop{background:#000a}
       <div class="row-end"><button type="button" class="link-btn" id="forgotBtn">Forgot password?</button></div>
       <button class="btn" id="loginBtn">LOGIN TO PLATFORM</button>
     </form>
+    <button type="button" class="btn-outline hidden" id="ownerLoginModeBtn" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid var(--green);border-radius:10px;background:#fff;color:var(--green);font-weight:700;font-size:13px">Platform Owner Login</button>
     <button type="button" class="btn-outline" id="backToLandingBtn" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid var(--green);border-radius:10px;background:#fff;color:var(--green);font-weight:700;font-size:13px">← Back to Portal</button>
     <div id="loginMessage"></div>
     <div class="auth-foot">NAFBASE SCHOOLS ABJ © 2026</div>
@@ -368,6 +377,10 @@ dialog::backdrop{background:#000a}
   </div></section>
 </div>
 
+<div id="schoolPortal" class="hidden" style="min-height:100vh;background:var(--bg)">
+  <header class="topbar" style="position:sticky;top:0;z-index:5"><div class="top-left"><div><h1 id="schoolPortalName">School Portal</h1><small id="schoolPortalMeta">Secure school workspace</small></div></div><div class="top-actions"><span class="status-pill" id="schoolPortalRole">School user</span><button class="logout" id="schoolLogoutBtn" type="button">Logout</button></div></header>
+  <main class="content"><div class="welcome"><h2 id="schoolPortalWelcome">Welcome</h2><p>You're signed in to your selected school. Access is limited to this school's records and the permissions assigned to your account.</p></div><div class="panel" style="margin-top:16px"><div class="section-heading"><h3>School profile</h3><small>Verified school access</small></div><div class="detail-grid" id="schoolPortalDetails"></div><p class="note-live" style="margin-top:14px">Only connected and authorized school operations should be used. Existing platform-owner workspaces remain unchanged.</p></div></main>
+</div>
 <div id="dashboard" class="hidden">
   <aside class="sidebar" id="sidebar" aria-label="Platform menu">
     <div class="side-brand">
@@ -484,8 +497,9 @@ dialog::backdrop{background:#000a}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signInWithCustomToken, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAxFj9PsUHzh3-Fwxphy6TSbYnGGQ7UFHY",
@@ -500,6 +514,10 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const functions = getFunctions(app, "us-central1");
+const callSchoolSignIn = httpsCallable(functions, "schoolSignIn");
+const callSetSchoolPassword = httpsCallable(functions, "setSchoolPassword");
+const callDeleteSchool = httpsCallable(functions, "deleteSchoolPermanently");
 
 const $ = id => document.getElementById(id);
 const loading = $("loading"), landingPage = $("landingPage"), loginPage = $("loginPage"), activationPage = $("activationPage"), dashboard = $("dashboard");
@@ -507,7 +525,7 @@ let splashCleared = false;
 
 function showPage(page) {
   splashCleared = true;
-  [loading, landingPage, loginPage, activationPage, dashboard].forEach(el => el.classList.add("hidden"));
+  [loading, landingPage, loginPage, activationPage, dashboard, $("schoolPortal")].forEach(el => el.classList.add("hidden"));
   page.classList.remove("hidden");
   if (page === landingPage) {
     // always start on welcome step when returning to portal
@@ -547,23 +565,64 @@ function friendlyAccountError(error) {
   return "Account check failed: " + error.message;
 }
 
+let pendingSchoolProfile = null;
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   const btn = $("loginBtn");
   btn.disabled = true; btn.textContent = "PLEASE WAIT...";
   try {
-    sessionStorage.setItem("nfbLogin", "1");
-    await signInWithEmailAndPassword(auth, $("loginEmail").value.trim().toLowerCase(), $("loginPassword").value);
-    showMessage($("loginMessage"), "Login successful. Checking account...", "success");
+    const email = $("loginEmail").value.trim().toLowerCase();
+    const password = $("loginPassword").value;
+    if (selectedSchool) {
+      const phone = $("schoolLoginPhone").value.trim();
+      const fullName = $("schoolLoginFullName").value.trim();
+      if (!phone || phone.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+      if (fullName.length < 2) throw new Error("Enter your full name.");
+      if (!password) throw new Error("Enter the School Password given by the Admin.");
+      sessionStorage.setItem("nfbSelectedSchoolId", selectedSchool.id);
+      sessionStorage.removeItem("nfbActiveSchoolId");
+      sessionStorage.setItem("nfbLogin", "school");
+      const result = await callSchoolSignIn({ schoolId: selectedSchool.id, phone, email, fullName, schoolPassword: password });
+      await signInWithCustomToken(auth, result.data.customToken);
+      showMessage($("loginMessage"), "School access confirmed. Opening your dashboard...", "success");
+    } else {
+      pendingSchoolProfile = null;
+      sessionStorage.removeItem("nfbSelectedSchoolId");
+      sessionStorage.removeItem("nfbActiveSchoolId");
+      sessionStorage.setItem("nfbLogin", "1");
+      await signInWithEmailAndPassword(auth, email, password);
+      showMessage($("loginMessage"), "Login successful. Checking account...", "success");
+    }
   } catch (error) {
+    pendingSchoolProfile = null;
     sessionStorage.removeItem("nfbLogin");
-    showMessage($("loginMessage"), friendlyAuthError(error), "error");
+    showMessage($("loginMessage"), error.code ? friendlyAuthError(error) : (error.message || "School sign-in failed."), "error");
   } finally {
-    btn.disabled = false; btn.textContent = "LOGIN TO PLATFORM";
+    btn.disabled = false; btn.textContent = selectedSchool ? "PROCEED TO DASHBOARD" : "LOGIN TO PLATFORM";
   }
 });
 
 let pendingNotice = "";
+let selectedSchool = null, schoolSession = null;
+function setLoginMode(mode, school) {
+  selectedSchool = mode === "school" ? school : null;
+  $("loginModePill").textContent = selectedSchool ? selectedSchool.name : "Platform Owner";
+  $("loginLead").textContent = selectedSchool
+    ? "Enter your phone number, choose any email you own, enter your full name, then use the School Password set by the Admin."
+    : "Sign in to manage NAFBASE SCHOOLS ABJ.";
+  $("loginEmail").placeholder = selectedSchool ? "Your personal email address" : "Owner Email Address";
+  $("loginPasswordLabel").textContent = selectedSchool ? "School Password (given by Admin)" : "Password";
+  $("loginPassword").placeholder = selectedSchool ? "School Password" : "Password";
+  $("schoolLoginFields").classList.toggle("hidden", !selectedSchool);
+  $("schoolFullNameField").classList.toggle("hidden", !selectedSchool);
+  $("schoolLoginPhone").required = !!selectedSchool;
+  $("schoolLoginFullName").required = !!selectedSchool;
+  $("forgotBtn").classList.toggle("hidden", !!selectedSchool);
+  $("loginBtn").textContent = selectedSchool ? "PROCEED TO DASHBOARD" : "LOGIN TO PLATFORM";
+  $("ownerLoginModeBtn").classList.toggle("hidden", !selectedSchool);
+  $("loginMessage").replaceChildren();
+}
 async function rejectSession(text) {
   pendingNotice = text;
   await signOut(auth);
@@ -583,6 +642,23 @@ onAuthStateChanged(auth, async user => {
       try { await sendEmailVerification(currentUser); verifyNote += " A new verification link has been sent to " + currentUser.email + "."; } catch (mailError) { /* keep the basic message */ }
       await rejectSession(verifyNote);
       return;
+    }
+    const selectedSchoolId = sessionStorage.getItem("nfbSelectedSchoolId") || sessionStorage.getItem("nfbActiveSchoolId");
+    if (selectedSchoolId) {
+      const emailKey = (currentUser.email || "").trim().toLowerCase();
+      const lookupSnap = await getDoc(doc(db, "userLookup", emailKey));
+      if (!lookupSnap.exists()) { await rejectSession("This email is not linked to an active school account. Contact your School Administrator."); return; }
+      const access = lookupSnap.data();
+      if (access.schoolId !== selectedSchoolId || access.status !== "active") { await rejectSession("This email is not authorized for the selected school, or the account is inactive."); return; }
+      const schoolSnap = await getDoc(doc(db, "schools", selectedSchoolId));
+      if (!schoolSnap.exists() || schoolSnap.data().status !== "active") { await rejectSession("This school profile is unavailable or inactive."); return; }
+      const memberProfileSnap = await getDoc(doc(db, "schools", selectedSchoolId, "memberProfiles", currentUser.uid));
+      if (memberProfileSnap.exists()) {
+        const memberProfile = memberProfileSnap.data();
+        access.displayName = memberProfile.fullName || currentUser.displayName || access.displayName;
+        access.phone = memberProfile.phone || "";
+      }
+      openSchoolPortal({ id: selectedSchoolId, ...schoolSnap.data() }, access, currentUser); return;
     }
     const ownerRef = doc(db, "platformAdmins", currentUser.uid);
     const ownerSnap = await getDoc(ownerRef);
@@ -625,6 +701,25 @@ $("activationForm").addEventListener("submit", async event => {
   }
 });
 
+function openSchoolPortal(school, access, user) {
+  schoolSession = { school, access, user };
+  sessionStorage.removeItem("nfbSelectedSchoolId");
+  sessionStorage.setItem("nfbActiveSchoolId", school.id);
+  showPage($("schoolPortal"));
+  const role = (access.role || "school_user").replaceAll("_", " ");
+  $("schoolPortalName").textContent = school.name || "School Portal";
+  $("schoolPortalMeta").textContent = "School ID: " + school.id;
+  $("schoolPortalRole").textContent = role.toUpperCase();
+  $("schoolPortalWelcome").textContent = "Welcome, " + (access.displayName || user.displayName || user.email);
+  const rows = [["School name",school.name],["School ID",school.id],["School type",school.type],["State",school.state],["School email",school.email],["Your full name",access.displayName || user.displayName],["Phone number",access.phone],["Signed-in email",user.email],["Your role",role],["Account status",access.status]];
+  $("schoolPortalDetails").replaceChildren(...rows.map(([label,value]) => el("div",{class:"profile-field"},el("small",{text:label}),el("strong",{text:value||"—"}))));
+  if (sessionStorage.getItem("nfbLogin") === "school") { sessionStorage.removeItem("nfbLogin"); writeSchoolLoginAudit(school,user).catch(()=>{}); }
+}
+async function writeSchoolLoginAudit(school,user) {
+  await setDoc(doc(collection(db,"schools",school.id,"auditLogs")),{action:"auth.login",label:"School user signed in",byUid:user.uid,byEmail:user.email||"",schoolId:school.id,at:serverTimestamp()});
+}
+$("schoolLogoutBtn").addEventListener("click",async()=>{sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;try{await signOut(auth);}finally{showPage(landingPage);}});
+$("ownerLoginModeBtn").addEventListener("click",()=>{ $("loginForm").reset(); setLoginMode("owner"); });
 let currentOwner = null;
 
 function showOwner(owner) {
@@ -710,7 +805,11 @@ const ICONS = {
   bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
   shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  chevron:'<polyline points="6 9 12 15 18 9"/>'
+  chevron:'<polyline points="6 9 12 15 18 9"/>',
+  truck:'<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+  box:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
 };
 function icon(name, cls) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -812,6 +911,59 @@ const MENU = [
     "Administrator Activities","User Activities","Login Activities","Failed Login Records","Role Changes",
     "Permission Changes","Security Monitoring","Access History"
   ], "Audit logs and security monitoring."),
+  group("transport", "Transport Management", "truck",
+    "Vehicles, drivers, routes, student transport registration and transport fees. Choose a school at the top of each page.", [
+    L("Transport Dashboard", "ops-dash", { mod: "transport", hint: "Overview of the school's transport, with expiry alerts." }),
+    L("Vehicle Records", "ops", { ent: "vehicles", hint: "Buses and other vehicles owned or used by the school." }),
+    L("Drivers", "ops", { ent: "drivers", hint: "Drivers, their phone numbers and licence details." }),
+    L("Transport Routes", "ops", { ent: "routes", hint: "Routes, start and end points and stops." }),
+    L("Student Transport Registration", "ops", { ent: "registrations", hint: "Students registered to use school transport." }),
+    L("Transport Fees", "ops", { ent: "tfees", hint: "Transport fee for each route and term." }),
+    L("Vehicle Assignments", "ops", { ent: "assignments", hint: "Which vehicle and driver serve each route." }),
+    L("Transport Attendance", "ops", { ent: "tattendance", hint: "Record who boarded, was absent or late." }),
+    L("Transport Reports", "ops-report", { mod: "transport", hint: "Printable transport reports." })
+  ], "Vehicles, drivers, routes and transport fees."),
+  group("facilities", "Facilities & Inventory", "box",
+    "Buildings, classrooms, laboratories, furniture, equipment, assets, stock and maintenance. Choose a school at the top of each page.", [
+    L("Facilities Dashboard", "ops-dash", { mod: "facilities", hint: "Overview of facilities, low stock and open maintenance." }),
+    L("School Buildings", "ops", { ent: "buildings", hint: "Buildings and their condition." }),
+    L("Classrooms", "ops", { ent: "classrooms", hint: "Classrooms, capacity and condition." }),
+    L("Laboratories", "ops", { ent: "labs", hint: "Science, computer and other laboratories." }),
+    L("Furniture", "ops", { ent: "furniture", hint: "Desks, chairs, tables and other furniture." }),
+    L("Learning Equipment", "ops", { ent: "equipment", hint: "Teaching aids, ICT, science and sports equipment." }),
+    L("School Assets", "ops", { ent: "assets", hint: "Assets with tag, cost and status." }),
+    L("Inventory Records", "ops", { ent: "inventory", hint: "Counts of items kept by the school." }),
+    L("Stock Management", "ops", { ent: "stock", hint: "Stock items with stock in, stock out and history." }),
+    L("Maintenance Records", "ops", { ent: "maintenance", hint: "Faults reported and repair work done." }),
+    L("Asset Reports", "ops-report", { mod: "facilities", hint: "Printable asset, condition, stock and maintenance reports." })
+  ], "Buildings, assets, stock and maintenance."),
+  group("discipline", "Discipline & Student Welfare", "heart",
+    "Behaviour, disciplinary cases, warnings, awards, counselling, welfare and incidents. Choose a school at the top of each page.", [
+    L("Discipline Dashboard", "ops-dash", { mod: "discipline", hint: "Overview of cases, incidents and overdue follow-ups." }),
+    L("Behaviour Records", "ops", { ent: "behaviour", hint: "Positive and negative behaviour records." }),
+    L("Disciplinary Cases", "ops", { ent: "cases", hint: "Offences, severity, action taken and status." }),
+    L("Student Warnings", "ops", { ent: "warnings", hint: "Verbal and written warnings." }),
+    L("Rewards & Awards", "ops", { ent: "rewards", hint: "Awards and recognition given to students." }),
+    L("Counselling Records", "ops", { ent: "counselling", hint: "Confidential counselling sessions." }),
+    L("Student Welfare", "ops", { ent: "welfare", hint: "Health, family, financial and safety concerns and support." }),
+    L("Incident Reports", "ops", { ent: "incidents", hint: "Incidents that happened in or around the school." }),
+    L("Follow-up Records", "ops", { ent: "followups", hint: "Actions to follow up, who owns them and when they are due." }),
+    L("Discipline Reports", "ops-report", { mod: "discipline", hint: "Printable discipline and welfare reports." })
+  ], "Behaviour, discipline, counselling and welfare."),
+  group("events", "Events & Activities", "calendar",
+    "School events, competitions, sports, cultural activities, clubs, excursions, assemblies and announcements. Choose a school at the top of each page.", [
+    L("Events Dashboard", "ops-dash", { mod: "events", hint: "Overview of what is coming up." }),
+    L("School Events", "ops", { ent: "events", hint: "Events on the school calendar." }),
+    L("Academic Competitions", "ops", { ent: "competitions", hint: "Quizzes, spelling bees and other academic competitions." }),
+    L("Sports Activities", "ops", { ent: "sports", hint: "Sports days, matches and results." }),
+    L("Cultural Activities", "ops", { ent: "cultural", hint: "Drama, dance, cultural days and similar activities." }),
+    L("Clubs & Societies", "ops", { ent: "clubs", hint: "Clubs, societies, patrons and meeting times." }),
+    L("Excursions", "ops", { ent: "excursions", hint: "Trips, dates, cost and teacher in charge." }),
+    L("Assembly Records", "ops", { ent: "assembly", hint: "Assembly themes, speakers and notes." }),
+    L("Event Calendar", "ops-calendar", { hint: "Everything with a date, grouped by month." }),
+    L("Event Announcements", "ops", { ent: "announcements", hint: "Announcements about events, as draft or published." }),
+    L("Events Reports", "ops-report", { mod: "events", hint: "Printable events and activities reports." })
+  ], "Events, sports, clubs and excursions."),
   group("owner", "My Owner Profile", "user",
     "Your own Platform Owner account.", [
     { label: "View Owner Profile", live: true, page: "profile" },
@@ -1013,9 +1165,9 @@ function showSelectOrgStep() {
 
 $("getStartedBtn").addEventListener("click", showSelectOrgStep);
 $("backToWelcomeBtn").addEventListener("click", showWelcomeStep);
-$("goOwnerLoginBtn").addEventListener("click", () => showPage(loginPage));
-$("goOwnerFromSelect").addEventListener("click", () => showPage(loginPage));
-$("backToLandingBtn").addEventListener("click", () => { showPage(landingPage); showWelcomeStep(); });
+$("goOwnerLoginBtn").addEventListener("click", () => { setLoginMode("owner"); showPage(loginPage); });
+$("goOwnerFromSelect").addEventListener("click", () => { setLoginMode("owner"); showPage(loginPage); });
+$("backToLandingBtn").addEventListener("click", () => { setLoginMode("owner"); showPage(landingPage); showWelcomeStep(); });
 
 async function loadOrgList() {
   const listEl = $("orgList");
@@ -1024,12 +1176,9 @@ async function loadOrgList() {
   try { await loadSettings(); } catch (e) { /* defaults stay */ }
   try { items = await readAll("schoolDirectory"); }
   catch (e) { items = []; }
-  // Keep the two requested schools until they are registered
-  const lowerNames = new Set(items.map(s => (s.name || "").toLowerCase()));
-  SEED_SCHOOLS.forEach(seed => {
-    if (!lowerNames.has(seed.name.toLowerCase())) items.push({ ...seed, status: "active", isSeed: true });
-  });
-  items = platformSettings.publicDirectory === false ? [] : items.filter(s => s.status === "active");
+  // Public school list contains only schools currently registered in Firestore.
+  // Deleted schools are not re-added from local seed data.
+  items = platformSettings.publicDirectory === false ? [] : items.filter(s => s.status === "active" && !s.deletedAt);
   items.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
   function renderList(filter = "") {
@@ -1046,10 +1195,7 @@ async function loadOrgList() {
       btn.innerHTML = '<span class="org-name"></span><span class="org-meta"></span>';
       btn.querySelector(".org-name").textContent = s.name;
       btn.querySelector(".org-meta").textContent = (s.state || "") + (s.type ? " · " + s.type : "");
-      btn.addEventListener("click", () => {
-        // School-level portal is not built yet. Show clear message.
-        alert("School portal for \"" + s.name + "\" is under construction.\n\nFor now, only Platform Owner Login is active.\nSchool users (admin, teachers, students, parents) will sign in with their linked email after the school portal is enabled.");
-      });
+      btn.addEventListener("click", () => { setLoginMode("school", s); showPage(loginPage); });
       return btn;
     }));
   }
@@ -1109,6 +1255,12 @@ async function registerSchool(values) {
     createdAt: serverTimestamp(), createdBy: currentOwner.uid, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid
   });
   batch.set(doc(db, "schoolDirectory", id), directoryData(id, { ...cleanSchoolFields(values), status: values.status }));
+  const linkedEmail = (values.ownerEmail || "").trim().toLowerCase();
+  if (linkedEmail) {
+    const existingLink = await getDoc(doc(db, "userLookup", linkedEmail));
+    if (existingLink.exists()) throw new Error("This email is already linked to a school account. Use a different email or edit the existing school link.");
+    batch.set(doc(db, "userLookup", linkedEmail), { email: linkedEmail, schoolId: id, schoolName: values.name.trim(), role: "school_proprietor", status: values.status === "active" ? "active" : "inactive", permissions: ["school.manage", "school.read", "school.write"], linkedAt: serverTimestamp(), linkedBy: currentOwner.uid });
+  }
   batch.set(doc(collection(db, "auditLogs")), auditEntry("school.created", "Registered school", school));
   await batch.commit();
   try { await loadSchools(); } catch (refreshError) { /* cache refreshes on the next list load */ }
@@ -1118,6 +1270,13 @@ async function updateSchoolInfo(school, values) {
   const batch = writeBatch(db);
   batch.update(doc(db, "schools", school.id), { ...cleanSchoolFields(values), updatedAt: serverTimestamp(), updatedBy: currentOwner.uid });
   batch.set(doc(db, "schoolDirectory", school.id), directoryData(school.id, { ...cleanSchoolFields(values), status: school.status }));
+  const oldEmail = (school.ownerEmail || "").trim().toLowerCase(), newEmail = (values.ownerEmail || "").trim().toLowerCase();
+  if (oldEmail && oldEmail !== newEmail) { const oldRef = doc(db, "userLookup", oldEmail), oldSnap = await getDoc(oldRef); if (oldSnap.exists() && oldSnap.data().schoolId === school.id) batch.delete(oldRef); }
+  if (newEmail) {
+    const newLinkSnap = await getDoc(doc(db, "userLookup", newEmail));
+    if (newLinkSnap.exists() && newLinkSnap.data().schoolId !== school.id) throw new Error("This email is already linked to another school.");
+    batch.set(doc(db, "userLookup", newEmail), { email: newEmail, schoolId: school.id, schoolName: values.name.trim(), role: "school_proprietor", status: school.status === "active" ? "active" : "inactive", permissions: ["school.manage", "school.read", "school.write"], linkedAt: serverTimestamp(), linkedBy: currentOwner.uid });
+  }
   batch.set(doc(collection(db, "auditLogs")), auditEntry("school.updated", "Edited school information", { id: school.id, name: values.name.trim() }));
   await batch.commit();
   try { await loadSchools(); } catch (refreshError) { /* cache refreshes on the next list load */ }
@@ -1125,6 +1284,12 @@ async function updateSchoolInfo(school, values) {
 async function setSchoolStatus(school, to, label) {
   const batch = writeBatch(db);
   batch.update(doc(db, "schools", school.id), { status: to, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid });
+  if (school.ownerEmail) {
+    const lookupRef = doc(db, "userLookup", school.ownerEmail.trim().toLowerCase());
+    const lookupSnap = await getDoc(lookupRef);
+    if (lookupSnap.exists() && lookupSnap.data().schoolId === school.id)
+      batch.update(lookupRef, { status: to === "active" ? "active" : "inactive", updatedAt: serverTimestamp(), updatedBy: currentOwner.uid });
+  }
   batch.set(doc(db, "schoolDirectory", school.id), directoryData(school.id, { ...school, status: to }));
   batch.set(doc(collection(db, "auditLogs")), auditEntry("school.status." + to, label + " school", school));
   await batch.commit();
@@ -1198,7 +1363,9 @@ async function renderSchoolList(item, token) {
 function schoolRow(s, item) {
   const actions = el("div", { class: "row-actions" },
     el("button", { class: "btn-sm", text: "View", onclick: () => showSchoolDetails(s, item) }),
-    el("button", { class: "btn-sm", text: "Edit", onclick: () => $("liveBody").replaceChildren(schoolForm(s, item)) }));
+    el("button", { class: "btn-sm", text: "Edit", onclick: () => $("liveBody").replaceChildren(schoolForm(s, item)) }),
+    el("button", { class: "btn-sm gold", text: "Set School Password", onclick: () => setSchoolPasswordFromAdmin(s, item) }),
+    el("button", { class: "btn-sm danger", text: "Delete Permanently", onclick: () => deleteSchoolFromAdmin(s, item) }));
   (STATUS_ACTIONS[s.status] || []).forEach(a => {
     if (item.only && item.only !== a.label) return;
     const btn = el("button", { class: "btn-sm " + (a.danger ? "danger" : "gold"), text: a.label });
@@ -1211,6 +1378,32 @@ function schoolRow(s, item) {
     el("td", null, el("span", { class: "badge " + s.status, text: STATUS_LABEL[s.status] || s.status })),
     el("td", { text: fmtDate(s.createdAt) }), el("td", null, actions));
 }
+async function setSchoolPasswordFromAdmin(school, item) {
+  const password = prompt("Set a School Password for " + school.name + "\nMinimum 8 characters. This is the shared password school users will enter.");
+  if (password === null) return;
+  if (password.length < 8 || password.length > 128) { toast("School Password must be between 8 and 128 characters.", "error"); return; }
+  const confirmPassword = prompt("Re-enter the School Password to confirm:");
+  if (confirmPassword === null) return;
+  if (password !== confirmPassword) { toast("The passwords do not match.", "error"); return; }
+  try {
+    await callSetSchoolPassword({ schoolId: school.id, schoolPassword: password });
+    toast("School Password saved for " + school.name + ".");
+  } catch (error) { toast(error.message || "Could not save School Password.", "error"); }
+}
+async function deleteSchoolFromAdmin(school, item) {
+  const ok = await confirmDialog("Delete school permanently?",
+    "This will permanently delete " + school.name + ", its school profile, all records in its school database path, public school-list entry, school login mapping and school user records. This cannot be undone.",
+    "Delete Permanently", true);
+  if (!ok) return;
+  try {
+    await callDeleteSchool({ schoolId: school.id });
+    schools = schools.filter(x => x.id !== school.id);
+    toast(school.name + " and its school data have been permanently deleted.");
+    await loadOrgList();
+    renderSchoolList(item, renderToken);
+  } catch (error) { toast(error.message || "Could not delete this school.", "error"); }
+}
+
 async function changeStatus(s, action, item, btn) {
   if (action.danger) {
     const ok = await confirmDialog(action.label + " school?",
@@ -1655,6 +1848,11 @@ async function loadUsers() {
   return usersList;
 }
 
+function defaultSchoolPermissions(role) {
+  if (["school_proprietor", "school_admin", "headteacher"].includes(role)) return ["school.read", "school.write", "school.manage"];
+  return [];
+}
+
 function cleanUserFields(values) {
   return {
     displayName: values.displayName.trim(),
@@ -1692,6 +1890,11 @@ async function createUserAccount(values) {
   const ref = doc(collection(db, "users"));
   const batch = writeBatch(db);
   batch.set(ref, data);
+  if (data.schoolId && data.email) {
+    const existingLookup = await getDoc(doc(db, "userLookup", data.email));
+    if (existingLookup.exists()) throw new Error("This email is already linked to a school account.");
+    batch.set(doc(db, "userLookup", data.email), { email: data.email, uid: ref.id, displayName: data.displayName, schoolId: data.schoolId, schoolName: data.schoolName, role: data.role, status: data.status, permissions: defaultSchoolPermissions(data.role), linkedAt: serverTimestamp(), linkedBy: currentOwner.uid });
+  }
   batch.set(doc(collection(db, "auditLogs")), {
     action: "user.created", label: "Created user account",
     targetType: "user", targetId: ref.id, targetName: data.displayName,
@@ -1711,6 +1914,13 @@ async function updateUserAccount(user, values) {
   };
   const batch = writeBatch(db);
   batch.update(doc(db, "users", user.id), data);
+  const previousEmail = (user.email || "").trim().toLowerCase(), nextEmail = data.email;
+  if (previousEmail && (previousEmail !== nextEmail || !data.schoolId || data.schoolId !== user.schoolId)) { const prevRef = doc(db, "userLookup", previousEmail), prevSnap = await getDoc(prevRef); if (prevSnap.exists() && prevSnap.data().schoolId === user.schoolId) batch.delete(prevRef); }
+  if (nextEmail && data.schoolId) {
+    const nextLookup = await getDoc(doc(db, "userLookup", nextEmail));
+    if (nextLookup.exists() && nextLookup.data().schoolId !== data.schoolId) throw new Error("This email is already linked to another school.");
+    batch.set(doc(db, "userLookup", nextEmail), { email: nextEmail, uid: user.id, displayName: data.displayName, schoolId: data.schoolId, schoolName: data.schoolName, role: data.role, status: user.status || "active", permissions: defaultSchoolPermissions(data.role), linkedAt: serverTimestamp(), linkedBy: currentOwner.uid });
+  }
   batch.set(doc(collection(db, "auditLogs")), {
     action: "user.updated", label: "Edited user account",
     targetType: "user", targetId: user.id, targetName: data.displayName,
@@ -1727,6 +1937,7 @@ async function setUserStatus(user, toStatus, label) {
     status: toStatus, active: toStatus === "active",
     updatedAt: serverTimestamp(), updatedBy: currentOwner.uid
   });
+  if (user.email && user.schoolId) { const lr = doc(db, "userLookup", user.email.trim().toLowerCase()), ls = await getDoc(lr); if (ls.exists() && ls.data().schoolId === user.schoolId) batch.update(lr, { status: toStatus, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid }); }
   batch.set(doc(collection(db, "auditLogs")), {
     action: "user.status", label: label + " user account",
     targetType: "user", targetId: user.id, targetName: user.displayName || user.email,
@@ -3137,10 +3348,581 @@ async function syncDirectory() {
   }
 }
 
+/* =====================================================================
+   SCHOOL OPERATIONS — modules 19 to 22
+   19 Transport · 20 Facilities & Inventory · 21 Discipline & Welfare · 22 Events & Activities
+   Every record is saved in  schools/{schoolId}/<collection>  so each school keeps its own data.
+   ===================================================================== */
+const OPS_VIEWS = (() => {
+  const pretty = v => String(v == null ? "" : v).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+  const O = list => list.map(v => [v, pretty(v)]);
+  const F = (k, label, type, x) => ({ k, label, type: type || "text", ...x });
+  const REF = (k, label, ent, x) => F(k, label, "ref", { ent, ...x });
+  const COND = O(["good", "fair", "needs_repair", "poor"]);
+  const STU = () => [F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class")];
+  const TERMS = O(["first", "second", "third"]);
+  const OPS = { school: "", cache: {} };
+  const E = {};
+  const def = (key, col, one, title, fields, x) => { E[key] = { key, col, one, title, fields, ...x }; };
+
+  /* ---------- 19. Transport ---------- */
+  def("vehicles", "transportVehicles", "Vehicle", "Vehicle Records", [
+    F("regNo", "Registration no.", "text", { req: true }), F("make", "Make"), F("model", "Model"),
+    F("vtype", "Type", "select", { opts: O(["bus", "mini_bus", "van", "car"]) }),
+    F("capacity", "Seats", "number"), F("year", "Year", "number"), F("insuranceExpiry", "Insurance expiry", "date"),
+    F("status", "Status", "select", { opts: O(["active", "maintenance", "retired"]) }), F("notes", "Notes", "area")
+  ], { name: "regNo", cols: ["regNo", "make", "vtype", "capacity", "insuranceExpiry", "status"] });
+  def("drivers", "transportDrivers", "Driver", "Drivers", [
+    F("name", "Full name", "text", { req: true }), F("phone", "Phone", "text", { req: true }), F("licenseNo", "Licence no."),
+    F("licenseExpiry", "Licence expiry", "date"), F("address", "Address", "text", { full: true }),
+    F("status", "Status", "select", { opts: O(["active", "inactive", "suspended"]) })
+  ], { name: "name", cols: ["name", "phone", "licenseNo", "licenseExpiry", "status"] });
+  def("routes", "transportRoutes", "Route", "Transport Routes", [
+    F("name", "Route name", "text", { req: true }), F("startPoint", "Start point"), F("endPoint", "End point"),
+    F("distanceKm", "Distance (km)", "number"), F("status", "Status", "select", { opts: O(["active", "inactive"]) }),
+    F("stops", "Stops (one per line)", "area")
+  ], { name: "name", cols: ["name", "startPoint", "endPoint", "distanceKm", "status"] });
+  def("registrations", "transportRegistrations", "Registration", "Student Transport Registration", [
+    ...STU(), REF("routeId", "Route", "routes", { req: true }), F("pickupPoint", "Pick-up point"),
+    F("guardianName", "Parent / guardian"), F("guardianPhone", "Guardian phone"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "studentName", cols: ["studentName", "className", "routeId", "pickupPoint", "guardianPhone", "status"] });
+  def("tfees", "transportFees", "Transport fee", "Transport Fees", [
+    REF("routeId", "Route", "routes", { req: true }), F("session", "Session (e.g. 2026/2027)"),
+    F("term", "Term", "select", { opts: TERMS }), F("amount", "Amount", "number", { req: true, money: true }),
+    F("description", "Description", "text", { full: true })
+  ], { sort: "session", nameFn: r => refName("routes", r.routeId) + " · " + pretty(r.term), cols: ["routeId", "session", "term", "amount", "description"] });
+  def("assignments", "transportAssignments", "Assignment", "Vehicle Assignments", [
+    REF("routeId", "Route", "routes", { req: true }), REF("vehicleId", "Vehicle", "vehicles", { req: true }),
+    REF("driverId", "Driver", "drivers", { req: true }), F("session", "Session"), F("term", "Term", "select", { opts: TERMS }),
+    F("startDate", "Start date", "date"), F("status", "Status", "select", { opts: O(["active", "ended"]) })
+  ], { sort: "session", nameFn: r => refName("routes", r.routeId) + " → " + refName("vehicles", r.vehicleId), cols: ["routeId", "vehicleId", "driverId", "session", "term", "status"] });
+  def("tattendance", "transportAttendance", "Attendance entry", "Transport Attendance", [
+    F("date", "Date", "date", { req: true }), REF("routeId", "Route", "routes", { req: true }),
+    F("trip", "Trip", "select", { opts: O(["morning", "afternoon"]) }), F("studentName", "Student name", "text", { req: true }),
+    F("status", "Status", "select", { opts: O(["boarded", "absent", "late"]) })
+  ], { name: "studentName", sort: "date", cols: ["date", "routeId", "trip", "studentName", "status"] });
+
+  /* ---------- 20. Facilities & Inventory ---------- */
+  def("buildings", "facBuildings", "Building", "School Buildings", [
+    F("name", "Building name", "text", { req: true }), F("code", "Code"), F("floors", "Floors", "number"), F("purpose", "Purpose"),
+    F("status", "Condition", "select", { opts: COND }), F("notes", "Notes", "area")
+  ], { name: "name", cols: ["name", "code", "floors", "purpose", "status"] });
+  def("classrooms", "facClassrooms", "Classroom", "Classrooms", [
+    F("name", "Classroom name", "text", { req: true }), REF("buildingId", "Building", "buildings"), F("capacity", "Capacity", "number"),
+    F("status", "Condition", "select", { opts: COND })
+  ], { name: "name", cols: ["name", "buildingId", "capacity", "status"] });
+  def("labs", "facLaboratories", "Laboratory", "Laboratories", [
+    F("name", "Laboratory name", "text", { req: true }),
+    F("labType", "Type", "select", { opts: O(["science", "computer", "physics", "chemistry", "biology", "other"]) }),
+    REF("buildingId", "Building", "buildings"), F("capacity", "Capacity", "number"), F("status", "Condition", "select", { opts: COND })
+  ], { name: "name", cols: ["name", "labType", "buildingId", "capacity", "status"] });
+  def("furniture", "facFurniture", "Furniture item", "Furniture", [
+    F("item", "Item", "text", { req: true }), F("category", "Category", "select", { opts: O(["desks", "chairs", "tables", "cabinets", "boards", "other"]) }),
+    F("location", "Location"), F("quantity", "Quantity", "number"), F("status", "Condition", "select", { opts: O(["good", "fair", "needs_repair", "poor", "condemned"]) })
+  ], { name: "item", cols: ["item", "category", "location", "quantity", "status"] });
+  def("equipment", "facEquipment", "Equipment", "Learning Equipment", [
+    F("name", "Equipment", "text", { req: true }),
+    F("category", "Category", "select", { opts: O(["teaching_aid", "computer_ict", "science_equipment", "sports", "audio_visual", "other"]) }),
+    F("location", "Location"), F("quantity", "Quantity", "number"), F("purchaseDate", "Purchase date", "date"),
+    F("status", "Condition", "select", { opts: COND })
+  ], { name: "name", cols: ["name", "category", "location", "quantity", "status"] });
+  def("assets", "facAssets", "Asset", "School Assets", [
+    F("name", "Asset name", "text", { req: true }), F("assetTag", "Asset tag"),
+    F("category", "Category", "select", { opts: O(["vehicle", "building", "furniture", "equipment", "ict", "other"]) }),
+    F("location", "Location"), F("cost", "Cost", "number", { money: true }), F("purchaseDate", "Purchase date", "date"),
+    F("supplier", "Supplier"), F("status", "Status", "select", { opts: O(["in_use", "in_store", "under_repair", "disposed"]) })
+  ], { name: "name", cols: ["name", "assetTag", "category", "location", "cost", "status"] });
+  def("inventory", "inventoryRecords", "Inventory record", "Inventory Records", [
+    F("item", "Item", "text", { req: true }), F("category", "Category"), F("quantity", "Quantity", "number", { req: true }),
+    F("unit", "Unit (pcs, box, ...)"), F("location", "Location"), F("recordedDate", "Date counted", "date"), F("notes", "Notes", "area")
+  ], { name: "item", cols: ["item", "category", "quantity", "unit", "location", "recordedDate"] });
+  def("stock", "stockItems", "Stock item", "Stock Management", [
+    F("item", "Item", "text", { req: true }), F("category", "Category"), F("unit", "Unit (pcs, box, ...)"),
+    F("quantity", "Opening quantity", "number", { req: true }), F("minLevel", "Re-order level", "number"), F("location", "Store / location")
+  ], { name: "item", stock: true, cols: ["item", "category", "unit", "quantity", "minLevel", "_level"] });
+  def("maintenance", "maintenanceRecords", "Maintenance record", "Maintenance Records", [
+    F("title", "Work / fault", "text", { req: true }),
+    F("targetType", "Applies to", "select", { opts: O(["building", "classroom", "laboratory", "furniture", "equipment", "asset", "vehicle", "other"]) }),
+    F("targetName", "Item name"), F("reportedDate", "Reported on", "date"), F("technician", "Technician"),
+    F("cost", "Cost", "number", { money: true }), F("status", "Status", "select", { opts: O(["reported", "in_progress", "completed"]) }),
+    F("description", "Details", "area")
+  ], { name: "title", sort: "reportedDate", cols: ["title", "targetType", "targetName", "reportedDate", "cost", "status"] });
+
+  /* ---------- 21. Discipline & Welfare ---------- */
+  def("behaviour", "behaviourRecords", "Behaviour record", "Behaviour Records", [
+    ...STU(), F("date", "Date", "date", { req: true }), F("btype", "Type", "select", { opts: O(["positive", "negative"]), badge: true }),
+    F("recordedBy", "Recorded by"), F("description", "What happened", "area", { req: true })
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "btype", "recordedBy"] });
+  def("cases", "disciplinaryCases", "Disciplinary case", "Disciplinary Cases", [
+    ...STU(), F("date", "Date", "date", { req: true }), F("offence", "Offence", "text", { req: true, full: true }),
+    F("severity", "Severity", "select", { opts: O(["minor", "major", "serious"]), badge: true }), F("actionTaken", "Action taken"),
+    F("status", "Status", "select", { opts: O(["open", "under_review", "resolved", "closed"]) }), F("notes", "Notes", "area")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "offence", "severity", "status"] });
+  def("warnings", "studentWarnings", "Warning", "Student Warnings", [
+    ...STU(), F("date", "Date", "date"), F("level", "Level", "select", { opts: O(["verbal", "first_written", "second_written", "final"]) }),
+    F("issuedBy", "Issued by"), F("status", "Status", "select", { opts: O(["issued", "acknowledged", "withdrawn"]) }),
+    F("reason", "Reason", "area", { req: true })
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "level", "issuedBy", "status"] });
+  def("rewards", "rewardsAwards", "Reward / award", "Rewards & Awards", [
+    ...STU(), F("date", "Date", "date"), F("title", "Award title", "text", { req: true }),
+    F("category", "Category", "select", { opts: O(["academic", "sports", "conduct", "leadership", "attendance", "other"]) }),
+    F("awardedBy", "Awarded by"), F("description", "Details", "area")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "title", "category"] });
+  def("counselling", "counsellingRecords", "Counselling record", "Counselling Records", [
+    ...STU(), F("date", "Date", "date"), F("counsellor", "Counsellor"), F("topic", "Topic", "text", { req: true }),
+    F("followUpDate", "Follow-up date", "date"), F("status", "Status", "select", { opts: O(["open", "ongoing", "closed"]) }),
+    F("notes", "Confidential notes", "area")
+  ], { name: "studentName", sort: "date", conf: true, cols: ["studentName", "className", "date", "counsellor", "topic", "status"] });
+  def("welfare", "welfareRecords", "Welfare record", "Student Welfare", [
+    ...STU(), F("date", "Date", "date"), F("category", "Category", "select", { opts: O(["health", "family", "financial", "safety", "other"]) }),
+    F("status", "Status", "select", { opts: O(["open", "ongoing", "resolved"]) }), F("concern", "Concern", "area", { req: true }),
+    F("supportProvided", "Support provided", "area")
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "category", "status"] });
+  def("incidents", "incidentReports", "Incident report", "Incident Reports", [
+    F("title", "Incident", "text", { req: true, full: true }), F("date", "Date", "date", { req: true }), F("location", "Location"),
+    F("involved", "People involved", "text", { full: true }), F("severity", "Severity", "select", { opts: O(["low", "medium", "high"]), badge: true }),
+    F("reportedBy", "Reported by"), F("status", "Status", "select", { opts: O(["reported", "investigating", "resolved"]) }),
+    F("description", "What happened", "area", { req: true })
+  ], { name: "title", sort: "date", cols: ["title", "date", "location", "severity", "status"] });
+  def("followups", "followUpRecords", "Follow-up", "Follow-up Records", [
+    F("studentName", "Student name"), F("relatedTo", "Follow-up on", "select", { opts: O(["disciplinary_case", "counselling", "welfare", "incident", "behaviour", "warning"]) }),
+    F("action", "Action to take", "text", { req: true, full: true }), F("assignedTo", "Assigned to"), F("dueDate", "Due date", "date"),
+    F("status", "Status", "select", { opts: O(["pending", "done"]) }), F("outcome", "Outcome", "area")
+  ], { name: "action", sort: "dueDate", cols: ["studentName", "relatedTo", "action", "dueDate", "assignedTo", "status"] });
+
+  /* ---------- 22. Events & Activities ---------- */
+  const EV_STATUS = O(["planned", "ongoing", "completed", "cancelled"]);
+  def("events", "schoolEvents", "Event", "School Events", [
+    F("title", "Event title", "text", { req: true, full: true }), F("date", "Date", "date", { req: true }), F("endDate", "End date", "date"),
+    F("time", "Time"), F("venue", "Venue"), F("status", "Status", "select", { opts: EV_STATUS }), F("description", "Details", "area")
+  ], { name: "title", sort: "date", cols: ["title", "date", "time", "venue", "status"] });
+  def("competitions", "competitions", "Competition", "Academic Competitions", [
+    F("title", "Competition", "text", { req: true, full: true }), F("area", "Subject / area"),
+    F("level", "Level", "select", { opts: O(["inter_class", "inter_school", "state", "national", "international"]) }),
+    F("date", "Date", "date", { req: true }), F("venue", "Venue"), F("result", "Result"), F("status", "Status", "select", { opts: EV_STATUS }),
+    F("participants", "Participants", "area")
+  ], { name: "title", sort: "date", cols: ["title", "level", "date", "venue", "result", "status"] });
+  def("sports", "sportsActivities", "Sports activity", "Sports Activities", [
+    F("name", "Activity", "text", { req: true, full: true }), F("sport", "Sport"), F("date", "Date", "date"), F("venue", "Venue"),
+    F("teams", "Teams / houses"), F("result", "Result"), F("status", "Status", "select", { opts: EV_STATUS })
+  ], { name: "name", sort: "date", cols: ["name", "sport", "date", "venue", "result", "status"] });
+  def("cultural", "culturalActivities", "Cultural activity", "Cultural Activities", [
+    F("name", "Activity", "text", { req: true, full: true }), F("ctype", "Type (dance, drama, ...)"), F("date", "Date", "date"),
+    F("venue", "Venue"), F("status", "Status", "select", { opts: EV_STATUS }), F("description", "Details", "area")
+  ], { name: "name", sort: "date", cols: ["name", "ctype", "date", "venue", "status"] });
+  def("clubs", "clubsSocieties", "Club / society", "Clubs & Societies", [
+    F("name", "Name", "text", { req: true }), F("ctype", "Kind", "select", { opts: O(["club", "society"]) }), F("patron", "Patron / teacher"),
+    F("members", "Members", "number"), F("meetingDay", "Meeting day"), F("meetingPlace", "Meeting place"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) }), F("description", "About", "area")
+  ], { name: "name", cols: ["name", "ctype", "patron", "members", "meetingDay", "status"] });
+  def("excursions", "excursions", "Excursion", "Excursions", [
+    F("destination", "Destination", "text", { req: true }), F("date", "Date", "date", { req: true }), F("returnDate", "Return date", "date"),
+    F("cost", "Cost per student", "number", { money: true }), F("teacherInCharge", "Teacher in charge"), F("classes", "Classes going"),
+    F("status", "Status", "select", { opts: O(["planned", "approved", "completed", "cancelled"]) }), F("description", "Details", "area")
+  ], { name: "destination", sort: "date", cols: ["destination", "date", "cost", "teacherInCharge", "status"] });
+  def("assembly", "assemblyRecords", "Assembly record", "Assembly Records", [
+    F("date", "Date", "date", { req: true }), F("theme", "Theme / topic"), F("leadClass", "Class in charge"), F("speaker", "Speaker / guest"),
+    F("notes", "Notes", "area")
+  ], { name: "theme", sort: "date", nameFn: r => (r.theme || "Assembly") + " · " + (r.date || ""), cols: ["date", "theme", "leadClass", "speaker"] });
+  def("announcements", "eventAnnouncements", "Announcement", "Event Announcements", [
+    F("title", "Title", "text", { req: true, full: true }), REF("eventId", "Related event", "events"),
+    F("audience", "Audience", "select", { opts: O(["everyone", "students", "parents", "staff"]) }), F("date", "Date", "date"),
+    F("status", "Status", "select", { opts: O(["draft", "published", "archived"]) }), F("message", "Message", "area", { req: true })
+  ], { name: "title", sort: "date", cols: ["title", "eventId", "audience", "date", "status"] });
+
+  const MODS = {
+    transport: { label: "Transport", ents: ["vehicles", "drivers", "routes", "registrations", "tfees", "assignments", "tattendance"] },
+    facilities: { label: "Facilities & Inventory", ents: ["buildings", "classrooms", "labs", "furniture", "equipment", "assets", "inventory", "stock", "maintenance"] },
+    discipline: { label: "Discipline & Welfare", ents: ["behaviour", "cases", "warnings", "rewards", "counselling", "welfare", "incidents", "followups"] },
+    events: { label: "Events & Activities", ents: ["events", "competitions", "sports", "cultural", "clubs", "excursions", "assembly", "announcements"] }
+  };
+
+  /* ---------- helpers ---------- */
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const inDays = n => { const d = new Date(Date.now() + n * 864e5); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const list = k => OPS.cache[k] || [];
+  const nameOf = (k, r) => { const e = E[k]; return (e.nameFn ? e.nameFn(r) : r[e.name]) || e.one; };
+  const refName = (k, id) => { const r = list(k).find(x => x.id === id); return r ? nameOf(k, r) : "—"; };
+  const GREEN = ["active", "good", "completed", "resolved", "closed", "done", "published", "approved", "in_use", "boarded", "issued", "acknowledged", "positive"];
+  const RED = ["poor", "condemned", "cancelled", "absent", "serious", "high", "negative", "disposed", "withdrawn", "needs_repair"];
+  const toneOf = v => GREEN.includes(v) ? "active" : RED.includes(v) ? "suspended" : "inactive";
+  const colLabel = (e, k) => k === "_level" ? "Stock level" : (e.fields.find(f => f.k === k) || {}).label || k;
+  function cellVal(e, r, k) {
+    if (k === "_level") { const low = (Number(r.quantity) || 0) <= (Number(r.minLevel) || 0); return { text: low ? "Low" : "OK", tone: low ? "suspended" : "active" }; }
+    const f = e.fields.find(x => x.k === k) || {}, v = r[k];
+    if (v == null || v === "") return { text: "—" };
+    let text = String(v);
+    if (f.type === "ref") text = refName(f.ent, v);
+    else if (f.type === "select") text = ((f.opts || []).find(o => o[0] === v) || [0, pretty(v)])[1];
+    else if (f.money) text = money(v);
+    return { text, tone: (k === "status" || f.badge) ? toneOf(v) : undefined };
+  }
+  const cellNode = (e, r, k) => { const c = cellVal(e, r, k); return c.tone ? badge(c.tone, c.text) : c.text; };
+  const sortRows = (e, rows) => rows.slice().sort(e.sort
+    ? (a, b) => String(b[e.sort] || "").localeCompare(String(a[e.sort] || ""))
+    : (a, b) => String(nameOf(e.key, a)).localeCompare(String(nameOf(e.key, b))));
+  const refsOf = e => e.fields.filter(f => f.type === "ref").map(f => f.ent);
+  async function load(keys, sid) {
+    const all = [...new Set(keys.flatMap(k => [k, ...refsOf(E[k])]))];
+    await Promise.all(all.map(async k => {
+      const snap = await getDocs(collection(db, "schools", sid, E[k].col));
+      OPS.cache[k] = sortRows(E[k], snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  const opsLog = (action, label, e, id, name, school) => ({ ...logEntry(action, label, e.col, id, name), schoolId: school.id, schoolName: school.name || "" });
+  const tally = (rows, fn) => { const m = new Map(); rows.forEach(r => { const k = fn(r) || "—"; m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => [pretty(k), String(n)]); };
+  const sum = (rows, k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+
+  function printSections(title, school, sections) {
+    const w = window.open("", "_blank");
+    if (!w) { toast("Allow pop-ups for this site, then press Print again.", "error"); return; }
+    const d = w.document;
+    d.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>body{font:13px Arial,sans-serif;color:#111;margin:24px}h1{font-size:20px;margin:0 0 2px;color:#006030}h2{font-size:15px;margin:22px 0 6px}p{margin:0 0 8px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eef3ee}</style></head><body></body></html>");
+    d.close();
+    d.title = title;
+    const add = (tag, text, parent) => { const n = d.createElement(tag); n.textContent = text; (parent || d.body).appendChild(n); return n; };
+    add("h1", "NAFBASE SCHOOLS ABJ · " + title);
+    add("p", (school.name || "") + " (" + school.id + ") · Printed " + new Date().toLocaleString());
+    sections.forEach(s => {
+      if (s.title !== title) add("h2", s.title);
+      const t = d.createElement("table"), head = d.createElement("tr");
+      s.heads.forEach(h => add("th", h, head)); t.appendChild(head);
+      if (!s.rows.length) { const tr = d.createElement("tr"), td = add("td", "No records.", tr); td.colSpan = s.heads.length; t.appendChild(tr); }
+      s.rows.forEach(r => { const tr = d.createElement("tr"); r.forEach(c => add("td", c, tr)); t.appendChild(tr); });
+      d.body.appendChild(t);
+    });
+    w.focus(); setTimeout(() => w.print(), 300);
+  }
+
+  /* ---------- page frame: school picker + view ---------- */
+  async function frame(token, draw) {
+    const body = $("liveBody");
+    body.replaceChildren(el("p", { class: "empty", text: "Loading..." }));
+    try { await loadSchools(); }
+    catch (error) { if (token === renderToken) body.replaceChildren(el("div", { class: "message error", text: explain(error) })); return; }
+    if (token !== renderToken) return;
+    if (!schools.length) { body.replaceChildren(emptyBox("No school is registered yet. Register a school first; this module then works inside that school.")); return; }
+    if (!schools.some(s => s.id === OPS.school)) OPS.school = schools[0].id;
+    const pick = el("select", { "aria-label": "School", style: "flex:1 1 260px" }, schools.map(s => el("option", { value: s.id, text: s.name + " (" + s.id + ")" })));
+    pick.value = OPS.school;
+    pick.addEventListener("change", () => { OPS.school = pick.value; redraw(); });
+    const holder = el("div");
+    body.replaceChildren(el("div", { class: "toolbar" }, el("strong", { text: "School", style: "font-size:13px;color:var(--green)" }), pick), holder);
+    try { await draw(holder, schools.find(s => s.id === OPS.school)); }
+    catch (error) { if (token === renderToken) holder.replaceChildren(el("div", { class: "message error", text: explain(error) })); }
+  }
+
+  /* ---------- add / edit / view / delete ---------- */
+  function recordForm(e, school, rec) {
+    const controls = e.fields.map(f => {
+      const val = rec ? rec[f.k] : undefined;
+      let c;
+      if (f.type === "select") c = selectBox(f.k, f.opts, val != null ? val : f.opts[0][0]);
+      else if (f.type === "ref") c = selectBox(f.k, [["", "— Select —"], ...list(f.ent).map(r => [r.id, nameOf(f.ent, r)])], val || "");
+      else if (f.type === "area") c = areaBox(f.k, val);
+      else c = inputBox(f.k, { type: f.type === "number" ? "number" : f.type === "date" ? "date" : "text", value: val == null ? "" : String(val), ...(f.type === "number" ? { step: "any", min: "0" } : {}) });
+      return field(f.label + (f.req ? " *" : ""), c, f.full || f.type === "area");
+    });
+    return actionForm(controls, rec ? "Save changes" : "Save " + e.one.toLowerCase(), async data => {
+      const v = {};
+      e.fields.forEach(f => {
+        const x = String(data.get(f.k) == null ? "" : data.get(f.k)).trim();
+        if (f.req) need(x, "Enter " + f.label.toLowerCase() + (f.type === "ref" ? " (choose one)." : "."));
+        if (f.type === "number") {
+          if (x !== "") need(!isNaN(Number(x)) && Number(x) >= 0, f.label + " must be a number, zero or more.");
+          v[f.k] = x === "" ? null : Number(x);
+        } else v[f.k] = x;
+      });
+      const ref = rec ? doc(db, "schools", school.id, e.col, rec.id) : doc(collection(db, "schools", school.id, e.col));
+      const name = nameOf(e.key, { ...rec, ...v });
+      const batch = writeBatch(db);
+      if (rec) batch.update(ref, { ...v, ...stamp() });
+      else batch.set(ref, { ...v, schoolId: school.id, createdAt: serverTimestamp(), createdBy: currentOwner.uid, ...stamp() });
+      batch.set(doc(collection(db, "auditLogs")), opsLog(e.col + (rec ? ".updated" : ".created"), (rec ? "Edited " : "Added ") + e.one.toLowerCase(), e, ref.id, name, school));
+      await batch.commit();
+      closeDialog(); toast(e.one + (rec ? " saved." : " added.")); redraw();
+      return null;
+    });
+  }
+  function openEditor(e, school, rec) {
+    openDialog((rec ? "Edit " : "Add ") + e.one.toLowerCase(), recordForm(e, school, rec), [smallBtn("Cancel", closeDialog)]);
+  }
+  function openDetails(e, school, rec) {
+    const rows = e.fields.map(f => [f.label, cellNode(e, rec, f.k)]);
+    rows.push(["Recorded", fmtDate(rec.createdAt)]);
+    openDialog(nameOf(e.key, rec), tableOf(["Field", "Value"], rows), [smallBtn("Close", closeDialog)]);
+  }
+  async function removeRecord(e, school, rec) {
+    const name = nameOf(e.key, rec);
+    if (!await confirmDialog("Delete " + e.one.toLowerCase() + "?", "Delete \"" + name + "\" permanently? This is recorded in the audit log.", "Delete", true)) return;
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, "schools", school.id, e.col, rec.id));
+      batch.set(doc(collection(db, "auditLogs")), opsLog(e.col + ".deleted", "Deleted " + e.one.toLowerCase(), e, rec.id, name, school));
+      await batch.commit(); toast(e.one + " deleted."); redraw();
+    } catch (error) { toast(explain(error), "error"); }
+  }
+
+  /* ---------- stock in / out ---------- */
+  function stockMove(e, school, rec, dir) {
+    const form = actionForm([
+      field("Quantity " + (dir === "in" ? "received" : "issued") + " *", inputBox("qty", { type: "number", step: "any", min: "0" })),
+      field("Note (who / why)", inputBox("note"))
+    ], dir === "in" ? "Add to stock" : "Issue from stock", async data => {
+      const qty = Number(data.get("qty"));
+      need(qty > 0, "Enter a quantity above zero.");
+      const ref = doc(db, "schools", school.id, e.col, rec.id);
+      const fresh = await getDoc(ref);
+      need(fresh.exists(), "This stock item no longer exists.");
+      const balance = (Number(fresh.data().quantity) || 0) + (dir === "in" ? qty : -qty);
+      need(balance >= 0, "Not enough stock. Only " + (Number(fresh.data().quantity) || 0) + " available.");
+      const batch = writeBatch(db);
+      batch.update(ref, { quantity: balance, ...stamp() });
+      batch.set(doc(collection(db, "schools", school.id, "stockMovements")), {
+        itemId: rec.id, itemName: rec.item, type: dir, quantity: qty, balance, note: String(data.get("note") || "").trim(),
+        schoolId: school.id, createdAt: serverTimestamp(), createdBy: currentOwner.uid
+      });
+      batch.set(doc(collection(db, "auditLogs")), opsLog("stock." + dir, dir === "in" ? "Stock received" : "Stock issued", e, rec.id, rec.item + " (" + qty + ")", school));
+      await batch.commit();
+      closeDialog(); toast("Stock updated. Balance: " + balance); redraw();
+      return null;
+    });
+    openDialog((dir === "in" ? "Stock in · " : "Stock out · ") + rec.item, form, [smallBtn("Cancel", closeDialog)]);
+  }
+  async function stockHistory(school, rec) {
+    try {
+      const snap = await getDocs(query(collection(db, "schools", school.id, "stockMovements"), where("itemId", "==", rec.id)));
+      const rows = snap.docs.map(d => d.data()).sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
+      openDialog("Stock history · " + rec.item, tableOf(["Date", "Type", "Qty", "Balance", "Note"],
+        rows.map(m => [fmtDate(m.createdAt), m.type === "in" ? "In" : "Out", String(m.quantity), String(m.balance), m.note || "—"])), [smallBtn("Close", closeDialog)]);
+    } catch (error) { toast(explain(error), "error"); }
+  }
+
+  /* ---------- list view ---------- */
+  async function listView(holder, school, item, token) {
+    const e = E[item.ent];
+    await load([item.ent], school.id);
+    if (token !== renderToken) return;
+    const all = list(item.ent);
+    const st = e.fields.find(f => f.k === "status");
+    const search = el("input", { type: "search", placeholder: "Search " + e.title.toLowerCase(), "aria-label": "Search" });
+    const filter = st ? el("select", { "aria-label": "Filter by " + st.label.toLowerCase() }, el("option", { value: "", text: "All " + st.label.toLowerCase() }), ...st.opts.map(([v, t]) => el("option", { value: v, text: t }))) : null;
+    const count = el("span", { class: "count" }), table = el("div");
+    const shown = () => {
+      const q = search.value.trim().toLowerCase();
+      return all.filter(r => (!filter || !filter.value || r.status === filter.value) &&
+        (!q || e.cols.map(k => cellVal(e, r, k).text).concat(nameOf(e.key, r)).join(" ").toLowerCase().includes(q)));
+    };
+    const draw = () => {
+      const rows = shown();
+      count.textContent = rows.length + (rows.length === 1 ? " record" : " records");
+      if (!all.length) { table.replaceChildren(emptyBox("No " + e.title.toLowerCase() + " recorded for this school yet. Use the Add button to create the first one.")); return; }
+      if (!rows.length) { table.replaceChildren(emptyBox("Nothing matches this search or filter.")); return; }
+      table.replaceChildren(tableOf([...e.cols.map(k => colLabel(e, k)), "Actions"], rows.map(r => {
+        const a = el("div", { class: "row-actions" }, smallBtn("View", () => openDetails(e, school, r)));
+        if (e.stock) a.append(smallBtn("Stock in", () => stockMove(e, school, r, "in")), smallBtn("Stock out", () => stockMove(e, school, r, "out")), smallBtn("History", () => stockHistory(school, r)));
+        a.append(smallBtn("Edit", () => openEditor(e, school, r)), smallBtn("Delete", () => removeRecord(e, school, r), "danger"));
+        return [...e.cols.map(k => cellNode(e, r, k)), a];
+      })));
+    };
+    const print = smallBtn("Print / PDF", () => printSections(e.title, school, [{
+      title: e.title, heads: e.cols.map(k => colLabel(e, k)), rows: shown().map(r => e.cols.map(k => cellVal(e, r, k).text))
+    }]));
+    search.addEventListener("input", draw); if (filter) filter.addEventListener("change", draw);
+    holder.replaceChildren(...[
+      e.conf ? el("div", { class: "workspace-note", text: "Confidential: counselling records are visible only to the Platform Owner and the school's management." }) : null,
+      el("div", { class: "toolbar" }, search, filter, smallBtn("+ Add " + e.one.toLowerCase(), () => openEditor(e, school, null), "solid"), print, count), table
+    ].filter(Boolean));
+    draw();
+  }
+
+  /* ---------- dashboards ---------- */
+  const DASH = {
+    transport: () => {
+      const v = list("vehicles"), dr = list("drivers"), rt = list("routes"), rg = list("registrations"), as = list("assignments"), ta = list("tattendance");
+      const soon = inDays(30), t = today(), alerts = [];
+      v.filter(x => x.insuranceExpiry && x.insuranceExpiry <= soon).forEach(x => alerts.push("Vehicle " + x.regNo + ": insurance " + (x.insuranceExpiry < t ? "expired " : "expires ") + x.insuranceExpiry));
+      dr.filter(x => x.licenseExpiry && x.licenseExpiry <= soon).forEach(x => alerts.push("Driver " + x.name + ": licence " + (x.licenseExpiry < t ? "expired " : "expires ") + x.licenseExpiry));
+      v.filter(x => x.status === "maintenance").forEach(x => alerts.push("Vehicle " + x.regNo + " is in maintenance."));
+      return { alerts, stats: [
+        ["Vehicles", v.length, v.filter(x => x.status === "active").length + " active"],
+        ["Drivers", dr.length, dr.filter(x => x.status === "active").length + " active"],
+        ["Routes", rt.length, rt.filter(x => x.status === "active").length + " active"],
+        ["Students on transport", rg.filter(x => x.status === "active").length, rg.length + " registered in total"],
+        ["Active assignments", as.filter(x => x.status === "active").length, "Vehicle and driver on a route"],
+        ["Fees set", list("tfees").length, "Route fee records"],
+        ["Boarded today", ta.filter(x => x.date === t && x.status !== "absent").length, "Attendance entries today"],
+        ["Absent today", ta.filter(x => x.date === t && x.status === "absent").length, "Attendance entries today"]
+      ] };
+    },
+    facilities: () => {
+      const b = list("buildings"), c = list("classrooms"), l = list("labs"), f = list("furniture"), q = list("equipment"), a = list("assets"), s = list("stock"), m = list("maintenance");
+      const low = s.filter(x => (Number(x.quantity) || 0) <= (Number(x.minLevel) || 0)), open = m.filter(x => x.status !== "completed");
+      const alerts = low.map(x => "Low stock: " + x.item + " (" + (Number(x.quantity) || 0) + " left, re-order level " + (Number(x.minLevel) || 0) + ")");
+      open.forEach(x => alerts.push("Maintenance " + pretty(x.status).toLowerCase() + ": " + x.title));
+      [...b, ...c, ...l].filter(x => x.status === "poor").forEach(x => alerts.push("Poor condition: " + x.name));
+      return { alerts, stats: [
+        ["Buildings", b.length, b.filter(x => x.status === "poor").length + " in poor condition"],
+        ["Classrooms", c.length, "Capacity " + sum(c, "capacity")],
+        ["Laboratories", l.length, "Capacity " + sum(l, "capacity")],
+        ["Furniture items", sum(f, "quantity"), f.length + " records"],
+        ["Learning equipment", sum(q, "quantity"), q.length + " records"],
+        ["School assets", a.length, "Value " + money(sum(a, "cost"))],
+        ["Low-stock items", low.length, s.length + " stock items"],
+        ["Open maintenance", open.length, m.length + " records"]
+      ] };
+    },
+    discipline: () => {
+      const cs = list("cases"), w = list("warnings"), rw = list("rewards"), bh = list("behaviour"), inc = list("incidents"), fu = list("followups"), co = list("counselling"), we = list("welfare");
+      const t = today(), late = fu.filter(x => x.status !== "done" && x.dueDate && x.dueDate < t);
+      const alerts = late.map(x => "Overdue follow-up: " + x.action + " (due " + x.dueDate + ")");
+      inc.filter(x => x.severity === "high" && x.status !== "resolved").forEach(x => alerts.push("High-severity incident not resolved: " + x.title));
+      cs.filter(x => x.severity === "serious" && x.status !== "closed" && x.status !== "resolved").forEach(x => alerts.push("Serious case still open: " + x.studentName));
+      return { alerts, stats: [
+        ["Open cases", cs.filter(x => x.status === "open" || x.status === "under_review").length, cs.length + " cases in total"],
+        ["Warnings issued", w.filter(x => x.status !== "withdrawn").length, w.length + " records"],
+        ["Rewards & awards", rw.length, "Recognised students"],
+        ["Behaviour records", bh.length, bh.filter(x => x.btype === "positive").length + " positive · " + bh.filter(x => x.btype === "negative").length + " negative"],
+        ["Open incidents", inc.filter(x => x.status !== "resolved").length, inc.length + " reports"],
+        ["Pending follow-ups", fu.filter(x => x.status !== "done").length, late.length + " overdue"],
+        ["Counselling open", co.filter(x => x.status !== "closed").length, co.length + " records"],
+        ["Welfare open", we.filter(x => x.status !== "resolved").length, we.length + " records"]
+      ] };
+    },
+    events: () => {
+      const t = today(), ev = list("events"), co = list("competitions"), sp = list("sports"), cu = list("cultural"), cl = list("clubs"), ex = list("excursions"), an = list("announcements");
+      const open = x => x.status !== "cancelled" && x.status !== "completed";
+      const next = [...ev.map(x => [x.date, x.title, "Event"]), ...co.map(x => [x.date, x.title, "Competition"]), ...sp.map(x => [x.date, x.name, "Sports"]),
+        ...cu.map(x => [x.date, x.name, "Cultural"]), ...ex.map(x => [x.date, x.destination, "Excursion"])]
+        .filter((x, i) => x[0] && x[0] >= t).sort((a, b) => a[0].localeCompare(b[0])).slice(0, 6);
+      return { alerts: next.map(x => x[0] + " · " + x[2] + ": " + x[1]), alertsTitle: "Coming up", stats: [
+        ["Upcoming events", ev.filter(x => open(x) && x.date >= t).length, ev.length + " events recorded"],
+        ["Competitions", co.length, co.filter(open).length + " not finished"],
+        ["Sports activities", sp.length, sp.filter(open).length + " not finished"],
+        ["Cultural activities", cu.length, cu.filter(open).length + " not finished"],
+        ["Clubs & societies", cl.length, cl.filter(x => x.status === "active").length + " active · " + sum(cl, "members") + " members"],
+        ["Excursions", ex.length, ex.filter(open).length + " planned or approved"],
+        ["Assembly records", list("assembly").length, "Recorded assemblies"],
+        ["Published announcements", an.filter(x => x.status === "published").length, an.length + " in total"]
+      ] };
+    }
+  };
+  async function dashView(holder, school, item, token) {
+    const mod = MODS[item.mod];
+    await load(mod.ents, school.id);
+    if (token !== renderToken) return;
+    const d = DASH[item.mod](), g = MENU.find(x => x.id === item.mod);
+    holder.replaceChildren(
+      el("div", { class: "stats" }, d.stats.map(([name, val, em]) => el("div", { class: "stat" }, el("div", { class: "stat-top", text: name }), el("strong", { text: String(val) }), el("em", { text: em || "" })))),
+      el("div", { class: "section-heading" }, el("h3", { text: d.alertsTitle || "Needs attention" })),
+      d.alerts.length ? el("ul", { class: "activity" }, d.alerts.slice(0, 15).map(a => el("li", { text: a }))) : el("p", { class: "empty", text: "Nothing needs attention right now." }),
+      el("div", { class: "section-heading" }, el("h3", { text: "Open a section" })),
+      el("div", { class: "row-actions" }, g.items.filter(i => i.live && i.view !== "ops-dash").map(i => el("button", { class: "btn-sm", type: "button", "data-key": i.key, text: i.label })))
+    );
+  }
+
+  /* ---------- reports ---------- */
+  const REPORTS = {
+    transport: () => {
+      const v = list("vehicles"), rt = list("routes"), rg = list("registrations"), as = list("assignments"), fe = list("tfees"), soon = inDays(30);
+      return [
+        { title: "Vehicles by status", heads: ["Status", "Vehicles"], rows: tally(v, r => r.status) },
+        { title: "Routes overview", heads: ["Route", "Vehicle", "Driver", "Students", "Fees"], rows: rt.map(r => {
+          const a = as.find(x => x.routeId === r.id && x.status === "active");
+          return [r.name, a ? refName("vehicles", a.vehicleId) : "—", a ? refName("drivers", a.driverId) : "—",
+            String(rg.filter(x => x.routeId === r.id && x.status === "active").length),
+            fe.filter(x => x.routeId === r.id).map(x => (x.session ? x.session + " " : "") + pretty(x.term) + ": " + money(x.amount)).join("; ") || "—"];
+        }) },
+        { title: "Transport attendance", heads: ["Status", "Entries"], rows: tally(list("tattendance"), r => r.status) },
+        { title: "Documents expiring within 30 days", heads: ["Who / what", "Document", "Date"], rows: [
+          ...v.filter(x => x.insuranceExpiry && x.insuranceExpiry <= soon).map(x => [x.regNo, "Vehicle insurance", x.insuranceExpiry]),
+          ...list("drivers").filter(x => x.licenseExpiry && x.licenseExpiry <= soon).map(x => [x.name, "Driving licence", x.licenseExpiry])] }
+      ];
+    },
+    facilities: () => {
+      const a = list("assets"), m = list("maintenance"), cats = [...new Set(a.map(x => x.category || "other"))];
+      const cond = [["Buildings", "buildings"], ["Classrooms", "classrooms"], ["Laboratories", "labs"], ["Furniture", "furniture"], ["Equipment", "equipment"]]
+        .map(([n, k]) => [n, ...["good", "fair", "needs_repair", "poor"].map(s => String(list(k).filter(x => x.status === s).length))]);
+      return [
+        { title: "Assets by category", heads: ["Category", "Assets", "Total cost"], rows: cats.map(c => [pretty(c), String(a.filter(x => (x.category || "other") === c).length), money(sum(a.filter(x => (x.category || "other") === c), "cost"))]) },
+        { title: "Assets by status", heads: ["Status", "Assets"], rows: tally(a, r => r.status) },
+        { title: "Condition summary", heads: ["Area", "Good", "Fair", "Needs repair", "Poor"], rows: cond },
+        { title: "Low stock", heads: ["Item", "In stock", "Re-order level"], rows: list("stock").filter(x => (Number(x.quantity) || 0) <= (Number(x.minLevel) || 0)).map(x => [x.item, String(Number(x.quantity) || 0), String(Number(x.minLevel) || 0)]) },
+        { title: "Maintenance by status", heads: ["Status", "Records", "Cost"], rows: ["reported", "in_progress", "completed"].map(s => [pretty(s), String(m.filter(x => x.status === s).length), money(sum(m.filter(x => x.status === s), "cost"))]) }
+      ];
+    },
+    discipline: () => [
+      { title: "Disciplinary cases by severity", heads: ["Severity", "Cases"], rows: tally(list("cases"), r => r.severity) },
+      { title: "Disciplinary cases by status", heads: ["Status", "Cases"], rows: tally(list("cases"), r => r.status) },
+      { title: "Behaviour records", heads: ["Type", "Records"], rows: tally(list("behaviour"), r => r.btype) },
+      { title: "Warnings by level", heads: ["Level", "Warnings"], rows: tally(list("warnings"), r => r.level) },
+      { title: "Incidents by severity", heads: ["Severity", "Incidents"], rows: tally(list("incidents"), r => r.severity) },
+      { title: "Rewards by category", heads: ["Category", "Awards"], rows: tally(list("rewards"), r => r.category) },
+      { title: "Welfare by category", heads: ["Category", "Records"], rows: tally(list("welfare"), r => r.category) },
+      { title: "Follow-ups", heads: ["Status", "Records"], rows: tally(list("followups"), r => r.status) }
+    ],
+    events: () => [
+      { title: "School events by status", heads: ["Status", "Events"], rows: tally(list("events"), r => r.status) },
+      { title: "Competitions by level", heads: ["Level", "Competitions"], rows: tally(list("competitions"), r => r.level) },
+      { title: "Sports activities by status", heads: ["Status", "Activities"], rows: tally(list("sports"), r => r.status) },
+      { title: "Clubs & societies", heads: ["Kind", "Count"], rows: tally(list("clubs"), r => r.ctype) },
+      { title: "Excursions by status", heads: ["Status", "Excursions"], rows: tally(list("excursions"), r => r.status) },
+      { title: "Announcements by status", heads: ["Status", "Announcements"], rows: tally(list("announcements"), r => r.status) }
+    ]
+  };
+  async function reportView(holder, school, item, token) {
+    await load(MODS[item.mod].ents, school.id);
+    if (token !== renderToken) return;
+    const sections = REPORTS[item.mod]();
+    holder.replaceChildren(
+      el("div", { class: "toolbar" }, smallBtn("Print / PDF", () => printSections(item.label, school, sections), "solid")),
+      ...sections.map(s => el("div", null, el("div", { class: "section-heading" }, el("h3", { text: s.title })), tableOf(s.heads, s.rows)))
+    );
+  }
+
+  /* ---------- event calendar ---------- */
+  async function calendarView(holder, school, item, token) {
+    await load(["events", "competitions", "sports", "cultural", "excursions"], school.id);
+    if (token !== renderToken) return;
+    const all = [
+      ...list("events").map(x => ({ date: x.date, title: x.title, kind: "Event", venue: x.venue, status: x.status })),
+      ...list("competitions").map(x => ({ date: x.date, title: x.title, kind: "Competition", venue: x.venue, status: x.status })),
+      ...list("sports").map(x => ({ date: x.date, title: x.name, kind: "Sports", venue: x.venue, status: x.status })),
+      ...list("cultural").map(x => ({ date: x.date, title: x.name, kind: "Cultural", venue: x.venue, status: x.status })),
+      ...list("excursions").map(x => ({ date: x.date, title: x.destination, kind: "Excursion", venue: x.destination, status: x.status }))
+    ].filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date));
+    const when = el("select", { "aria-label": "Show" }, el("option", { value: "upcoming", text: "Upcoming" }), el("option", { value: "past", text: "Past" }), el("option", { value: "all", text: "All dates" }));
+    const kind = el("select", { "aria-label": "Type" }, el("option", { value: "", text: "All types" }), ...["Event", "Competition", "Sports", "Cultural", "Excursion"].map(k => el("option", { value: k, text: k })));
+    const out = el("div"), count = el("span", { class: "count" });
+    const draw = () => {
+      const t = today();
+      const rows = all.filter(x => (!kind.value || x.kind === kind.value) && (when.value === "all" || (when.value === "upcoming" ? x.date >= t : x.date < t)));
+      if (when.value === "past") rows.reverse();
+      count.textContent = rows.length + (rows.length === 1 ? " item" : " items");
+      if (!rows.length) { out.replaceChildren(emptyBox("Nothing to show. Add events, competitions, sports, cultural activities or excursions and they appear here by date.")); return; }
+      const months = new Map();
+      rows.forEach(r => { const k = r.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(r); });
+      out.replaceChildren(...[...months].map(([k, items]) => {
+        const label = new Date(k + "-01T00:00:00").toLocaleDateString([], { month: "long", year: "numeric" });
+        return el("div", null, el("div", { class: "section-heading" }, el("h3", { text: label })),
+          tableOf(["Date", "What", "Type", "Venue", "Status"], items.map(r => [r.date, el("strong", { text: r.title }), r.kind, r.venue || "—", badge(toneOf(r.status), pretty(r.status))])));
+      }));
+    };
+    when.addEventListener("change", draw); kind.addEventListener("change", draw);
+    holder.replaceChildren(el("div", { class: "toolbar" }, when, kind, count), out);
+    draw();
+  }
+
+  const view = fn => (item, token) => frame(token, (holder, school) => fn(holder, school, item, token));
+  return { ops: view(listView), "ops-dash": view(dashView), "ops-report": view(reportView), "ops-calendar": view(calendarView) };
+})();
+
+
 /* ----- connect the menu ----- */
 const EXTRA = { "assign-plan": assignPlan, "school-admins": schoolAdmins, "admin-role": adminRole, "admin-perms": adminPerms,
   "user-role": userRoleAssign, "preset-plan": presetPlan, payments, report, audit2: auditView, monitoring, settings, compose, notices,
-  "owner-edit": ownerEdit, password: changePassword, security };
+  "owner-edit": ownerEdit, password: changePassword, security, ...OPS_VIEWS };
 function connect(key, view, extra) {
   const info = PAGES[key];
   if (!info) return;
