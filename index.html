@@ -416,6 +416,29 @@ dialog::backdrop{background:#000a}
   <span class="logo-mark" role="img" aria-label="NAFBASE SCHOOLS ABJ logo"></span>
 </div></div>
 
+<!-- Lightweight startup fallback: the welcome screen must not depend on Firebase module loading. -->
+<script>
+(() => {
+  const revealWelcome = () => {
+    const splash = document.getElementById("loading");
+    const landing = document.getElementById("landingPage");
+    if (splash && !splash.classList.contains("hidden") && landing) {
+      splash.classList.add("hidden");
+      landing.classList.remove("hidden");
+      const welcome = document.getElementById("welcomeStep");
+      const select = document.getElementById("selectOrgStep");
+      if (welcome) welcome.classList.remove("hidden");
+      if (select) select.classList.add("hidden");
+    }
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(revealWelcome, 900), { once: true });
+  } else {
+    setTimeout(revealWelcome, 900);
+  }
+})();
+</script>
+
 <!-- LANDING / PRE-LOGIN PORTAL (matches requested structure) -->
 <!-- ========== PRE-LOGIN: Step 1 Welcome + Step 2 Select Organization ========== -->
 <div id="landingPage" class="auth-page hidden">
@@ -664,16 +687,12 @@ dialog::backdrop{background:#000a}
 /* ---------- Add to Home screen ---------- */
 (() => {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js?v=20261210d").then(reg => {
+    navigator.serviceWorker.register("sw.js?v=20261211-startupfix").then(reg => {
       try { reg.update(); } catch (e) {}
       if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
     }).catch(() => {});
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!sessionStorage.getItem("nfbSwReloaded")) {
-        sessionStorage.setItem("nfbSwReloaded", "1");
-        location.reload();
-      }
-    });
+    // Do not force a page reload during startup; this avoids trapping mobile users
+    // on the splash screen while a service-worker update takes control.
   }
   const buttons = document.querySelectorAll(".install-btn"), help = document.querySelector(".install-help");
   const ua = navigator.userAgent;
