@@ -1032,6 +1032,7 @@ const SCHOOL_MENU = [
     { id: "staff-teaching", label: "Teachers & Form Masters", kind: "accounts", roles: ["teacher","form_master"] },
     { id: "staff-nonteaching", label: "Principals, Accountants & Librarians", kind: "accounts", roles: ["head","principal","vice_principal","accountant","librarian"] },
     { id: "staff-attendance", label: "Staff Attendance", collection: "staffAttendance", fields: [F("staffName","Staff name"),F("date","Date","date"),F("status","Status"),F("note","Note")] },
+    { id: "staff-bank", label: "Staff Bank Details", collection: "staffBankDetails", readonly: true, fields: [F("uid","UID"),F("fullName","Name"),F("bankName","Bank"),F("accountName","Account name"),F("accountNumber","Account number")] },
     { id: "staff-records", label: "Staff Records", collection: "staffRecords", fields: [F("staffName","Staff name"),F("title","Record title"),F("date","Date","date"),F("notes","Notes","textarea")] },
     { id: "staff-ids", label: "Staff ID Cards", collection: "staffIdCards", fields: [F("staffName","Staff name"),F("staffNo","Staff no."),F("issueDate","Issue date","date"),F("status","Status")] }
   ]},
@@ -1143,6 +1144,7 @@ const SCHOOL_MENU = [
     { id: "com-announce", label: "Announcements", collection: "notices", fields: [F("title","Title"),F("message","Message","textarea"),F("date","Date","date"),F("audience","Audience"),F("status","Status")] },
     { id: "com-parents", label: "Messages to Parents", collection: "parentMessages", fields: [F("title","Title"),F("message","Message","textarea"),F("date","Date","date"),F("status","Status")] },
     { id: "com-teachers", label: "Messages to Teachers", collection: "staffMessages", fields: [F("title","Title"),F("message","Message","textarea"),F("date","Date","date"),F("status","Status")] },
+    { id: "com-inbox", label: "Staff Messages Inbox", collection: "staffOutbox", readonly: true, fields: [F("fromName","From"),F("fromRole","Role"),F("title","Subject"),F("message","Message","textarea"),F("date","Date","date")] },
     { id: "com-board", label: "Notice Board", collection: "noticeBoard", fields: [F("title","Title"),F("message","Message","textarea"),F("date","Date","date"),F("status","Status")] }
   ]},
   { group: "Graduation & Alumni", items: [
@@ -1234,18 +1236,317 @@ const ROLE_GROUPS = {
   parent: { only: ["Dashboard", "My Account"] }
 };
 const ROLE_TITLES = { head: "Head Role", principal: "Principal", vice_principal: "Vice Principal", teacher: "Teacher", form_master: "Form Master", accountant: "Accountant", librarian: "Librarian", parent: "Parent / Sponsor" };
+/* =====================================================================
+   TEACHER / FORM MASTER PORTAL - menu: Overview, Classes & Subjects, Marks, My Results,
+   Reports (Form Master only), Attendance, Messages, My Bank Details, Logout.
+   Everything here reads and writes only the records of the signed-in UID.
+   ===================================================================== */
+const TEACHER_ROLES = ["teacher", "form_master"];
+const TEACHER_ITEMS = [
+  { id: "t-overview", label: "Overview" }, { id: "t-classes", label: "Classes & Subjects" }, { id: "t-marks", label: "Marks" },
+  { id: "t-results", label: "My Results" }, { id: "t-reports", label: "Reports", fm: true }, { id: "t-attendance", label: "Attendance" },
+  { id: "t-messages", label: "Messages" }, { id: "t-bank", label: "My Bank Details" }, { id: "t-logout", label: "Logout", logout: true }
+];
+Object.assign(SCHOOL_ICONS, { "t-overview": "🏠", "t-classes": "🏫", "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-messages": "✉", "t-bank": "🏦", "t-logout": "⏻" });
+const isTeacherSession = () => !!(schoolSession && schoolSession.access && TEACHER_ROLES.includes(schoolSession.access.role));
+const T = {
+  sid: () => schoolSession.school.id, auth: () => auth.currentUser.uid, code: () => schoolSession.access.uid,
+  col: n => collection(db, "schools", schoolSession.school.id, n), isFM: () => schoolSession.access.role === "form_master"
+};
+const tGrade = p => p >= 70 ? "A" : p >= 60 ? "B" : p >= 50 ? "C" : p >= 45 ? "D" : p >= 40 ? "E" : "F";
+const tBtn = (text, fn, secondary) => el("button", { class: "school-btn" + (secondary ? " secondary" : ""), type: "button", text, onclick: fn });
+const tSel = (opts, value) => { const s = el("select", { style: "padding:9px;border:1px solid #cfdad2;border-radius:8px;max-width:100%" }, opts.map(([v, t]) => el("option", { value: v, text: t }))); if (value != null) s.value = value; return s; };
+const tInput = (attrs) => el("input", { style: "padding:9px;border:1px solid #cfdad2;border-radius:8px;max-width:100%", ...attrs });
+const tPanel = (title, sub, ...kids) => el("div", { class: "school-panel" }, el("h3", { text: title }), sub ? el("div", { class: "school-muted", text: sub, style: "margin-bottom:10px" }) : null, ...kids);
+const tNote = (text, err) => el("div", { class: err ? "school-alert" : "school-empty", text });
+const tTable = (heads, rows, empty) => rows.length
+  ? el("div", { class: "school-table-wrap" }, el("table", { class: "school-table" }, el("thead", null, el("tr", null, heads.map(h => el("th", { text: h })))),
+      el("tbody", null, rows.map(r => el("tr", null, r.map(c => el("td", null, c == null || c === "" ? "—" : c)))))))
+  : tNote(empty || "Nothing here yet.");
+const tStat = (label, value) => el("div", { class: "school-stat" }, el("small", { text: label }), el("strong", { text: String(value) }));
+const tRows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+const tToday = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+async function tLoadMe() {
+  if (schoolSession.me) return schoolSession.me;
+  const snap = await getDoc(doc(db, "schools", T.sid(), "users", T.code()));
+  const me = snap.exists() ? snap.data() : {};
+  let asg = Array.isArray(me.assignments) ? me.assignments : [];
+  if (!asg.length && Array.isArray(me.assignedClassIds)) asg = me.assignedClassIds.map((id, i) => ({ classId: id, className: (me.assignedClasses || [])[i] || id, subjectIds: [], subjectNames: [] }));
+  return (schoolSession.me = { ...me, assignments: asg });
+}
+async function tAcademic() { try { const s = await getDoc(doc(db, "schools", T.sid(), "academicState", "current")); return s.exists() ? s.data() : {}; } catch (e) { return {}; } }
+async function tStudents(classId) {
+  const rows = tRows(await getDocs(query(T.col("students"), where("classId", "==", classId))));
+  return rows.filter(s => !s.deleted && (s.status || "active") === "active").sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
+}
+async function tAudit(action, label) {
+  try { await setDoc(doc(T.col("auditLogs")), { action, label, byUid: T.auth(), byCode: T.code(), schoolId: T.sid(), at: serverTimestamp() }); } catch (e) { /* log only */ }
+}
+async function tMarksOf(me, ac) {
+  const out = [];
+  const take = snap => tRows(snap).forEach(r => { if (!r.deleted && (!ac.termId || r.termId === ac.termId)) out.push(r); });
+  for (const name of ["caMarks", "examMarks"]) {
+    if (T.isFM()) for (const c of me.assignments) take(await getDocs(query(T.col(name), where("classId", "==", c.classId))));
+    else take(await getDocs(query(T.col(name), where("createdBy", "==", T.auth()))));
+  }
+  return out;
+}
+async function teacherRender(id) {
+  const host = $("schoolWorkspace");
+  const map = { "t-overview": tOverview, "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports, "t-attendance": tAttendance, "t-messages": tMessages, "t-bank": tBank };
+  try { await (map[id] || tOverview)(host); }
+  catch (error) { host.replaceChildren(tNote("Could not load this page: " + explain(error), true)); }
+}
+
+/* ---- Overview ---- */
+async function tOverview(host) {
+  const a = schoolSession.access, me = await tLoadMe(), ac = await tAcademic();
+  let students = 0, marks = 0, registers = 0;
+  try { for (const c of me.assignments) students += (await tStudents(c.classId)).length; } catch (e) { /* 0 */ }
+  try { for (const n of ["caMarks", "examMarks"]) marks += (await getCountFromServer(query(T.col(n), where("createdBy", "==", T.auth())))).data().count; } catch (e) { /* 0 */ }
+  try { registers = new Set(tRows(await getDocs(query(T.col("studentAttendance"), where("createdBy", "==", T.auth())))).map(r => r.date + "|" + r.classId)).size; } catch (e) { /* 0 */ }
+  const subjects = new Set(me.assignments.flatMap(c => c.subjectIds || [])).size;
+  host.replaceChildren(
+    el("div", { class: "school-welcome" }, el("h2", { text: "Welcome, " + (a.fullName || a.uid) }),
+      el("p", { text: (ROLE_TITLES[a.role] || "Staff") + " · " + a.uid + " · " + (ac.sessionName ? ac.sessionName + " " + (ac.termName || "") : "No current session set by the school yet") })),
+    el("div", { class: "school-stat-grid" }, tStat("My classes", me.assignments.length), tStat("My subjects", T.isFM() && !subjects ? "—" : subjects), tStat("My students", students), tStat("Marks I entered", marks), tStat("Registers I took", registers)),
+    tPanel("What you can do", null, el("p", { class: "school-muted", style: "line-height:1.6", text: "Use Marks to enter CA and exam scores for your subjects, Attendance to take the daily register, My Results to see how your classes performed" + (T.isFM() ? ", and Reports for the full report of your form class." : ".") + " You only see your own classes and your own records." })));
+}
+
+/* ---- Classes & Subjects ---- */
+async function tClasses(host) {
+  const me = await tLoadMe(); let csRows = [];
+  if (T.isFM()) { try { csRows = tRows(await getDocs(T.col("classSubjects"))).filter(r => !r.deleted); } catch (e) { /* none */ } }
+  const panels = me.assignments.map(c => {
+    const subs = (c.subjectNames || []).length ? c.subjectNames : csRows.filter(r => r.classId === c.classId || r.className === c.className).map(r => r.subjectName);
+    const out = el("div");
+    return tPanel(c.className + (T.isFM() ? " (Form class)" : ""), (subs.length ? subs.length + " subject(s)" : "No subjects yet"),
+      el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px" }, subs.map(s => el("span", { class: "nk-badge active", text: s }))),
+      tBtn("View students", async () => {
+        out.replaceChildren(tNote("Loading..."));
+        try { const st = await tStudents(c.classId); out.replaceChildren(tTable(["#", "Name", "Adm. no.", "Gender", "Arm"], st.map((s, i) => [i + 1, s.fullName, s.admissionNo, s.gender, s.arm]), "No students in this class yet.")); }
+        catch (e) { out.replaceChildren(tNote(explain(e), true)); }
+      }, true), out);
+  });
+  host.replaceChildren(...(panels.length ? panels : [tNote("No class has been assigned to you yet. Ask the Head Role or the Platform Owner to assign your classes and subjects.")]));
+}
+
+/* ---- Marks ---- */
+async function tMarks(host) {
+  const me = await tLoadMe(), ac = await tAcademic();
+  if (T.isFM()) { host.replaceChildren(tPanel("Marks", null, tNote("Marks are entered by subject teachers. As Form Master you can see all marks of your class under Reports and My Results."))); return; }
+  const pairs = me.assignments.flatMap(c => (c.subjectIds || []).map((sid, i) => ({ classId: c.classId, className: c.className, subjectId: sid, subjectName: (c.subjectNames || [])[i] || sid })));
+  if (!pairs.length) { host.replaceChildren(tPanel("Marks", null, tNote("You have no class and subject assigned yet."))); return; }
+  if (!ac.termId) { host.replaceChildren(tPanel("Marks", null, tNote("The school has not set the current session and term yet. Ask the Head Role to set it under Academic.", true))); return; }
+  const pairSel = tSel(pairs.map(p => [p.classId + "|" + p.subjectId, p.className + " · " + p.subjectName]));
+  const typeSel = tSel([["CA 1", "CA 1"], ["CA 2", "CA 2"], ["CA 3", "CA 3"], ["Test", "Test"], ["Exam", "Exam"]]);
+  const maxIn = tInput({ type: "number", min: "1", value: 20, style: "width:90px;padding:9px;border:1px solid #cfdad2;border-radius:8px" });
+  const area = el("div"), msg = el("div");
+  typeSel.addEventListener("change", () => { maxIn.value = typeSel.value === "Exam" ? 60 : 20; draw(); });
+  pairSel.addEventListener("change", draw);
+  maxIn.addEventListener("change", () => { /* kept as typed */ });
+  async function draw() {
+    area.replaceChildren(tNote("Loading students...")); msg.replaceChildren();
+    const p = pairs.find(x => x.classId + "|" + x.subjectId === pairSel.value), type = typeSel.value, colName = type === "Exam" ? "examMarks" : "caMarks";
+    try {
+      const students = await tStudents(p.classId);
+      const mine = tRows(await getDocs(query(T.col(colName), where("createdBy", "==", T.auth()))));
+      const have = new Map(mine.filter(r => !r.deleted && r.classId === p.classId && r.subjectId === p.subjectId && r.markType === type && r.termId === ac.termId).map(r => [r.studentId, r]));
+      if (have.size) { const first = [...have.values()][0]; if (first.maxScore) maxIn.value = first.maxScore; }
+      const inputs = new Map();
+      const rows = students.map((s, i) => { const inp = tInput({ type: "number", min: "0", step: "0.5", value: have.has(s.id) ? have.get(s.id).score : "", style: "width:90px;padding:7px;border:1px solid #cfdad2;border-radius:8px" }); inputs.set(s.id, inp); return [i + 1, s.fullName, s.admissionNo, inp]; });
+      const save = tBtn("Save marks", async () => {
+        const max = Number(maxIn.value);
+        try {
+          if (!(max > 0)) throw new Error("Enter the maximum score first.");
+          const b = writeBatch(db); let n = 0;
+          for (const s of students) {
+            const raw = inputs.get(s.id).value.trim(); if (raw === "") continue;
+            const score = Number(raw);
+            if (!(score >= 0) || score > max) throw new Error("Score for " + s.fullName + " must be between 0 and " + max + ".");
+            const idKey = [ac.sessionId, ac.termId, type.replace(/\s/g, ""), p.classId, p.subjectId, s.id].join("_");
+            const old = have.get(s.id);
+            b.set(doc(T.col(colName), old ? old.id : idKey), {
+              schoolId: T.sid(), studentId: s.id, studentName: s.fullName, admissionNo: s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
+              markType: type, caType: type, score, maxScore: max, session: ac.sessionName || "", sessionId: ac.sessionId || "", term: ac.termName || "", termId: ac.termId, status: "submitted",
+              teacherCode: T.code(), teacherName: schoolSession.access.fullName || "", createdBy: T.auth(), updatedAt: serverTimestamp(), ...(old ? {} : { createdAt: serverTimestamp() })
+            }, { merge: true });
+            n++;
+          }
+          if (!n) throw new Error("Enter at least one score.");
+          await b.commit(); await tAudit("marks.save", "Saved " + type + " marks: " + p.className + " " + p.subjectName); msg.replaceChildren(el("div", { class: "nk-msg ok", text: n + " score(s) saved." })); toast("Marks saved."); draw();
+        } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+      });
+      area.replaceChildren(tTable(["#", "Student", "Adm. no.", "Score"], rows, "No students in this class yet."), el("div", { style: "margin-top:12px" }, students.length ? save : null));
+    } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
+  }
+  host.replaceChildren(tPanel("Enter marks", (ac.sessionName || "") + " · " + (ac.termName || ""),
+    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px" }, pairSel, typeSel, el("span", { class: "school-muted", text: "Max:" }), maxIn), area, msg));
+  draw();
+}
+
+/* ---- My Results (statistics of the marks I can see) ---- */
+async function tResults(host) {
+  const me = await tLoadMe(), ac = await tAcademic(), marks = await tMarksOf(me, ac);
+  const groups = new Map();
+  marks.forEach(m => {
+    const k = m.classId + "|" + m.subjectId; if (!groups.has(k)) groups.set(k, { className: m.className, subjectName: m.subjectName, st: new Map() });
+    const g = groups.get(k), s = g.st.get(m.studentId) || { name: m.studentName, got: 0, max: 0 };
+    s.got += Number(m.score) || 0; s.max += Number(m.maxScore) || 0; g.st.set(m.studentId, s);
+  });
+  const sumRows = [], csv = [], blocks = [];
+  [...groups.values()].sort((a, b) => (a.className + a.subjectName).localeCompare(b.className + b.subjectName)).forEach(g => {
+    const list = [...g.st.values()].map(s => ({ ...s, pct: s.max ? Math.round(s.got / s.max * 1000) / 10 : 0 })).sort((a, b) => b.pct - a.pct);
+    const avg = list.length ? Math.round(list.reduce((t, s) => t + s.pct, 0) / list.length * 10) / 10 : 0;
+    const pass = list.filter(s => s.pct >= 40).length;
+    sumRows.push([g.className, g.subjectName, list.length, avg + "%", list[0] ? list[0].pct + "%" : "—", list.length ? list[list.length - 1].pct + "%" : "—", list.length ? Math.round(pass / list.length * 100) + "%" : "—"]);
+    list.forEach((s, i) => csv.push([g.className, g.subjectName, i + 1, s.name, s.got, s.max, s.pct, tGrade(s.pct)]));
+    blocks.push(el("details", { style: "margin-top:8px" }, el("summary", { text: g.className + " · " + g.subjectName + " (" + list.length + " students)", style: "cursor:pointer;font-weight:700" }),
+      tTable(["Pos", "Student", "Score", "Out of", "%", "Grade"], list.map((s, i) => [i + 1, s.name, s.got, s.max, s.pct + "%", tGrade(s.pct)]))));
+  });
+  host.replaceChildren(tPanel(T.isFM() ? "Results of my form class" : "My Results", (ac.sessionName || "") + " " + (ac.termName || "") + " · built from the marks entered this term",
+    tTable(["Class", "Subject", "Students", "Average", "Highest", "Lowest", "Pass rate"], sumRows, "No marks entered for this term yet."),
+    ...blocks, csv.length ? el("div", { style: "margin-top:12px" }, tBtn("Download CSV", () => downloadCsv("my-results", ["Class", "Subject", "Position", "Student", "Score", "Out of", "Percent", "Grade"], csv), true)) : null));
+}
+
+/* ---- Reports (Form Master) ---- */
+async function tReports(host) {
+  const me = await tLoadMe(), ac = await tAcademic();
+  if (!me.assignments.length) { host.replaceChildren(tPanel("Reports", null, tNote("No form class has been assigned to you yet."))); return; }
+  const sel = tSel(me.assignments.map(c => [c.classId, c.className])), area = el("div");
+  sel.addEventListener("change", draw);
+  async function draw() {
+    area.replaceChildren(tNote("Building the class report..."));
+    try {
+      const cid = sel.value, cname = (me.assignments.find(c => c.classId === cid) || {}).className || "";
+      const students = await tStudents(cid), per = new Map(students.map(s => [s.id, { name: s.fullName, adm: s.admissionNo, got: 0, max: 0, subs: new Set(), p: 0, a: 0, l: 0 }]));
+      for (const n of ["caMarks", "examMarks"]) tRows(await getDocs(query(T.col(n), where("classId", "==", cid)))).forEach(m => {
+        const s = per.get(m.studentId); if (!s || m.deleted || (ac.termId && m.termId !== ac.termId)) return;
+        s.got += Number(m.score) || 0; s.max += Number(m.maxScore) || 0; s.subs.add(m.subjectId);
+      });
+      tRows(await getDocs(query(T.col("studentAttendance"), where("classId", "==", cid)))).forEach(r => {
+        const s = per.get(r.studentId); if (!s || r.deleted) return;
+        if (r.status === "absent") s.a++; else if (r.status === "late") s.l++; else s.p++;
+      });
+      const list = [...per.values()].map(s => ({ ...s, pct: s.max ? Math.round(s.got / s.max * 1000) / 10 : 0 })).sort((a, b) => b.pct - a.pct);
+      const rows = list.map((s, i) => [s.max ? i + 1 : "—", s.name, s.adm, s.subs.size, s.got, s.max, s.pct + "%", s.max ? tGrade(s.pct) : "—", s.p, s.a, s.l]);
+      area.replaceChildren(tTable(["Pos", "Student", "Adm. no.", "Subjects", "Total", "Out of", "Average", "Grade", "Present", "Absent", "Late"], rows, "No students in this class yet."),
+        rows.length ? el("div", { style: "margin-top:12px" }, tBtn("Download CSV", () => downloadCsv("class-report-" + cname, ["Position", "Student", "Adm no", "Subjects", "Total", "Out of", "Average", "Grade", "Present", "Absent", "Late"], rows), true)) : null);
+    } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
+  }
+  host.replaceChildren(tPanel("Class report", (ac.sessionName || "") + " " + (ac.termName || "") + " · positions, marks and attendance of your form class", el("div", { style: "margin-bottom:12px" }, sel), area));
+  draw();
+}
+
+/* ---- Attendance ---- */
+async function tAttendance(host) {
+  const me = await tLoadMe();
+  if (!me.assignments.length) { host.replaceChildren(tPanel("Attendance", null, tNote("No class has been assigned to you yet."))); return; }
+  const classSel = tSel(me.assignments.map(c => [c.classId, c.className])), dateIn = tInput({ type: "date", value: tToday(), max: tToday() });
+  const area = el("div"), msg = el("div"), recent = el("div");
+  classSel.addEventListener("change", draw); dateIn.addEventListener("change", draw);
+  async function draw() {
+    area.replaceChildren(tNote("Loading register...")); msg.replaceChildren();
+    const cid = classSel.value, cname = (me.assignments.find(c => c.classId === cid) || {}).className || "", date = dateIn.value;
+    try {
+      if (!date) throw new Error("Choose a date.");
+      const students = await tStudents(cid);
+      const q = T.isFM() ? query(T.col("studentAttendance"), where("classId", "==", cid), where("date", "==", date)) : query(T.col("studentAttendance"), where("createdBy", "==", T.auth()), where("date", "==", date));
+      const have = new Map(tRows(await getDocs(q)).filter(r => r.classId === cid && !r.deleted).map(r => [r.studentId, r]));
+      const sels = new Map();
+      const rows = students.map((s, i) => { const x = tSel([["present", "Present"], ["absent", "Absent"], ["late", "Late"], ["excused", "Excused"]], have.has(s.id) ? have.get(s.id).status : "present"); sels.set(s.id, x); return [i + 1, s.fullName, s.admissionNo, x]; });
+      const save = tBtn("Save register", async () => {
+        try {
+          const b = writeBatch(db);
+          students.forEach(s => b.set(doc(T.col("studentAttendance"), [date, cid, s.id, T.code()].join("_")), {
+            schoolId: T.sid(), date, studentId: s.id, studentName: s.fullName, classId: cid, className: cname, status: sels.get(s.id).value, note: "",
+            teacherCode: T.code(), createdBy: T.auth(), updatedAt: serverTimestamp(), ...(have.has(s.id) ? {} : { createdAt: serverTimestamp() })
+          }, { merge: true }));
+          await b.commit(); await tAudit("attendance.save", "Saved attendance " + cname + " " + date);
+          msg.replaceChildren(el("div", { class: "nk-msg ok", text: "Register saved for " + cname + " on " + date + "." })); toast("Attendance saved."); drawRecent();
+        } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+      });
+      area.replaceChildren(tTable(["#", "Student", "Adm. no.", "Status"], rows, "No students in this class yet."), el("div", { style: "margin-top:12px" }, students.length ? save : null));
+    } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
+  }
+  async function drawRecent() {
+    try {
+      const all = tRows(await getDocs(query(T.col("studentAttendance"), where("createdBy", "==", T.auth())))).filter(r => !r.deleted), g = new Map();
+      all.forEach(r => { const k = r.date + "|" + r.className; const x = g.get(k) || { date: r.date, cls: r.className, p: 0, a: 0, l: 0 }; if (r.status === "absent") x.a++; else if (r.status === "late") x.l++; else x.p++; g.set(k, x); });
+      const rows = [...g.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(x => [x.date, x.cls, x.p, x.a, x.l]);
+      recent.replaceChildren(tPanel("My recent registers", null, tTable(["Date", "Class", "Present", "Absent", "Late"], rows, "You have not taken any register yet.")));
+    } catch (e) { recent.replaceChildren(tNote(explain(e), true)); }
+  }
+  host.replaceChildren(tPanel("Take attendance", null, el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" }, classSel, dateIn), area, msg), recent);
+  draw(); drawRecent();
+}
+
+/* ---- Messages ---- */
+async function tMessages(host) {
+  const a = schoolSession.access, toSel = tSel([["head", "Head Role"], ["principal", "Principal"], ["vice_principal", "Vice Principal"]]);
+  const subj = tInput({ placeholder: "Subject", maxlength: "120", style: "width:100%;padding:9px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box" });
+  const body = el("textarea", { placeholder: "Write your message", style: "width:100%;min-height:90px;padding:9px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box" });
+  const msg = el("div"), sent = el("div"), inbox = el("div");
+  const send = tBtn("Send message", async () => {
+    try {
+      if (subj.value.trim().length < 2 || body.value.trim().length < 2) throw new Error("Write a subject and a message.");
+      await setDoc(doc(T.col("staffOutbox")), { schoolId: T.sid(), title: subj.value.trim(), message: body.value.trim(), toRole: toSel.value, date: tToday(), status: "sent",
+        fromUid: a.uid, fromName: a.fullName || a.uid, fromRole: ROLE_TITLES[a.role] || a.role, createdBy: T.auth(), createdAt: serverTimestamp() });
+      subj.value = ""; body.value = ""; msg.replaceChildren(el("div", { class: "nk-msg ok", text: "Message sent." })); loadSent();
+    } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+  });
+  async function loadSent() {
+    try { const rows = tRows(await getDocs(query(T.col("staffOutbox"), where("createdBy", "==", T.auth())))).sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 15);
+      sent.replaceChildren(tTable(["Date", "To", "Subject", "Message"], rows.map(r => [r.date, ({ head: "Head Role", principal: "Principal", vice_principal: "Vice Principal" })[r.toRole] || r.toRole, r.title, r.message]), "You have not sent any message."));
+    } catch (e) { sent.replaceChildren(tNote(explain(e), true)); }
+  }
+  async function loadInbox() {
+    const items = [];
+    for (const [n, label] of [["notices", "Announcement"], ["noticeBoard", "Notice board"], ["staffMessages", "From school"]]) {
+      try { tRows(await getDocs(T.col(n))).filter(r => !r.deleted && (!r.audience || /all|staff|teacher/i.test(r.audience))).forEach(r => items.push([r.date, label, r.title, r.message])); } catch (e) { /* not readable */ }
+    }
+    items.sort((x, y) => String(y[0]).localeCompare(String(x[0])));
+    inbox.replaceChildren(tTable(["Date", "Type", "Title", "Message"], items.slice(0, 30), "No messages from the school yet."));
+  }
+  host.replaceChildren(tPanel("Messages from the school", null, inbox),
+    tPanel("Write to the school leadership", null, el("div", { style: "display:grid;gap:8px" }, toSel, subj, body, el("div", null, send), msg)),
+    tPanel("Messages I sent", null, sent));
+  loadInbox(); loadSent();
+}
+
+/* ---- My Bank Details (private: only me, the Head Role, the Accountant and the Platform Owner) ---- */
+async function tBank(host) {
+  const a = schoolSession.access, ref = doc(db, "schools", T.sid(), "staffBankDetails", T.code());
+  let cur = {}; try { const s = await getDoc(ref); if (s.exists()) cur = s.data(); } catch (e) { /* empty */ }
+  const st = "width:100%;padding:9px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box";
+  const bank = tInput({ value: cur.bankName || "", placeholder: "Bank name (e.g. First Bank)", style: st }), name = tInput({ value: cur.accountName || a.fullName || "", placeholder: "Account name", style: st });
+  const no = tInput({ value: cur.accountNumber || "", placeholder: "10-digit account number", inputmode: "numeric", maxlength: "10", style: st }), msg = el("div");
+  host.replaceChildren(tPanel("My Bank Details", "Only you, the Head Role, the Accountant and the Platform Owner can see this.",
+    el("div", { style: "display:grid;gap:8px;max-width:460px" }, el("label", { text: "Bank name" }), bank, el("label", { text: "Account name" }), name, el("label", { text: "Account number" }), no,
+      el("div", null, tBtn("Save bank details", async () => {
+        try {
+          if (bank.value.trim().length < 2 || name.value.trim().length < 2) throw new Error("Enter the bank name and the account name.");
+          if (!/^[0-9]{10}$/.test(no.value.trim())) throw new Error("The account number must be exactly 10 digits.");
+          await setDoc(ref, { schoolId: T.sid(), uid: T.code(), fullName: a.fullName || "", role: a.role, bankName: bank.value.trim(), accountName: name.value.trim(), accountNumber: no.value.trim(), updatedAt: serverTimestamp() });
+          await tAudit("bank.update", "Updated own bank details"); msg.replaceChildren(el("div", { class: "nk-msg ok", text: "Bank details saved." })); toast("Bank details saved.");
+        } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+      })), msg)));
+}
+
+
 function menuForRole(role) {
+  if (TEACHER_ROLES.includes(role)) return [{ group: "Menu", items: TEACHER_ITEMS.filter(i => !i.fm || role === "form_master") }];
   const rule = ROLE_GROUPS[role];
-  if (!rule) return SCHOOL_MENU;
-  return SCHOOL_MENU.filter(g => rule.only ? rule.only.includes(g.group) : !rule.except.includes(g.group));
+  const groups = !rule ? SCHOOL_MENU : SCHOOL_MENU.filter(g => rule.only ? rule.only.includes(g.group) : !rule.except.includes(g.group));
+  return role === "head" ? groups : groups.map(g => ({ ...g, items: g.items.filter(i => i.id !== "staff-bank") }));
 }
 /* What each role may ADD and EDIT. The same table is enforced by firestore.rules (function roleMayWrite). Deleting stays with the Head Role / Platform Owner. */
 const NOT_FOR_PRINCIPAL = ["students", "feePayments", "feeStructure", "feeAccounts", "feeCategories", "schoolExpenses", "financeReports", "feeSettings", "schoolSettings", "schoolBranding", "schoolBranches", "schoolInfo", "gradingSystem", "resultSettings"];
 const ROLE_WRITE = {
   principal: { except: NOT_FOR_PRINCIPAL },
   vice_principal: { except: NOT_FOR_PRINCIPAL },
-  teacher: ["studentAttendance", "attendanceReports", "caMarks", "examMarks", "cbtQuestions", "cbtExams", "cbtPractice", "elearningAssignments", "learningMaterials", "learningProgress", "behaviour", "warnings", "parentMessages", "noticeBoard"],
-  form_master: ["studentAttendance", "attendanceReports", "behaviour", "warnings", "welfare", "parentMessages", "marksVerification", "reportCards", "classLists"],
+  teacher: ["studentAttendance", "attendanceReports", "caMarks", "examMarks", "cbtQuestions", "cbtExams", "cbtPractice", "elearningAssignments", "learningMaterials", "learningProgress", "behaviour", "warnings", "parentMessages", "noticeBoard", "staffOutbox"],
+  form_master: ["studentAttendance", "attendanceReports", "behaviour", "warnings", "welfare", "parentMessages", "marksVerification", "reportCards", "classLists", "staffOutbox"],
   accountant: ["feeCategories", "feeStructure", "feeAccounts", "feePayments", "schoolExpenses", "financeReports", "feeSettings", "savedReports"],
   librarian: ["libraryBooks", "libraryMembers", "bookIssues", "libraryReports"]
 };
@@ -1346,8 +1647,14 @@ function schoolEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 async function openSchoolWorkspace(id, pushHistory) {
-  let item = SCHOOL_WORKSPACES.find(x => x.id === id) || SCHOOL_WORKSPACES[0];
-  if (schoolSession.allowed && !schoolSession.allowed.has(item.id)) { id = "overview"; item = SCHOOL_WORKSPACES.find(x => x.id === "overview") || item; }
+  let item;
+  if (isTeacherSession()) {
+    item = TEACHER_ITEMS.find(x => x.id === id && !x.logout && (!x.fm || schoolSession.access.role === "form_master")) || TEACHER_ITEMS[0];
+    id = item.id;
+  } else {
+    item = SCHOOL_WORKSPACES.find(x => x.id === id) || SCHOOL_WORKSPACES[0];
+    if (schoolSession.allowed && !schoolSession.allowed.has(item.id)) { id = "overview"; item = SCHOOL_WORKSPACES.find(x => x.id === "overview") || item; }
+  }
   if (pushHistory) {
     const last = schoolNavHistory[schoolNavHistory.length - 1];
     if (last !== id) schoolNavHistory.push(id);
@@ -1362,6 +1669,7 @@ async function openSchoolWorkspace(id, pushHistory) {
   const host = $("schoolWorkspace");
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading " + item.label + "..." }));
   try {
+    if (TEACHER_ITEMS.includes(item)) return await teacherRender(item.id);
     if (item.id === "overview" && schoolSession.access.role === "parent") return await renderParentOverview();
     if (item.id === "overview") return await renderSchoolOverview();
     if (item.profile) return renderSchoolProfile();
@@ -5856,9 +6164,12 @@ async function nkSyncLogin(ctx, uid, force) {
   const fullName = acc ? acc.fullName || "" : g.fullName || "";
   const b = writeBatch(db);
   b.set(gRef, { schoolId: ctx.schoolId, uid, role, fullName, status, authEmail: g.authEmail, secret: g.secret, updatedAt: serverTimestamp(), updatedBy: ctx.uid }, { merge: true });
-  const look = { email: g.authEmail, schoolId: ctx.schoolId, schoolName: ctx.schoolName, uid, role, fullName, status, permissions: perms, gate: false, studentIds: role === "parent" && acc ? (acc.studentIds || []) : [], linkedAt: serverTimestamp(), linkedBy: ctx.uid };
+  const asg = acc && Array.isArray(acc.assignments) ? acc.assignments : [];
+  const classIds = acc ? (Array.isArray(acc.assignedClassIds) && acc.assignedClassIds.length ? acc.assignedClassIds : asg.map(x => x.classId)) : [];
+  const pairs = asg.flatMap(x => (x.subjectIds || []).map(sid => x.classId + "|" + sid));
+  const look = { email: g.authEmail, schoolId: ctx.schoolId, schoolName: ctx.schoolName, uid, role, fullName, status, permissions: perms, gate: false, classIds, pairs, studentIds: role === "parent" && acc ? (acc.studentIds || []) : [], linkedAt: serverTimestamp(), linkedBy: ctx.uid };
   b.set(doc(db, "userLookup", g.authEmail), look);
-  if (force && oldEmail && oldEmail !== g.authEmail) b.set(doc(db, "userLookup", oldEmail), { ...look, email: oldEmail, status: "revoked", studentIds: [], permissions: [] });
+  if (force && oldEmail && oldEmail !== g.authEmail) b.set(doc(db, "userLookup", oldEmail), { ...look, email: oldEmail, status: "revoked", studentIds: [], permissions: [], classIds: [], pairs: [] });
   await b.commit();
 }
 const nkSyncSafe = async (ctx, uid, force) => { try { await nkSyncLogin(ctx, uid, force); return true; } catch (e) { toast("Login for " + uid + " could not be updated: " + explain(e) + " Use Reset login on the account.", "error"); return false; } };
