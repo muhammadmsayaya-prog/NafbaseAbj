@@ -706,7 +706,7 @@ dialog::backdrop{background:#000a}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where, deleteDoc, runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where, deleteDoc, updateDoc, runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAxFj9PsUHzh3-Fwxphy6TSbYnGGQ7UFHY",
@@ -8121,26 +8121,60 @@ async function ownerResultsWorkspace(item, token) {
         const published=liveSheets.filter(x=>x.status==="published");
         const title=el("h3",{text:item.view.startsWith("owner-results-dashboard")?"Results Dashboard":item.view.includes("review")?"Compile Results":item.view.includes("publish")?"Publish Results":item.view.includes("cards")?"Generated Report Cards":item.view.includes("broadsheets")?"Generated Broadsheets":item.view.includes("transcripts")?"Academic Transcripts":"Results Reports"});
         const stats=el("div",{class:"stats"},[["Pending review",pending.length],["Approved",approved.length],["Published",published.length],["Report cards",cards.filter(x=>!x.deleted).length]].map(([a,b])=>el("div",{class:"stat"},el("div",{class:"stat-top",text:a}),el("strong",{text:String(b)}))));
-        const filters=el("div",{class:"toolbar"},el("select",{class:"grow",style:"padding:10px;border:1px solid #ccd8d0;border-radius:8px"},el("option",{value:"",text:"All statuses"}),["submitted","correction_required","approved","published"].map(v=>el("option",{value:v,text:v.replaceAll("_"," ").toUpperCase()}))));
-        const statusSel=filters.querySelector("select");
+        const classOptions=[...new Map(liveSheets.filter(x=>!x.deleted).map(x=>[String(x.classId||x.className||""),{id:String(x.classId||x.className||""),name:x.className||x.classId||"Unassigned class"}])).values()];
+        const classSel=el("select",{class:"grow",style:"padding:10px;border:1px solid #ccd8d0;border-radius:8px;max-width:100%"},[
+          el("option",{value:"",text:"Select Class"}),
+          ...classOptions.map(x=>el("option",{value:x.id,text:x.name}))
+        ]);
+        const filters=el("div",{class:"toolbar"},classSel);
         const listHolder=el("div");
-        const visible=()=>{
-          let arr=liveSheets;
-          if(item.view.includes("review")) arr=arr.filter(x=>["submitted","correction_required"].includes(x.status));
-          else if(item.view.includes("publish")) arr=arr.filter(x=>["approved","published"].includes(x.status));
-          else if(item.view.includes("dashboard")||item.view.includes("reports")) arr=arr;
-          else arr=[];
-          if(statusSel.value) arr=arr.filter(x=>x.status===statusSel.value);
-          return arr;
-        };
+        const classKey=r=>String(r.classId||r.className||"");
+        const sessionTermKey=r=>[r.sessionId||r.session||"",r.termId||r.term||""].join("|");
+        const selectedClassRows=()=>liveSheets.filter(x=>!x.deleted&&classKey(x)===classSel.value);
         const drawList=()=>{
-          const arr=visible();
-          listHolder.replaceChildren(arr.length?tableOf(["Class","Subject","Session","Term","Teacher","Students","Status","Action"],arr.map(r=>[r.className,r.subjectName,r.session,r.term,r.teacherName||r.teacherUid,(r.entries||[]).length,r.status,
-            el("div",{class:"row-actions"},actionBtn("View",()=>openDialog("Submitted marks",tableOf(["Student","CA / 30","Exam / 70","Total","Grade"],(r.entries||[]).map(e=>[e.studentName,e.caScore,e.examScore,e.total,e.grade]))),[]),
-              item.view.includes("review")&&["submitted","correction_required"].includes(r.status)?actionBtn("Approve",async()=>{try{await updateDoc(doc(db,"schools",sid,"resultSheets",r.id),{status:"approved",approvedAt:serverTimestamp(),approvedBy:currentOwner.uid});await draw();toast("Marks approved.");}catch(e){toast(explain(e),"error");}},"solid"):null,
-              item.view.includes("review")&&["submitted","correction_required"].includes(r.status)?actionBtn("Return",async()=>{const reason=prompt("Reason for correction:");if(reason===null)return;try{await updateDoc(doc(db,"schools",sid,"resultSheets",r.id),{status:"correction_required",correctionNote:reason,returnedAt:serverTimestamp(),returnedBy:currentOwner.uid});await draw();toast("Returned to teacher for correction.");}catch(e){toast(explain(e),"error");}},"danger"):null,
-              item.view.includes("publish")&&r.status==="approved"?actionBtn("Publish",async()=>{await publishGroup(r.classId,r.className,r.sessionId,r.session,r.termId,r.term);await draw();},"solid"):null
-            )] )):el("p",{class:"empty",text:"No matching result submissions."}));
+          if(!classSel.value){listHolder.replaceChildren(el("p",{class:"empty",text:"Select a class to review or publish its submitted subject results."}));return;}
+          const arr=selectedClassRows();
+          if(item.view.includes("review")){
+            const groups=new Map();
+            arr.filter(r=>["submitted","correction_required","approved"].includes(r.status)).forEach(r=>{
+              const k=classKey(r); if(!groups.has(k))groups.set(k,[]); groups.get(k).push(r);
+            });
+            const group=[...groups.values()][0]||[];
+            const submitted=group.filter(r=>["submitted","correction_required"].includes(r.status));
+            listHolder.replaceChildren(group.length?el("div",{class:"card"},
+              el("h3",{text:(group[0].className||"Selected Class")+" — Results Review"}),
+              el("p",{class:"muted",text:group[0].session+" · "+group[0].term+" · "+group.length+" subject sheet(s)"}),
+              tableOf(["Subject","Teacher","Students","Status","View"],group.map(r=>[r.subjectName,r.teacherName||r.teacherUid,(r.entries||[]).length,r.status,actionBtn("View marks",()=>openDialog("Submitted marks · "+r.subjectName,tableOf(["Student","CA / 30","Exam / 70","Total","Grade"],(r.entries||[]).map(e=>[e.studentName,e.caScore,e.examScore,e.total,e.grade]))),"solid")])),
+              el("div",{class:"row-actions"},
+                actionBtn("Approve all submitted subject results",async()=>{
+                  if(!submitted.length){toast("There are no submitted results awaiting approval.");return;}
+                  if(!confirm("Approve all "+submitted.length+" submitted/corrected subject result sheet(s) for "+(group[0].className||"this class")+"?"))return;
+                  try{
+                    for(let i=0;i<submitted.length;i+=400){const batch=writeBatch(db);submitted.slice(i,i+400).forEach(r=>batch.update(doc(db,"schools",sid,"resultSheets",r.id),{status:"approved",approvedAt:serverTimestamp(),approvedBy:currentOwner.uid}));await batch.commit();}
+                    await setDoc(doc(collection(db,"auditLogs")),{action:"results.approved",label:"Approved all submitted subject results for "+(group[0].className||"class"),schoolId:sid,schoolName:school.name||sid,byUid:currentOwner.uid,byName:currentOwner.displayName||"Platform Owner",at:serverTimestamp()});
+                    toast("Approved "+submitted.length+" subject result sheet(s). They are now available in Publish Results.");await draw();
+                  }catch(e){toast(explain(e),"error");}
+                },"solid"),
+                actionBtn("Return all for correction",async()=>{
+                  if(!submitted.length){toast("There are no submitted results to return.");return;}
+                  const reason=prompt("Reason for returning these class results:");if(reason===null)return;
+                  try{for(let i=0;i<submitted.length;i+=400){const batch=writeBatch(db);submitted.slice(i,i+400).forEach(r=>batch.update(doc(db,"schools",sid,"resultSheets",r.id),{status:"correction_required",correctionNote:reason,returnedAt:serverTimestamp(),returnedBy:currentOwner.uid}));await batch.commit();}toast("All selected subject sheets returned to their teachers.");await draw();}catch(e){toast(explain(e),"error");}
+                },"danger")
+              )
+            ):el("p",{class:"empty",text:"No submitted results for this class."}));
+            return;
+          }
+          if(item.view.includes("publish")){
+            const groups=new Map();
+            arr.filter(r=>["approved","published"].includes(r.status)).forEach(r=>{const k=sessionTermKey(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+            const groupRows=[...groups.values()];
+            listHolder.replaceChildren(groupRows.length?tableOf(["Class","Session","Term","Approved subjects","Status","Action"],groupRows.map(g=>{
+              const first=g[0],allPublished=g.every(x=>x.status==="published");
+              return [first.className,first.session,first.term,g.length,allPublished?"Published":"Approved",!allPublished?actionBtn("Publish class results",async()=>{try{await publishGroup(first.classId,first.className,first.sessionId,first.session,first.termId,first.term);await draw();}catch(e){toast(explain(e),"error");}},"solid"):"Published"];
+            })):el("p",{class:"empty",text:"No approved results for this class yet. Approve the class submissions first."}));
+            return;
+          }
+          listHolder.replaceChildren(arr.length?tableOf(["Class","Subject","Session","Term","Teacher","Students","Status"],arr.map(r=>[r.className,r.subjectName,r.session,r.term,r.teacherName||r.teacherUid,(r.entries||[]).length,r.status])):el("p",{class:"empty",text:"No matching result submissions."}));
         };
         async function publishGroup(classId,className,sessionId,session,termId,term){
           const groupSheets=liveSheets.filter(x=>x.classId===classId&&x.sessionId===sessionId&&x.termId===termId&&["approved","published"].includes(x.status));
@@ -8188,7 +8222,7 @@ async function ownerResultsWorkspace(item, token) {
         else if(item.view.includes("dashboard")||item.view.includes("reports")){
           listHolder.replaceChildren(tableOf(["Class","Subject","Session","Term","Teacher","Students","Status"],liveSheets.map(r=>[r.className,r.subjectName,r.session,r.term,r.teacherName||r.teacherUid,(r.entries||[]).length,r.status])));
         }
-        statusSel.addEventListener("change",drawList);
+        classSel.addEventListener("change",drawList);
         holder.replaceChildren(title,stats,el("div",{class:"toolbar"},schoolSel),item.view.includes("review")||item.view.includes("publish")?filters:null,listHolder);
         if(item.view.includes("review")||item.view.includes("publish")) drawList();
       }catch(e){holder.replaceChildren(el("div",{class:"message error",text:explain(e)}));}
