@@ -451,13 +451,20 @@ dialog::backdrop{background:#000a}
     <form id="loginForm">
       <div id="schoolWizard" class="hidden">
         <div id="schoolLoginFields">
-          <p id="schoolLoginHint" style="margin:0 0 14px;font-size:13.5px;color:#5a6b60;line-height:1.45">Enter the School Password set by the Platform Owner. No other details are required.</p>
+          <p id="schoolLoginHint" style="margin:0 0 14px;font-size:13.5px;color:#5a6b60;line-height:1.45">Step 1: enter the School Password. Step 2: you will be asked for your personal UID before your dashboard opens.</p>
           <label for="loginPassword" id="loginPasswordLabel">School Password</label>
           <div class="pw">
             <input type="password" id="loginPassword" placeholder="School Password" autocomplete="current-password">
             <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
           </div>
           <button type="submit" class="btn" id="loginBtn" style="margin-top:14px">LOGIN TO DASHBOARD</button>
+        </div>
+        <div id="uidStepFields" class="hidden">
+          <p style="margin:0 0 14px;font-size:13.5px;color:#5a6b60;line-height:1.45">School Password accepted. Now enter your personal UID (for example HEAD0001, PRN0001, TCH0001, FM0001, ACC0001, LIB0001 or SP0001).</p>
+          <label for="loginUid">Your UID</label>
+          <input type="text" id="loginUid" placeholder="e.g. TCH0001" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase">
+          <button type="submit" class="btn" id="uidBtn" style="margin-top:14px">VERIFY UID</button>
+          <button type="button" class="btn-outline" id="uidBackBtn" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid var(--green);border-radius:10px;background:#fff;color:var(--green);cursor:pointer;font-weight:700">Choose another school</button>
         </div>
       </div>
       <div id="ownerLoginFields">
@@ -734,6 +741,7 @@ function friendlyAccountError(error) {
 let pendingSchoolProfile = null;
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
+  if (!$("uidStepFields").classList.contains("hidden")) { await submitUidStep(); return; }
   if (!selectedSchool) return;
   const btn = $("loginBtn");
   if (!btn) return;
@@ -809,6 +817,55 @@ $("ownerLoginBtn").addEventListener("click", async () => {
 
 let pendingNotice = "";
 let selectedSchool = null, schoolSession = null;
+/* ---------- STEP 4: UID (authentication + authorization of the person) ---------- */
+let uidFails = 0, uidLockUntil = 0;
+function showUidStep(schoolName) {
+  showPage(loginPage);
+  $("schoolWizard").classList.remove("hidden"); $("ownerLoginFields").classList.add("hidden");
+  $("schoolLoginFields").classList.add("hidden"); $("uidStepFields").classList.remove("hidden");
+  $("loginModePill").textContent = schoolName || "School";
+  $("loginLead").textContent = "Enter your UID to open your own dashboard.";
+  $("loginUid").value = ""; $("loginPassword").required = false;
+  setTimeout(() => $("loginUid").focus(), 50);
+}
+function resetUidStep() {
+  if ($("uidStepFields")) { $("uidStepFields").classList.add("hidden"); $("schoolLoginFields").classList.remove("hidden"); }
+}
+$("uidBackBtn").addEventListener("click", async () => {
+  ["nfbSelectedSchoolId", "nfbActiveSchoolId", "nfbLogin", "nfbUid"].forEach(k => sessionStorage.removeItem(k));
+  resetUidStep(); try { await signOut(auth); } catch (e) { /* ignore */ }
+  showPage(landingPage); showWelcomeStep();
+});
+async function submitUidStep() {
+  const msg = $("loginMessage"), btn = $("uidBtn");
+  const uid = $("loginUid").value.trim().toUpperCase();
+  const schoolId = sessionStorage.getItem("nfbSelectedSchoolId");
+  try {
+    if (Date.now() < uidLockUntil) throw new Error("Too many wrong UIDs. Wait " + Math.ceil((uidLockUntil - Date.now()) / 1000) + " seconds and try again.");
+    if (!/^(HEAD|PRN|VPN|TCH|FM|ACC|LIB|SP)[0-9]{4,}$/.test(uid)) throw new Error("This is not a valid UID. Examples: HEAD0001, TCH0001, SP0001.");
+    if (!schoolId) throw new Error("Your school session expired. Choose your school again.");
+    btn.disabled = true; btn.textContent = "VERIFYING...";
+    let gate;
+    try { gate = await getDoc(doc(db, "schools", schoolId, "accountGate", uid)); }
+    catch (e) { throw new Error("Could not verify the UID. Check your internet connection and try again."); }
+    const bad = text => { uidFails++; if (uidFails >= 5) { uidLockUntil = Date.now() + 30000; uidFails = 0; } throw new Error(text); };
+    if (!gate.exists()) bad("UID " + uid + " was not found in this school.");
+    const g = gate.data();
+    if (g.schoolId !== schoolId) bad("This UID does not belong to the school you selected.");
+    if (g.status === "suspended") throw new Error("This account is suspended. Contact the Head Role of your school or the Platform Owner.");
+    if (g.status === "inactive") throw new Error("This account is deactivated. Contact the Head Role of your school or the Platform Owner.");
+    if (g.status !== "active") throw new Error("This account is no longer available.");
+    if (!g.authEmail || !g.secret) throw new Error("This account's login is not ready yet. Ask the Platform Owner to use Reset login on it.");
+    uidFails = 0;
+    sessionStorage.setItem("nfbUid", uid); sessionStorage.setItem("nfbLogin", "school");
+    sessionStorage.setItem("nfbSchoolDisplayName", g.fullName || uid);
+    showMessage(msg, "UID verified. Opening your dashboard...", "success");
+    await signInWithEmailAndPassword(auth, g.authEmail, g.secret); // onAuthStateChanged completes the verification
+  } catch (error) {
+    sessionStorage.removeItem("nfbUid");
+    showMessage(msg, (error && error.message) || "UID verification failed.", "error");
+  } finally { btn.disabled = false; btn.textContent = "VERIFY UID"; }
+}
 function setLoginMode(mode, school) {
   selectedSchool = mode === "school" ? school : null;
   $("loginModePill").textContent = selectedSchool ? selectedSchool.name : "Demo Login";
@@ -824,6 +881,7 @@ function setLoginMode(mode, school) {
   // Never show Demo/Platform Owner switch on the school password screen.
   $("ownerLoginModeBtn").classList.add("hidden");
   if ($("loginPassword")) $("loginPassword").value = "";
+  resetUidStep();
   $("loginMessage").replaceChildren();
 }
 async function rejectSession(text) {
@@ -862,12 +920,22 @@ onAuthStateChanged(auth, async user => {
         return;
       }
       const access = lookupSnap.data();
+      if (access.schoolId === selectedSchoolId && access.status === "active" && access.gate === true) {
+        // Step 3 passed (School Password). Step 4: ask for the UID before anything opens.
+        const sn = await getDoc(doc(db, "schools", selectedSchoolId));
+        if (!sn.exists() || sn.data().status !== "active") { await rejectSession("This school profile is unavailable or inactive."); return; }
+        showUidStep(sn.data().name); return;
+      }
+      if (access.gate !== true && !access.uid) {
+        await rejectSession("UID login is not switched on for this school yet. Ask the Platform Owner to open Schools and use Set School Password once, then create your UID account.");
+        return;
+      }
       if (access.schoolId !== selectedSchoolId) {
         await rejectSession("This email is linked to a different school. Use the email registered for the school you selected.");
         return;
       }
       if (access.status !== "active") {
-        await rejectSession("This school account is inactive or suspended. Contact your School Administrator.");
+        await rejectSession("This school account is inactive or suspended. Contact the Head Role of your school or the Platform Owner.");
         return;
       }
       const schoolSnap = await getDoc(doc(db, "schools", selectedSchoolId));
@@ -875,6 +943,8 @@ onAuthStateChanged(auth, async user => {
         await rejectSession("This school profile is unavailable or inactive.");
         return;
       }
+      access.displayName = access.fullName || access.uid;
+      sessionStorage.setItem("nfbSchoolDisplayName", access.fullName || access.uid);
       const memberProfileSnap = await getDoc(doc(db, "schools", selectedSchoolId, "memberProfiles", currentUser.uid));
       if (memberProfileSnap.exists()) {
         const memberProfile = memberProfileSnap.data();
@@ -1153,15 +1223,61 @@ const SCHOOL_ICONS = {
   "my-profile":"👤", "my-logout":"🚪", "recycle-bin":"🗑"
 };
 let schoolNavHistory = [];
+/* Which menu groups each role sees. Head Role, Principal and Vice Principal see the management menu. */
+const ROLE_GROUPS = {
+  principal: { except: ["Settings", "Users & Permissions"] },
+  vice_principal: { except: ["Settings", "Users & Permissions"] },
+  teacher: { only: ["Dashboard", "Students", "Classes & Arms", "Subjects", "Timetable", "Attendance", "Examinations", "Results", "CBT & Practice", "E-Learning", "Discipline & Welfare", "Communication", "My Account"] },
+  form_master: { only: ["Dashboard", "Students", "Parents", "Classes & Arms", "Attendance", "Examinations", "Results", "Report Cards & Certificates", "Discipline & Welfare", "Communication", "My Account"] },
+  accountant: { only: ["Dashboard", "Fees & Finance", "Reports", "My Account"] },
+  librarian: { only: ["Dashboard", "Library", "My Account"] },
+  parent: { only: ["Dashboard", "My Account"] }
+};
+const ROLE_TITLES = { head: "Head Role", principal: "Principal", vice_principal: "Vice Principal", teacher: "Teacher", form_master: "Form Master", accountant: "Accountant", librarian: "Librarian", parent: "Parent / Sponsor" };
+function menuForRole(role) {
+  const rule = ROLE_GROUPS[role];
+  if (!rule) return SCHOOL_MENU;
+  return SCHOOL_MENU.filter(g => rule.only ? rule.only.includes(g.group) : !rule.except.includes(g.group));
+}
+/* What each role may ADD and EDIT. The same table is enforced by firestore.rules (function roleMayWrite). Deleting stays with the Head Role / Platform Owner. */
+const NOT_FOR_PRINCIPAL = ["students", "feePayments", "feeStructure", "feeAccounts", "feeCategories", "schoolExpenses", "financeReports", "feeSettings", "schoolSettings", "schoolBranding", "schoolBranches", "schoolInfo", "gradingSystem", "resultSettings"];
+const ROLE_WRITE = {
+  principal: { except: NOT_FOR_PRINCIPAL },
+  vice_principal: { except: NOT_FOR_PRINCIPAL },
+  teacher: ["studentAttendance", "attendanceReports", "caMarks", "examMarks", "cbtQuestions", "cbtExams", "cbtPractice", "elearningAssignments", "learningMaterials", "learningProgress", "behaviour", "warnings", "parentMessages", "noticeBoard"],
+  form_master: ["studentAttendance", "attendanceReports", "behaviour", "warnings", "welfare", "parentMessages", "marksVerification", "reportCards", "classLists"],
+  accountant: ["feeCategories", "feeStructure", "feeAccounts", "feePayments", "schoolExpenses", "financeReports", "feeSettings", "savedReports"],
+  librarian: ["libraryBooks", "libraryMembers", "bookIssues", "libraryReports"]
+};
+function schoolCanWriteCollection(name) {
+  if (schoolCanWrite()) return true;
+  const a = schoolSession && schoolSession.access, rule = a && ROLE_WRITE[a.role];
+  if (!rule || !name) return false;
+  return Array.isArray(rule) ? rule.includes(name) : !rule.except.includes(name);
+}
+let roleWatch = null;
+function startRoleWatch(access, user) {
+  clearInterval(roleWatch);
+  if (!access.uid) return;
+  // Suspended / deactivated / deleted accounts are thrown out within a minute, even while logged in.
+  roleWatch = setInterval(async () => {
+    try {
+      const snap = await getDoc(doc(db, "userLookup", (user.email || "").toLowerCase()));
+      if (!snap.exists() || snap.data().status !== "active") { clearInterval(roleWatch); await rejectSession("Your account is no longer active. Contact the Head Role of your school or the Platform Owner."); }
+    } catch (e) { /* offline: try again later */ }
+  }, 60000);
+}
 function openSchoolPortal(school, access, user) {
   schoolSession = { school, access, user };
+  const menu = menuForRole(access.role);
+  schoolSession.allowed = new Set(menu.flatMap(g => g.items.map(i => i.id)));
+  startRoleWatch(access, user);
   schoolNavHistory = ["overview"];
   sessionStorage.removeItem("nfbSelectedSchoolId");
   sessionStorage.setItem("nfbActiveSchoolId", school.id);
   $("schoolPortalName").textContent = school.name || "School Portal";
   $("schoolPortalMeta").textContent = "School ID: " + school.id;
-  const role = (access.role || "school_user").replaceAll("_", " ");
-  $("schoolPortalRole").textContent = role.replace(/\b\w/g, c => c.toUpperCase()) + (access.role ? "" : "");
+  $("schoolPortalRole").textContent = (ROLE_TITLES[access.role] || "School user") + (access.uid ? " · " + access.uid : "");
   const displayName = sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || user.displayName || school.name || "School user";
   $("schoolUserChip").textContent = displayName;
   $("schoolTopChip").textContent = (school.name || "NAFBASE").slice(0, 22);
@@ -1169,7 +1285,7 @@ function openSchoolPortal(school, access, user) {
   $("schoolClockedIn").textContent = "Clocked-in · " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const nav = $("schoolNav");
   nav.replaceChildren();
-  SCHOOL_MENU.forEach(g => {
+  menu.forEach(g => {
     nav.append(el("div", { class: "school-nav-group", text: g.group }));
     g.items.forEach(item => {
       const icon = SCHOOL_ICONS[item.id] || "•";
@@ -1190,6 +1306,7 @@ function openSchoolPortal(school, access, user) {
   $("schoolMenuShade").onclick = () => $("schoolPortal").classList.remove("menu-open");
   $("schoolBackBtn").onclick = () => schoolGoBack();
   $("schoolSwitchAccountBtn").onclick = async () => {
+    clearInterval(roleWatch); sessionStorage.removeItem("nfbUid"); resetUidStep();
     sessionStorage.removeItem("nfbSelectedSchoolId");
     sessionStorage.removeItem("nfbActiveSchoolId");
     sessionStorage.removeItem("nfbLogin");
@@ -1229,7 +1346,8 @@ function schoolEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 async function openSchoolWorkspace(id, pushHistory) {
-  const item = SCHOOL_WORKSPACES.find(x => x.id === id) || SCHOOL_WORKSPACES[0];
+  let item = SCHOOL_WORKSPACES.find(x => x.id === id) || SCHOOL_WORKSPACES[0];
+  if (schoolSession.allowed && !schoolSession.allowed.has(item.id)) { id = "overview"; item = SCHOOL_WORKSPACES.find(x => x.id === "overview") || item; }
   if (pushHistory) {
     const last = schoolNavHistory[schoolNavHistory.length - 1];
     if (last !== id) schoolNavHistory.push(id);
@@ -1244,6 +1362,7 @@ async function openSchoolWorkspace(id, pushHistory) {
   const host = $("schoolWorkspace");
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading " + item.label + "..." }));
   try {
+    if (item.id === "overview" && schoolSession.access.role === "parent") return await renderParentOverview();
     if (item.id === "overview") return await renderSchoolOverview();
     if (item.profile) return renderSchoolProfile();
     if (item.account) return renderSchoolAccount();
@@ -1273,6 +1392,20 @@ function renderSchoolAccount() {
   host.innerHTML = `<div class="school-panel"><h3>My Profile</h3><div class="school-form-grid" style="margin-top:15px">${[["Display name",sessionStorage.getItem("nfbSchoolDisplayName")||a.displayName||u.displayName],["Login email",u.email],["Role",a.role],["Status",a.status],["School",schoolSession.school.name],["School ID",schoolSession.school.id]].map(([k,v])=>`<div class="school-field"><label>${schoolEscape(k)}</label><div>${schoolEscape(v||"—")}</div></div>`).join("")}</div><p class="school-muted" style="margin-top:14px">The School Password is managed by the Platform Owner. Use Logout when you finish.</p><div class="school-form-actions"><button type="button" class="school-btn danger" id="schoolAccountLogout">Logout</button></div></div>`;
   const b = $("schoolAccountLogout");
   if (b) b.onclick = () => $("schoolLogoutBtn").click();
+}
+/* Parent / Sponsor dashboard: only the children linked to this UID. */
+async function renderParentOverview() {
+  const host = $("schoolWorkspace"), a = schoolSession.access, sid = schoolSession.school.id;
+  const ids = Array.isArray(a.studentIds) ? a.studentIds : [];
+  const kids = [];
+  for (const id of ids) { try { const d = await getDoc(doc(db, "schools", sid, "students", id)); if (d.exists() && !d.data().deleted) kids.push({ id, ...d.data() }); } catch (e) { /* not readable */ } }
+  host.replaceChildren(el("div", { class: "school-panel" },
+    el("h3", { text: "Welcome, " + (a.fullName || a.uid) }),
+    el("div", { class: "school-muted", text: "Parent / Sponsor " + a.uid + " · you can only see your own children." }),
+    kids.length ? el("div", { style: "margin-top:14px" }, kids.map(k => el("div", { class: "school-stat", style: "margin-bottom:10px" },
+      el("strong", { style: "font-size:16px", text: k.fullName || "Student" }),
+      el("small", { text: [k.className, k.armName || k.arm, k.session, k.admissionNo ? "Adm. " + k.admissionNo : ""].filter(Boolean).join(" · ") || "No class recorded yet" })))) 
+      : el("div", { class: "school-empty", text: "No student is linked to your account yet. Ask the school to link your child." })));
 }
 async function renderSchoolOverview() {
   const host = $("schoolWorkspace");
@@ -1310,7 +1443,7 @@ async function renderSchoolOverview() {
 }
 let nkShowDel = false;
 function renderSchoolDataModule(item, rows) {
-  const host = $("schoolWorkspace"), canWrite = schoolCanWrite() && !item.readonly, ctx = nkCtxSchool();
+  const host = $("schoolWorkspace"), canWrite = schoolCanWriteCollection(item.collection) && !item.readonly, ctx = nkCtxSchool();
   const columns = item.fields.map(f => f[0]);
   const deletedCount = rows.filter(r => r.deleted).length, visible = rows.filter(r => nkShowDel || !r.deleted);
   const cell = (r, k) => `<td>${schoolEscape(k === "at" && r[k] && r[k].toDate ? r[k].toDate().toLocaleString() : r[k] || "—")}</td>`;
@@ -1322,6 +1455,7 @@ function renderSchoolDataModule(item, rows) {
   <div id="schoolRecordFormHost"></div>
   ${visible.length?`<div class="school-table-wrap"><table class="school-table"><thead><tr>${item.fields.map(f=>`<th>${schoolEscape(f[1])}</th>`).join("")}${canWrite?'<th>Action</th>':''}</tr></thead><tbody>${visible.map(r=>`<tr${r.deleted ? ' style="opacity:.6"' : ""}>${columns.map(k => cell(r, k)).join("")}${canWrite ? actions(r) : ""}</tr>`).join("")}</tbody></table></div>`:'<div class="school-empty">No records yet. Use Add New to create the first one for this school.</div>'}</div>`;
   if (canWrite) {
+    if (!schoolCanWrite()) host.querySelectorAll("[data-school-delete],[data-school-restore],[data-school-purge]").forEach(b => b.remove());
     const again = () => openSchoolWorkspace(item.id);
     const guard = fn => async () => { try { await fn(); } catch (e) { toast((e && e.message) || "Action failed.", "error"); } };
     const find = id => rows.find(r => r.id === id);
@@ -1389,7 +1523,7 @@ function showSchoolRecordForm(item, existing = null) {
 async function writeSchoolLoginAudit(school,user) {
   await setDoc(doc(collection(db,"schools",school.id,"auditLogs")),{action:"auth.login",label:"School user signed in",byUid:user.uid,byEmail:user.email||"",schoolId:school.id,at:serverTimestamp()});
 }
-$("schoolLogoutBtn").addEventListener("click",async()=>{sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;try{await signOut(auth);}finally{showPage(landingPage);}});
+$("schoolLogoutBtn").addEventListener("click",async()=>{clearInterval(roleWatch);sessionStorage.removeItem("nfbUid");resetUidStep();sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;try{await signOut(auth);}finally{showPage(landingPage);}});
 window.addEventListener("popstate", () => {
   if (schoolSession && !$("schoolPortal").classList.contains("hidden")) {
     schoolGoBack();
@@ -1532,6 +1666,27 @@ const MENU = [
     L("Recycle Bin", "nk-bin", { hint: "Restore deleted records or remove them permanently." }),
     L("Platform Audit Logs", "nk-monitor", { tab: "audit", hint: "Who did what, in which school, and the result." })
   ], "Accounts, students, deletion and monitoring."),
+  group("acctmgmt", "Account Management", "users",
+    "Every account of every school from one place: create, search, filter, suspend, restore and review UIDs. Choose a school at the top of each page.", [
+    L("All Schools", "list", { hint: "Every school registered on the platform." }),
+    L("All Accounts", "nk-accounts", { hint: "Every UID account of the selected school, with search, filters and pages." }),
+    L("Create New Account", "nk-accounts", { create: true, hint: "Choose a role and create the account. The UID is generated automatically." }),
+    L("Head Role Accounts", "nk-accounts", { roles: ["head"], hint: "The Head Role of the selected school." }),
+    L("Principals", "nk-accounts", { roles: ["principal"], hint: "Principal accounts (PRN)." }),
+    L("Vice Principals", "nk-accounts", { roles: ["vice_principal"], hint: "Vice Principal accounts (VPN)." }),
+    L("Teachers", "nk-accounts", { roles: ["teacher"], hint: "Teacher accounts (TCH) with class and subject assignments." }),
+    L("Form Masters", "nk-accounts", { roles: ["form_master"], hint: "Form Master accounts (FM)." }),
+    L("Accountants", "nk-accounts", { roles: ["accountant"], hint: "Accountant accounts (ACC)." }),
+    L("Librarians", "nk-accounts", { roles: ["librarian"], hint: "Librarian accounts (LIB)." }),
+    L("Parents / Sponsors", "nk-accounts", { roles: ["parent"], hint: "Parent / Sponsor accounts (SP) and their linked students." }),
+    L("Registered Students", "nk-students", { hint: "Student records. Students have no UID and no login." }),
+    L("UID Management", "nk-accounts", { uids: true, hint: "Search every UID and see the counter of each role. Issued UIDs are never reused." }),
+    L("Roles and Permissions", "role-list", { hint: "Roles and what each one may do." }),
+    L("Suspended Accounts", "nk-accounts", { status: "suspended", hint: "Accounts that are suspended. Restore them with Activate." }),
+    L("Deactivated Accounts", "nk-accounts", { status: "inactive", hint: "Accounts that are deactivated." }),
+    L("Deleted and Restorable Records", "nk-bin", { hint: "Soft-deleted records. Restore them or remove them permanently." }),
+    L("Account Activity Logs", "nk-monitor", { tab: "audit", hint: "Who did what, in which school, and the result." })
+  ], "All accounts, UIDs, suspended and deleted records."),
   group("admins", "Platform Administrators", "admin",
     "Create platform administrators and decide exactly what each one is allowed to do.", [
     L("All Platform Administrators", "admin-list", { hint: "Every platform administrator on NAFBASE." }),
@@ -2174,9 +2329,10 @@ async function saveSchoolPasswordDirect(schoolId, schoolPassword, schoolName) {
     email: authLoginEmail,
     schoolId,
     schoolName: schoolName || "",
-    role: "head",
+    role: "gate",
+    gate: true,
     status: "active",
-    permissions: ["school.read", "school.write", "school.manage"],
+    permissions: [],
     linkedAt: serverTimestamp(),
     linkedBy: currentOwner.uid
   });
@@ -5675,6 +5831,43 @@ async function nkUpdateAccount(ctx, acc, v) {
     nkLogInto(tx, ctx, meta);
   }));
 }
+/* ---------- Login provisioning: every UID account gets its own sign-in identity, so Firebase Rules can tell people apart ---------- */
+const NK_LOGIN_DOMAIN = "@nafbase-schools.local";
+const nkRandomSecret = () => { const c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789", b = new Uint8Array(28); crypto.getRandomValues(b); return Array.from(b, x => c[x % c.length]).join(""); };
+async function nkSyncLogin(ctx, uid, force) {
+  const gRef = nkDoc(ctx, "accountGate", uid);
+  const [uSnap, gSnap] = await Promise.all([getDoc(nkDoc(ctx, "users", uid)), getDoc(gRef)]);
+  const acc = uSnap.exists() ? uSnap.data() : null;
+  let g = gSnap.exists() ? gSnap.data() : null;
+  if (!acc && !g) return;
+  const status = !acc || acc.deleted ? "deleted" : acc.status;
+  const oldEmail = g && g.authEmail;
+  if (acc && (!g || force)) {
+    const secret = nkRandomSecret(), version = Date.now().toString(36);
+    const authEmail = ("u." + ctx.schoolId + "." + uid + "." + version + NK_LOGIN_DOMAIN).toLowerCase();
+    const helper = initializeApp(firebaseConfig, "acct" + version + Math.floor(Math.random() * 1e6));
+    const helperAuth = getAuth(helper);
+    try { await createUserWithEmailAndPassword(helperAuth, authEmail, secret); try { await signOut(helperAuth); } catch (e) { /* ignore */ } }
+    catch (e) { throw new Error(e && e.code === "auth/operation-not-allowed" ? "Email/Password sign-in is disabled in Firebase Authentication." : ((e && e.message) || "Could not create the login.")); }
+    g = { ...(g || {}), authEmail, secret };
+  }
+  const role = acc ? acc.role : g.role;
+  const perms = role === "head" ? ["school.read", "school.write", "school.manage"] : role === "parent" ? [] : (Array.isArray(acc && acc.permissions) && acc.permissions.length ? acc.permissions : ["school.read"]);
+  const fullName = acc ? acc.fullName || "" : g.fullName || "";
+  const b = writeBatch(db);
+  b.set(gRef, { schoolId: ctx.schoolId, uid, role, fullName, status, authEmail: g.authEmail, secret: g.secret, updatedAt: serverTimestamp(), updatedBy: ctx.uid }, { merge: true });
+  const look = { email: g.authEmail, schoolId: ctx.schoolId, schoolName: ctx.schoolName, uid, role, fullName, status, permissions: perms, gate: false, studentIds: role === "parent" && acc ? (acc.studentIds || []) : [], linkedAt: serverTimestamp(), linkedBy: ctx.uid };
+  b.set(doc(db, "userLookup", g.authEmail), look);
+  if (force && oldEmail && oldEmail !== g.authEmail) b.set(doc(db, "userLookup", oldEmail), { ...look, email: oldEmail, status: "revoked", studentIds: [], permissions: [] });
+  await b.commit();
+}
+const nkSyncSafe = async (ctx, uid, force) => { try { await nkSyncLogin(ctx, uid, force); return true; } catch (e) { toast("Login for " + uid + " could not be updated: " + explain(e) + " Use Reset login on the account.", "error"); return false; } };
+const _nkCreateAccount = nkCreateAccount;
+nkCreateAccount = async function (ctx, v) { const uid = await _nkCreateAccount(ctx, v); await nkSyncSafe(ctx, uid, false); return uid; };
+const _nkUpdateAccount = nkUpdateAccount;
+nkUpdateAccount = async function (ctx, acc, v) { const r = await _nkUpdateAccount(ctx, acc, v); await nkSyncSafe(ctx, acc.uid, false); return r; };
+const _nkSetPermissions = nkSetPermissions;
+nkSetPermissions = async function (ctx, acc, list) { const r = await _nkSetPermissions(ctx, acc, list); await nkSyncSafe(ctx, acc.uid, false); return r; };
 async function nkSetStatus(ctx, acc, to) {
   if (!nkCan(ctx, "accounts.manage")) throw new Error("You do not have permission to change account status.");
   if (acc.role === "head" && !ctx.owner) throw new Error("Only the Platform Owner can change the Head Role account status.");
@@ -5693,6 +5886,8 @@ async function nkSetPermissions(ctx, acc, list) {
     nkLogInto(b, ctx, meta); await b.commit();
   });
 }
+const _nkSetStatus = nkSetStatus;
+nkSetStatus = async function (ctx, acc, to) { const r = await _nkSetStatus(ctx, acc, to); await nkSyncSafe(ctx, acc.uid, false); return r; };
 async function nkSoftDeleteAccount(ctx, acc, reassignTo) {
   if (!nkCan(ctx, "accounts.delete")) throw new Error("You do not have permission to delete accounts.");
   if (acc.role === "head" && !ctx.owner) throw new Error("Only the Platform Owner can delete the Head Role account.");
@@ -5718,6 +5913,8 @@ async function nkSoftDeleteAccount(ctx, acc, reassignTo) {
     nkLogInto(tx, ctx, meta);
   }));
 }
+const _nkSoftDeleteAccount = nkSoftDeleteAccount;
+nkSoftDeleteAccount = async function (ctx, acc, reassignTo) { const r = await _nkSoftDeleteAccount(ctx, acc, reassignTo); await nkSyncSafe(ctx, acc.uid, false); return r; };
 async function nkRestoreAccount(ctx, acc) {
   if (!nkCan(ctx, "accounts.delete")) throw new Error("You do not have permission to restore accounts.");
   if (acc.role === "head" && !ctx.owner) throw new Error("Only the Platform Owner can restore the Head Role account.");
@@ -5767,6 +5964,11 @@ async function nkPermanentAccountFlow(ctx, acc, after) {
   toast("Account permanently deleted."); after();
 }
 
+const _nkRestoreAccount = nkRestoreAccount;
+nkRestoreAccount = async function (ctx, acc) { const r = await _nkRestoreAccount(ctx, acc); await nkSyncSafe(ctx, acc.uid, false); return r; };
+const _nkPermanentAccountFlow = nkPermanentAccountFlow;
+nkPermanentAccountFlow = async function (ctx, acc, after) { const r = await _nkPermanentAccountFlow(ctx, acc, after); await nkSyncSafe(ctx, acc.uid, false); return r; };
+const _nkStudentLinkWrite = nkStudentLinkWrite;
 /* ---------- account form ---------- */
 async function nkAccountForm(ctx, o) {
   const ex = o.existing || null;
@@ -5911,7 +6113,8 @@ async function nkAccountsModule(ctx, host, o) {
   const all = accounts;
   const reload = () => nkAccountsModule(ctx, host, { ...o, create: false });
   const root = el("div", { class: "nk" }), formHost = el("div"), listHost = el("div");
-  let query = "", fRole = "", fStatus = "", showDeleted = false;
+  let query = "", fRole = "", fStatus = o.status || "", showDeleted = false, page = 0;
+  const PAGE = 20;
   const openForm = existing => {
     nkAccountForm(ctx, { existing, roles: roles.filter(r => ctx.owner || r !== "head"), accounts: all, onSaved: reload, onCancel: () => formHost.replaceChildren() })
       .then(f => { formHost.replaceChildren(f); f.scrollIntoView({ block: "nearest" }); }).catch(e => toast(explain(e), "error"));
@@ -5920,6 +6123,8 @@ async function nkAccountsModule(ctx, host, o) {
   const draw = () => {
     const rows = all.filter(a => (showDeleted ? true : !a.deleted) && (!fRole || a.role === fRole) && (!fStatus || a.status === fStatus) &&
       (!query || [a.uid, a.fullName, a.phone, a.email].join(" ").toLowerCase().includes(query)));
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE)); if (page >= pages) page = pages - 1;
+    const total = rows.length; rows.splice(0, page * PAGE); rows.splice(PAGE);
     listHost.replaceChildren(nkTable(["", "UID", "Name", "Role", "Phone", "Status", "Details", ctx.readOnly ? "" : "Actions"], rows.map(a => {
       const writable = !ctx.readOnly && (ctx.owner || a.role !== "head");
       const buttons = [nkSmall("View", () => nkShowAccount(a))];
@@ -5929,6 +6134,7 @@ async function nkAccountsModule(ctx, host, o) {
           : nkSmall("Activate", act(async () => { await nkSetStatus(ctx, a, "active"); toast("Account activated."); reload(); })));
         if (a.status !== "suspended") buttons.push(nkSmall("Suspend", act(async () => { await nkSetStatus(ctx, a, "suspended"); toast("Account suspended."); reload(); })));
         buttons.push(nkSmall("Permissions", () => nkPermissionsDialog(ctx, a, reload)));
+        buttons.push(nkSmall("Reset login", act(async () => { await nkSyncLogin(ctx, a.uid, true); toast("Login of " + a.uid + " was reset and is ready."); })));
         buttons.push(nkSmall("Delete", act(() => nkDeleteAccountFlow(ctx, a, all, reload)), "danger"));
       }
       if (writable && a.deleted) {
@@ -5941,13 +6147,16 @@ async function nkAccountsModule(ctx, host, o) {
         a.photo ? el("img", { class: "nk-photo", src: a.photo, alt: "" }) : "", el("span", { class: "nk-uid", text: a.uid }), a.fullName || "—", def.label, a.phone || "—",
         nkBadge(a.status, a.deleted), detail, ...(ctx.readOnly ? [] : [{ act: buttons }])] };
     }), "No accounts match. Use Create account to add one."));
+    listHost.append(el("div", { class: "nk-bar" },
+      nkSmall("Previous", () => { if (page > 0) { page--; draw(); } }), el("span", { class: "nk-note", text: "Page " + (page + 1) + " of " + pages + " · " + total + " account(s)" }),
+      nkSmall("Next", () => { if (page < pages - 1) { page++; draw(); } })));
   };
   const count = r => all.filter(a => !a.deleted && a.role === r).length;
   const stats = el("div", { class: "nk-stats" }, roles.map(r => el("div", { class: "nk-stat" }, el("small", { text: NK_ROLES[r].label + "s" }), el("strong", { text: String(count(r)) }))));
   const search = el("input", { class: "grow", placeholder: "Search UID, name, phone or email", "aria-label": "Search" });
-  search.addEventListener("input", () => { query = search.value.trim().toLowerCase(); draw(); });
-  const rSel = nkSelect("fr", [["", "All roles"], ...roles.map(r => [r, NK_ROLES[r].label])], ""); rSel.addEventListener("change", () => { fRole = rSel.value; draw(); });
-  const sSel = nkSelect("fs", [["", "Any status"], ...Object.entries(NK_STATUS)], ""); sSel.addEventListener("change", () => { fStatus = sSel.value; draw(); });
+  search.addEventListener("input", () => { query = search.value.trim().toLowerCase(); page = 0; draw(); });
+  const rSel = nkSelect("fr", [["", "All roles"], ...roles.map(r => [r, NK_ROLES[r].label])], ""); rSel.addEventListener("change", () => { fRole = rSel.value; page = 0; draw(); });
+  const sSel = nkSelect("fs", [["", "Any status"], ...Object.entries(NK_STATUS)], fStatus); sSel.addEventListener("change", () => { fStatus = sSel.value; page = 0; draw(); });
   const del = el("input", { type: "checkbox" }); del.addEventListener("change", () => { showDeleted = del.checked; draw(); });
   const bar = el("div", { class: "nk-bar" }, search, rSel, sSel, el("label", { class: "nk-note", style: "display:flex;gap:5px;align-items:center" }, del, "Show deleted"),
     ...(ctx.readOnly ? [] : [nkBtn("+ Create account", () => openForm(null))]));
@@ -6004,6 +6213,12 @@ async function nkSaveStudent(ctx, existing, v) {
     await b.commit(); return ref.id;
   });
 }
+nkStudentLinkWrite = async function (ctx, student, newParent, oldParentUid) {
+  const r = await _nkStudentLinkWrite(ctx, student, newParent, oldParentUid);
+  if (newParent && newParent.uid) await nkSyncSafe(ctx, newParent.uid, false);
+  if (oldParentUid && (!newParent || oldParentUid !== newParent.uid)) await nkSyncSafe(ctx, oldParentUid, false);
+  return r;
+};
 async function nkSoftDeleteStudent(ctx, s) {
   if (!nkCan(ctx, "records.delete")) throw new Error("You do not have permission to delete records.");
   const meta = { action: "student.delete.soft", label: "Deleted student record (recoverable)", type: "student", id: s.id, name: s.fullName };
@@ -6785,7 +7000,7 @@ function nkOwnerAccounts(item, token) {
     panelHost.replaceChildren(infoHost);
     holder.append(listHost);
     const drawInfo = async () => {
-      if (item.roles && !item.roles.includes("head")) return;
+      if (item.roles && !item.roles.includes("head") && !item.uids) return;
       const [users, counters] = await Promise.all([nkRead(ctx, "users").catch(() => []), nkRead(ctx, "uidCounters").catch(() => [])]);
       const head = users.find(u => u.role === "head" && !u.deleted);
       const perms = Array.isArray(school.headPermissions) ? school.headPermissions : NK_HEAD_PERMS.map(p => p[0]);
@@ -6800,6 +7015,14 @@ function nkOwnerAccounts(item, token) {
           school.headPermissions = list; ctx.headPerms = list; toast("Head Role permissions saved.");
         } catch (error) { toast(explain(error), "error"); }
       });
+      if (item.uids) {
+        infoHost.replaceChildren(el("div", { class: "nk-panel" }, el("h3", { style: "margin:0 0 8px", text: "UID counters of " + ctx.schoolName }),
+          nkTable(["Prefix", "Role", "Last issued", "Next UID"], Object.values(NK_ROLES).map(r => {
+            const c = counters.find(x => x.prefix === r.prefix), last = c ? Number(c.last) || 0 : 0;
+            return { cells: [r.prefix, r.label, last ? r.prefix + String(last).padStart(4, "0") : "none yet", r.prefix + String(last + 1).padStart(4, "0")] };
+          }), "No counters."), el("p", { class: "nk-note", text: "UIDs are unique inside this school and are never reused, even after an account is deleted. Search any UID in the list below." })));
+        return;
+      }
       const ctr = counters.map(c => c.prefix + ": last " + c.prefix + String(c.last).padStart(4, "0") + " → next " + c.prefix + String((Number(c.last) || 0) + 1).padStart(4, "0")).join("  ·  ");
       infoHost.replaceChildren(el("div", { class: "nk-panel" },
         el("h3", { style: "margin:0 0 8px", text: "Head Role of " + ctx.schoolName }),
@@ -6809,7 +7032,7 @@ function nkOwnerAccounts(item, token) {
         el("p", { class: "nk-note", style: "margin-top:12px", text: "UID counters (never reused): " + (ctr || "no UID issued yet") })));
     };
     try { await drawInfo(); } catch (error) { infoHost.replaceChildren(el("div", { class: "nk-msg err", text: explain(error) })); }
-    nkAccountsModule(ctx, listHost, { roles: item.roles, create: item.create });
+    nkAccountsModule(ctx, listHost, { roles: item.roles, create: item.create, status: item.status });
   });
 }
 function nkOwnerStudents(item, token) { nkOwnerShell(item, token, (ctx, school, holder) => nkStudentsModule(ctx, holder, { create: item.create })); }
