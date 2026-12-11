@@ -1875,14 +1875,17 @@ async function parentReadLinked(collectionName, child, extraWhere) {
   if (!child) return [];
   const sid = schoolSession.school.id, uid = schoolSession.access.uid;
   const base = collection(db, "schools", sid, collectionName), found = new Map();
+  // Firestore Rules require report-card queries to explicitly request published records.
+  const linkedFilters = [...(extraWhere || [])];
+  if (collectionName === "reportCards") linkedFilters.push(where("status", "in", ["ready", "issued", "published"]));
   const run = async constraints => {
     try {
       const snap = await getDocs(query(base, ...constraints));
       snap.docs.forEach(d => found.set(d.id, { id: d.id, ...d.data() }));
     } catch (e) { /* Permission denied means no safely linked records are available. */ }
   };
-  await run([where("studentId", "==", child.id), ...(extraWhere || [])]);
-  await run([where("parentUid", "==", uid), ...(extraWhere || [])]);
+  await run([where("studentId", "==", child.id), ...linkedFilters]);
+  await run([where("parentUid", "==", uid), ...linkedFilters]);
   return [...found.values()].filter(r => !r.deleted && (!r.studentId || r.studentId === child.id) && (!r.parentUid || r.parentUid === uid));
 }
 async function parentReadShared(collectionName, child, extraWhere) {
