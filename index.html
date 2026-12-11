@@ -6528,7 +6528,7 @@ async function nkCreateAccount(ctx, v) {
   if (v.role === "head" && !ctx.owner) throw new Error("Only the Platform Owner can create the Head Role account.");
   if (!nkCan(ctx, "accounts.manage")) throw new Error("The Platform Owner has not given you permission to create accounts.");
   const meta = { action: "account.create", label: "Created " + def.label + " account", type: "account", name: v.fullName };
-  return nkRun(ctx, meta, () => runTransaction(db, async tx => {
+  const uid = await nkRun(ctx, meta, () => runTransaction(db, async tx => {
     const cRef = nkDoc(ctx, "uidCounters", def.prefix);
     const cSnap = await tx.get(cRef);
     const seq = (cSnap.exists() ? Number(cSnap.data().last) || 0 : 0) + 1;
@@ -6543,6 +6543,9 @@ async function nkCreateAccount(ctx, v) {
     nkLogInto(tx, ctx, { ...meta, id: uid });
     return uid;
   }));
+  // Keep the login lookup in sync with the newly created Parent account and its linked children.
+  if (def.parent) await nkSyncSafe(ctx, uid, false);
+  return uid;
 }
 async function nkUpdateAccount(ctx, acc, v) {
   if (!nkCan(ctx, "accounts.manage")) throw new Error("The Platform Owner has not given you permission to edit accounts.");
@@ -7050,8 +7053,9 @@ async function nkSaveStudent(ctx, existing, v) {
     const ref = existing ? nkDoc(ctx, "students", existing.id) : doc(nkCol(ctx, "students"));
     const parentChanged = !existing || existing.parentUid !== v.parent.uid;
     const data = { schoolId: ctx.schoolId, fullName: v.fullName, dob: v.dob, gender: v.gender, photo: v.photo || "", admissionNo: v.admissionNo,
-      className: v.className, classId: v.classId, arm: v.arm, session: v.session, parentUid: v.parent.uid, parentName: v.parent.fullName,
-      parentRelationship: v.parent.relationship || "", additionalInfo: v.additionalInfo, status: v.status, updatedAt: serverTimestamp(), updatedBy: ctx.uid };
+      className: v.className, classId: v.classId, session: v.session, subjectIds: v.subjectIds || [], subjectNames: v.subjectNames || [], subjects: v.subjects || [],
+      parentUid: v.parent.uid, parentName: v.parent.fullName, parentRelationship: v.parent.relationship || "", status: v.status,
+      updatedAt: serverTimestamp(), updatedBy: ctx.uid };
     if (existing) b.update(ref, data);
     else b.set(ref, { ...data, internalId: ref.id, deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, createdByName: ctx.name });
     if (parentChanged) {
@@ -7060,7 +7064,16 @@ async function nkSaveStudent(ctx, existing, v) {
     }
     nkLogInto(b, ctx, { ...meta, id: ref.id });
     if (parentChanged) nkLogInto(b, ctx, { action: "student.parent.link", label: "Linked student to parent " + v.parent.uid, type: "link", id: ref.id, name: v.fullName });
-    await b.commit(); return ref.id;
+    await b.commit();
+    // Firestore security rules use userLookup.studentIds to authorize a parent's student reads.
+    // Updating only schools/{schoolId}/users/{parentUid} is not enough: refresh the login lookup too.
+    if (parentChanged) {
+      await nkSyncSafe(ctx, v.parent.uid, false);
+      if (existing && existing.parentUid && existing.parentUid !== v.parent.uid) {
+        await nkSyncSafe(ctx, existing.parentUid, false);
+      }
+    }
+    return ref.id;
   });
 }
 nkStudentLinkWrite = async function (ctx, student, newParent, oldParentUid) {
@@ -7109,18 +7122,34 @@ async function nkSetStudentStatus(ctx, s, to) {
 }
 async function nkStudentForm(ctx, o) {
   const ex = o.existing || null, state = { photo: ex ? ex.photo || "" : "" };
-  const [classes, arms, sessions] = await Promise.all(["schoolClasses", "classArms", "academicSessions"].map(n => nkRead(ctx, n).catch(() => [])));
-  const liveClasses = classes.filter(nkLive), liveArms = arms.filter(nkLive), liveSessions = sessions.filter(nkLive);
+  const [classes, sessions, subjects, classSubjectRows] = await Promise.all(["schoolClasses", "academicSessions", "subjects", "classSubjects"].map(n => nkRead(ctx, n).catch(() => [])));
+  const liveClasses = classes.filter(nkLive), liveSessions = sessions.filter(nkLive);
+  const liveSubjects = subjects.filter(nkLive), liveClassSubjects = classSubjectRows.filter(nkLive);
+  const lc = v => String(v || "").trim().toLowerCase();
+  const subjectsForClass = classId => {
+    const cls = liveClasses.find(c => c.id === classId);
+    if (!cls) return [];
+    const found = new Map();
+    liveClassSubjects.filter(r => (r.classId && r.classId === cls.id) || (!r.classId && lc(r.className) === lc(cls.name))).forEach(r => {
+      const subject = liveSubjects.find(x => (r.subjectId && x.id === r.subjectId) || (!r.subjectId && lc(x.name) === lc(r.subjectName)));
+      if (subject && subject.id) found.set(subject.id, subject.name);
+      else if (r.subjectName) found.set(String(r.subjectId || r.subjectName), String(r.subjectName));
+    });
+    return [...found.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  };
   const parents = o.parents.filter(p => !p.deleted && p.status === "active");
   const classSel = liveClasses.length ? nkSelect("classId", [["", "— Select class —"], ...liveClasses.map(c => [c.id, c.name || c.id])], ex ? ex.classId || (liveClasses.find(c => c.name === ex.className) || {}).id || "" : "")
     : nkInput("classText", ex && ex.className, { placeholder: "Class (add classes under Classes & Arms)" });
-  const armHost = el("div");
-  const drawArms = () => {
-    const cls = liveClasses.find(c => c.id === classSel.value), list = liveArms.filter(a => !cls || a.classId === cls.id || (!a.classId && a.className === cls.name));
-    const cur = (armHost.querySelector("[name=arm]") || {}).value || (ex ? ex.arm : "");
-    armHost.replaceChildren(list.length ? nkSelect("arm", [["", "— Select arm —"], ...[...new Set(list.map(a => a.arm))].map(a => [a, a])], cur) : nkInput("arm", cur, { placeholder: "Class arm" }));
+  const subjectsPreview = el("div", { class: "nk-note", style: "grid-column:1/-1" });
+  const drawSubjectsPreview = () => {
+    const selectedClassId = classSel.tagName === "SELECT" ? classSel.value : (ex && ex.classId) || "";
+    const selected = subjectsForClass(selectedClassId);
+    subjectsPreview.textContent = selected.length
+      ? "Subjects linked automatically: " + selected.map(x => x.name).join(", ")
+      : "No subjects are assigned to this class yet. Assign subjects under Subjects → Assign Subjects to Classes; no other class subjects will be added.";
   };
-  if (classSel.tagName === "SELECT") classSel.addEventListener("change", () => { armHost.innerHTML = ""; drawArms(); }); drawArms();
+  if (classSel.tagName === "SELECT") classSel.addEventListener("change", drawSubjectsPreview);
+  drawSubjectsPreview();
   const sessionCtl = liveSessions.length ? nkSelect("session", [["", "— Select session —"], ...liveSessions.filter(s => nkLc(s.status) !== "closed" || (ex && ex.session === s.name)).map(s => [s.name, s.name])], ex ? ex.session : ((liveSessions.find(s => nkLc(s.status) === "current") || {}).name || "")) : nkInput("session", ex && ex.session, { placeholder: "e.g. 2026/2027" });
   const parentSel = nkSelect("parent", [["", parents.length ? "— Select parent / sponsor —" : "— Create a parent account first —"], ...parents.map(p => [p.uid, p.uid + " · " + p.fullName])], ex ? ex.parentUid : "");
   if (ex && ex.parentUid && !parents.some(p => p.uid === ex.parentUid)) parentSel.append(el("option", { value: ex.parentUid, text: ex.parentUid + " · " + (ex.parentName || "") + " (unavailable)" }));
@@ -7132,10 +7161,9 @@ async function nkStudentForm(ctx, o) {
       nkField("Full name *", nkInput("fullName", ex && ex.fullName)), nkField("Date of birth *", nkInput("dob", ex && ex.dob, { type: "date" })),
       nkField("Gender *", nkSelect("gender", [["", "— Select —"], ["Male", "Male"], ["Female", "Female"]], ex ? ex.gender : "")),
       nkField("Admission number (optional)", nkInput("admissionNo", ex && ex.admissionNo)),
-      nkField("Class *", classSel), nkField("Class arm", armHost), nkField("Academic session *", sessionCtl),
+      nkField("Class *", classSel), nkField("Academic session *", sessionCtl),
       nkField("Parent / Sponsor *", parentSel), nkField("Student status", nkSelect("status", Object.entries(NK_STUDENT_STATUS), ex ? ex.status || "active" : "active")),
-      nkField("Photograph (optional)", nkPhotoField(state)),
-      nkField("Additional information", el("textarea", { name: "additionalInfo", rows: "3", text: ex ? ex.additionalInfo || "" : "" }), true)),
+      nkField("Photograph (optional)", nkPhotoField(state)), subjectsPreview),
     el("p", { class: "nk-note", text: ex ? "Internal ID: " + ex.id : "An internal database ID is created automatically. Students have no login account and no UID." }), msg,
     el("div", { style: "display:flex;gap:8px;margin-top:12px" }, submit, nkBtn("Cancel", () => o.onCancel && o.onCancel(), "sec")));
   form.addEventListener("submit", async event => {
@@ -7145,7 +7173,11 @@ async function nkStudentForm(ctx, o) {
       const cls = liveClasses.find(c => c.id === fd.get("classId"));
       const v = { fullName: (fd.get("fullName") || "").trim(), dob: fd.get("dob") || "", gender: fd.get("gender") || "", photo: state.photo,
         admissionNo: (fd.get("admissionNo") || "").trim(), classId: cls ? cls.id : "", className: cls ? cls.name : (fd.get("classText") || "").trim(),
-        arm: (fd.get("arm") || "").trim(), session: (fd.get("session") || "").trim(), additionalInfo: (fd.get("additionalInfo") || "").trim(), status: fd.get("status") || "active" };
+        session: (fd.get("session") || "").trim(), status: fd.get("status") || "active" };
+      const linkedSubjects = subjectsForClass(v.classId);
+      v.subjectIds = linkedSubjects.map(x => x.id);
+      v.subjectNames = linkedSubjects.map(x => x.name);
+      v.subjects = [...v.subjectNames];
       v.parent = o.parents.find(p => p.uid === fd.get("parent"));
       if (v.fullName.length < 2) throw new Error("Enter the student's full name.");
       if (!v.dob) throw new Error("Enter the date of birth.");
