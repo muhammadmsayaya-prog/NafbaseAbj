@@ -3319,6 +3319,7 @@ let usersList = [];
 async function loadUsers() {
   const snap = await getDocs(query(collection(db, "users"), orderBy("createdAt", "desc")));
   usersList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  if (currentOwner) nkAdoptLegacyParents(usersList).then(n => { if (n) toast("Linked " + n + " Parent / Guardian account(s) to their school."); }).catch(() => {});
   return usersList;
 }
 
@@ -3365,7 +3366,14 @@ async function nextUserUid(role, schoolId) {
   return prefix + String(seq).padStart(4, "0");
 }
 async function createUserAccount(values) {
-  const displayUid = await nextUserUid((values.role || "staff"), (values.schoolId || "").trim());
+  const _role = values.role || "staff", _sid = (values.schoolId || "").trim();
+  let displayUid;
+  if (_sid && _role === "parent") {
+    // Same path as the school's Accounts screen: counter + schools/{id}/users/{UID} + accountGate (login) + activity log.
+    displayUid = await nkCreateAccount(nkCtxOwner({ id: _sid, name: (values.schoolName || "").trim() || _sid }), {
+      role: "parent", fullName: values.displayName.trim(), phone: (values.phone || "").trim(), email: values.email.trim().toLowerCase(), gender: "", photo: "",
+      status: values.status || "active", classIds: [], classNames: [], subjectIds: [], subjectNames: [], assignments: [], address: "", relationship: "", studentIds: [] });
+  } else displayUid = await nextUserUid(_role, _sid);
   const data = {
     ...cleanUserFields(values), uid: displayUid,
     status: values.status || "active",
@@ -6231,7 +6239,8 @@ async function nkHealLogins(ctx, accounts) {
   nkHealBusy[ctx.schoolId] = true;
   let fixed = 0;
   try {
-    let gates; try { gates = await nkRead(ctx, "accountGate"); } catch (e) { return 0; }
+    if (ctx.owner) { try { const ls = await getDocs(query(collection(db, "users"), where("schoolId", "==", ctx.schoolId))); fixed += await nkAdoptLegacyParents(ls.docs.map(d => ({ id: d.id, ...d.data() }))); } catch (e) { /* owner list unreadable: continue */ } }
+    let gates; try { gates = await nkRead(ctx, "accountGate"); } catch (e) { return fixed; }
     const byId = {}; gates.forEach(g => { byId[g.id] = g; });
     for (const a of accounts) {
       if (!a || !a.uid || (a.role === "head" && !ctx.owner)) continue;
@@ -6246,6 +6255,56 @@ async function nkHealLogins(ctx, accounts) {
   } finally { nkHealBusy[ctx.schoolId] = false; }
   return fixed;
 }
+/* Parent / Guardian accounts that the Platform Owner's "Create User Account" form made before this fix hold a UID (e.g. SP0002) in the
+   platform list only. Link each one to its school (schools/{id}/users/{UID}) and give it its login record. Platform Owner only. */
+const nkAdoptChecked = new Set(); let nkAdoptWarned = false;
+async function nkAdoptLegacyParents(legacy) {
+  if (!currentOwner) return 0;
+  let n = 0;
+  for (const l of legacy) {
+    const sid = String(l.schoolId || "").trim(), uid = String(l.uid || "").trim().toUpperCase();
+    if (!sid || l.role !== "parent" || !/^SP[0-9]{4,}$/.test(uid) || l.deleted === true || nkAdoptChecked.has(sid + "/" + uid)) continue;
+    nkAdoptChecked.add(sid + "/" + uid);
+    try {
+      const ctx = nkCtxOwner({ id: sid, name: l.schoolName || sid });
+      const ref = doc(db, "schools", sid, "users", uid);
+      if (!(await getDoc(ref)).exists()) {
+        const status = ["active", "inactive", "suspended"].includes(l.status) ? l.status : (l.active === false ? "inactive" : "active");
+        await setDoc(ref, { uid, schoolId: sid, role: "parent", prefix: "SP", seq: parseInt(uid.slice(2), 10), fullName: l.displayName || l.fullName || uid, phone: l.phone || "",
+          email: String(l.email || "").toLowerCase(), gender: "", photo: "", status, deleted: false, permissions: nkPerm("parent"), address: "", relationship: "", studentIds: [],
+          legacyLink: true, legacyUserId: l.id || "", createdAt: serverTimestamp(), createdBy: currentOwner.uid, createdByName: ctx.name, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid });
+        await nkLogLogin(ctx, "account.link.school", "Linked Parent / Guardian account to its school", uid, l.displayName || "", "success");
+        n++;
+      }
+      const g = await getDoc(doc(db, "schools", sid, "accountGate", uid));
+      if (!g.exists() || !g.data().authEmail || !g.data().secret) {
+        const r = await nkSyncRetry(ctx, uid, false, 2);
+        if (!r.ok) throw r.error;
+        await nkLogLogin(ctx, "account.login.repair", "Repaired login record", uid, l.displayName || "", "success");
+        n++;
+      }
+    } catch (e) {
+      nkAdoptChecked.delete(sid + "/" + uid);
+      if (!nkAdoptWarned) { nkAdoptWarned = true; toast("Parent " + uid + " could not be linked to its school: " + explain(e) + " Publish the updated Firestore rules, then open this page again.", "error"); }
+    }
+  }
+  return n;
+}
+/* Keep the school copy of a Parent / Guardian in step when the platform form edits it or changes its status. */
+async function nkMirrorLegacy(user, patch) {
+  try {
+    const sid = String(user.schoolId || "").trim(), uid = String(user.uid || "").trim().toUpperCase();
+    if (!currentOwner || !sid || user.role !== "parent" || !/^SP[0-9]{4,}$/.test(uid)) return;
+    const ref = doc(db, "schools", sid, "users", uid);
+    if (!(await getDoc(ref)).exists()) return;
+    const b = writeBatch(db); b.update(ref, { ...patch, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid }); await b.commit();
+    await nkSyncSafe(nkCtxOwner({ id: sid, name: user.schoolName || sid }), uid, false);
+  } catch (e) { /* best effort; the Accounts screen repairs any difference */ }
+}
+const _setUserStatus = setUserStatus;
+setUserStatus = async function (user, toStatus, label) { const r = await _setUserStatus(user, toStatus, label); await nkMirrorLegacy(user, { status: toStatus }); return r; };
+const _updateUserAccount = updateUserAccount;
+updateUserAccount = async function (user, values) { const r = await _updateUserAccount(user, values); await nkMirrorLegacy({ ...user, schoolId: values.schoolId || user.schoolId }, { fullName: values.displayName.trim(), phone: (values.phone || "").trim(), email: values.email.trim().toLowerCase() }); return r; };
 const _nkCreateAccount = nkCreateAccount;
 nkCreateAccount = async function (ctx, v) {
   const uid = await _nkCreateAccount(ctx, v);
@@ -6505,7 +6564,7 @@ async function nkAccountsModule(ctx, host, o) {
   try { accounts = (await nkRead(ctx, "users")).filter(a => roles.includes(a.role)); }
   catch (error) { host.replaceChildren(el("div", { class: "nk-msg err", text: explain(error) })); return; }
   const all = accounts;
-  nkHealLogins(ctx, accounts).then(n => { if (n) { toast("Repaired the login of " + n + " account(s)."); } }).catch(() => {});
+  nkHealLogins(ctx, accounts).then(n => { if (n) { toast("Repaired the login of " + n + " account(s)."); reload(); } }).catch(() => {});
   const reload = () => nkAccountsModule(ctx, host, { ...o, create: false });
   const root = el("div", { class: "nk" }), formHost = el("div"), listHost = el("div");
   let query = "", fRole = "", fStatus = o.status || "", showDeleted = false, page = 0;
