@@ -5491,6 +5491,7 @@ const OPS_VIEWS = (() => {
   /* ---------- list view ---------- */
   async function listView(holder, school, item, token) {
     const e = E[item.ent];
+    await nkSeedIfEmpty(school, item.ent);
     await load([item.ent], school.id);
     if (token !== renderToken) return;
     // Optional preset filter from the menu item (status, category, ctype, direction, etc.).
@@ -6312,6 +6313,7 @@ async function nkAccountForm(ctx, o) {
       const id = subj ? subj.id : String(r.subjectName || ""), name = subj ? subj.name : String(r.subjectName || "");
       if (id && !seen.has(id)) { seen.add(id); out.push({ id, name }); }
     });
+    if (!out.length) liveSubjects.forEach(x => { if (x.id && !seen.has(x.id)) { seen.add(x.id); out.push({ id: x.id, name: x.name }); } });
     return out.sort((a, b) => a.name.localeCompare(b.name));
   };
   const rowsInit = () => {
@@ -7228,6 +7230,24 @@ const NK_STARTER = {
   sections: ["ADULT CLASS MEN", "WOMEN SECTION", "MORNING TAHFEEZ SECTION", "EVENING TAHFEEZ SECTION", "ISLAMIYYA SECTION"],
   sessions: ["2026/2027", "2027/2028", "2028/2029", "2029/2030"]
 };
+/* Auto-load official starter Classes / Subjects / Sections the first time one of these pages opens empty for a school. */
+async function nkSeedIfEmpty(school, ent) {
+  try {
+    const map = { classes: "schoolClasses", subjects: "subjects", sections: "schoolSections" };
+    const col = map[ent]; if (!col || !school || !school.id) return;
+    const ctx = (typeof currentOwner !== "undefined" && currentOwner) ? nkCtxOwner(school) : nkCtxSchool();
+    if (ctx.readOnly) return;
+    const snap = await getDocs(nkCol(ctx, col));
+    if (!snap.empty) return;
+    const items = ent === "classes" ? NK_STARTER.classes.map(([n, level]) => ({ name: n, level, capacity: null, status: "active" }))
+      : ent === "subjects" ? NK_STARTER.subjects.map(([n, ar]) => ({ name: n, arabicName: ar, code: "", category: "core", status: "active" }))
+      : NK_STARTER.sections.map(n => ({ name: n, status: "active" }));
+    const b = writeBatch(db), st = nkStamp(ctx);
+    items.forEach(d => b.set(doc(nkCol(ctx, col)), { schoolId: ctx.schoolId, deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, ...st, ...d }));
+    nkLogInto(b, ctx, { action: "starter.load", label: "Auto-loaded starter " + ent, type: "starter", name: items.length + " item(s)" });
+    await b.commit();
+  } catch (err) { console.warn("Starter auto-load skipped:", err); }
+}
 async function nkStarterModule(ctx, host) {
   host.replaceChildren(nkLoading("Checking what this school already has..."));
   const [classes, subjects, sections, sessions] = await Promise.all(["schoolClasses", "subjects", "schoolSections", "academicSessions"].map(n => nkRead(ctx, n).catch(() => [])));
