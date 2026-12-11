@@ -1121,15 +1121,15 @@ const SCHOOL_MENU = [
     { id: "exam-approve", label: "Approve Scores", collection: "marksVerification", fields: [F("className","Class"),F("subjectName","Subject"),F("session","Session"),F("term","Term"),F("verifiedBy","Verified by"),F("status","Status"),F("notes","Notes","textarea")] }
   ]},
   { group: "Results", items: [
-    { id: "res-student", label: "Student Results", collection: "resultSheets", fields: [F("className","Class"),F("arm","Arm"),F("session","Session"),F("term","Term"),F("status","Status")] },
-    { id: "res-broadsheet", label: "Broadsheets", collection: "broadsheets", fields: [F("className","Class"),F("arm","Arm"),F("session","Session"),F("term","Term"),F("status","Status")] },
-    { id: "res-cards", label: "Report Cards", collection: "reportCards", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("className","Class"),F("session","Session"),F("term","Term"),F("average","Average","number"),F("position","Position","number"),F("status","Status")] },
+    { id: "res-student", label: "Student Results", collection: "resultSheets", readonly: true, fields: [F("className","Class"),F("arm","Arm"),F("session","Session"),F("term","Term"),F("status","Status")] },
+    { id: "res-broadsheet", label: "Broadsheets", collection: "broadsheets", readonly: true, fields: [F("className","Class"),F("arm","Arm"),F("session","Session"),F("term","Term"),F("status","Status")] },
+    { id: "res-cards", label: "Report Cards", collection: "reportCards", readonly: true, fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("className","Class"),F("session","Session"),F("term","Term"),F("average","Average","number"),F("position","Position","number"),F("status","Status")] },
     { id: "res-stats", label: "Result Statistics", collection: "resultStats", fields: [F("className","Class"),F("term","Term"),F("passRate","Pass rate"),F("average","Average","number"),F("notes","Notes","textarea")] }
   ]},
   { group: "Report Cards & Certificates", items: [
-    { id: "rc-generate", label: "Generate Report Cards", collection: "reportCards", fields: [F("studentName","Student"),F("className","Class"),F("term","Term"),F("average","Average","number"),F("teacherRemark","Teacher remark","textarea"),F("principalRemark","Principal remark","textarea"),F("status","Status")] },
+    { id: "rc-generate", label: "Published Report Cards", collection: "reportCards", readonly: true, fields: [F("studentName","Student"),F("className","Class"),F("term","Term"),F("average","Average","number"),F("teacherRemark","Teacher remark","textarea"),F("principalRemark","Principal remark","textarea"),F("status","Status")] },
     { id: "rc-certificates", label: "Certificates", collection: "certificates", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("ctype","Type"),F("date","Date issued","date"),F("serialNo","Serial no."),F("status","Status")] },
-    { id: "rc-transcripts", label: "Academic Records", collection: "transcripts", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("sessionsCovered","Sessions"),F("date","Date issued","date"),F("notes","Notes","textarea")] }
+    { id: "rc-transcripts", label: "Academic Records", collection: "transcripts", readonly: true, fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("sessionsCovered","Sessions"),F("date","Date issued","date"),F("notes","Notes","textarea")] }
   ]},
   { group: "Fees & Finance", items: [
     { id: "fee-categories", label: "Fee Categories", collection: "feeCategories", fields: [F("name","Name"),F("description","Description","textarea"),F("status","Status")] },
@@ -1397,54 +1397,120 @@ async function tClasses(host) {
 /* ---- Marks ---- */
 async function tMarks(host) {
   const me = await tLoadMe(), ac = await tAcademic();
-  if (T.isFM()) { host.replaceChildren(tPanel("Marks", null, tNote("Marks are entered by subject teachers. As Form Master you can see all marks of your class under Reports and My Results."))); return; }
+  if (T.isFM()) { host.replaceChildren(tPanel("Marks", null, tNote("Marks are entered by subject teachers. As Form Master you can review your class performance under Reports and My Results."))); return; }
   const pairs = me.assignments.flatMap(c => (c.subjectIds || []).map((sid, i) => ({ classId: c.classId, className: c.className, subjectId: sid, subjectName: (c.subjectNames || [])[i] || sid })));
-  if (!pairs.length) { host.replaceChildren(tPanel("Marks", null, tNote("You have no class and subject assigned yet."))); return; }
-  if (!ac.termId) { host.replaceChildren(tPanel("Marks", null, tNote("The school has not set the current session and term yet. Ask the Head Role to set it under Academic.", true))); return; }
+  if (!pairs.length) { host.replaceChildren(tPanel("Marks Entry", null, tNote("You have no class and subject assigned yet."))); return; }
+  if (!ac.termId) { host.replaceChildren(tPanel("Marks Entry", null, tNote("The school has not set the current session and term yet. Ask the Head Role to set it under Academic.", true))); return; }
+
   const pairSel = tSel(pairs.map(p => [p.classId + "|" + p.subjectId, p.className + " · " + p.subjectName]));
-  const typeSel = tSel([["CA 1", "CA 1"], ["CA 2", "CA 2"], ["CA 3", "CA 3"], ["Test", "Test"], ["Exam", "Exam"]]);
-  const maxIn = tInput({ type: "number", min: "1", value: 20, style: "width:90px;padding:9px;border:1px solid #cfdad2;border-radius:8px" });
+  pairSel.style.cssText += ";width:100%;max-width:420px;min-height:42px;font-size:16px;box-sizing:border-box";
   const area = el("div"), msg = el("div");
-  typeSel.addEventListener("change", () => { maxIn.value = typeSel.value === "Exam" ? 60 : 20; draw(); });
-  pairSel.addEventListener("change", draw);
-  maxIn.addEventListener("change", () => { /* kept as typed */ });
+
   async function draw() {
-    area.replaceChildren(tNote("Loading students...")); msg.replaceChildren();
-    const p = pairs.find(x => x.classId + "|" + x.subjectId === pairSel.value), type = typeSel.value, colName = type === "Exam" ? "examMarks" : "caMarks";
+    area.replaceChildren(tNote("Loading students and saved marks..."));
+    msg.replaceChildren();
+    const p = pairs.find(x => x.classId + "|" + x.subjectId === pairSel.value);
+    if (!p) { area.replaceChildren(tNote("Select a class and subject.")); return; }
+
     try {
       const students = await tStudents(p.classId);
-      const mine = tRows(await getDocs(query(T.col(colName), where("createdBy", "==", T.auth()))));
-      const have = new Map(mine.filter(r => !r.deleted && r.classId === p.classId && r.subjectId === p.subjectId && r.markType === type && r.termId === ac.termId).map(r => [r.studentId, r]));
-      if (have.size) { const first = [...have.values()][0]; if (first.maxScore) maxIn.value = first.maxScore; }
-      const inputs = new Map();
-      const rows = students.map((s, i) => { const inp = tInput({ type: "number", min: "0", step: "0.5", value: have.has(s.id) ? have.get(s.id).score : "", style: "width:90px;padding:7px;border:1px solid #cfdad2;border-radius:8px" }); inputs.set(s.id, inp); return [i + 1, s.fullName, s.admissionNo, inp]; });
-      const save = tBtn("Save marks", async () => {
-        const max = Number(maxIn.value);
-        try {
-          if (!(max > 0)) throw new Error("Enter the maximum score first.");
-          const b = writeBatch(db); let n = 0;
-          for (const s of students) {
-            const raw = inputs.get(s.id).value.trim(); if (raw === "") continue;
-            const score = Number(raw);
-            if (!(score >= 0) || score > max) throw new Error("Score for " + s.fullName + " must be between 0 and " + max + ".");
-            const idKey = [ac.sessionId, ac.termId, type.replace(/\s/g, ""), p.classId, p.subjectId, s.id].join("_");
-            const old = have.get(s.id);
-            b.set(doc(T.col(colName), old ? old.id : idKey), {
-              schoolId: T.sid(), studentId: s.id, studentName: s.fullName, admissionNo: s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
-              markType: type, caType: type, score, maxScore: max, session: ac.sessionName || "", sessionId: ac.sessionId || "", term: ac.termName || "", termId: ac.termId, status: "submitted",
-              teacherCode: T.code(), teacherName: schoolSession.access.fullName || "", createdBy: T.auth(), updatedAt: serverTimestamp(), ...(old ? {} : { createdAt: serverTimestamp() })
-            }, { merge: true });
-            n++;
+      const snap = await getDocs(query(T.col("resultSheets"), where("createdBy", "==", T.auth())));
+      const existing = tRows(snap).find(r => !r.deleted && r.classId === p.classId && r.subjectId === p.subjectId && r.sessionId === ac.sessionId && r.termId === ac.termId);
+
+      if (existing && !["draft", "correction_required"].includes(existing.status)) {
+        area.replaceChildren(
+          tNote("This subject's marks have been submitted and are locked. Status: " + (existing.status || "submitted") + ". Wait for Platform Owner review."),
+          tTable(["Student", "CA / 30", "Exam / 70", "Total / 100", "Grade"],
+            (existing.entries || []).map(r => [r.studentName, r.caScore, r.examScore, Number(r.total || 0), r.grade || tGrade(Number(r.total || 0))]))
+        );
+        return;
+      }
+
+      const saved = new Map((existing?.entries || []).map(r => [r.studentId, r]));
+      const caInputs = new Map(), examInputs = new Map(), totalLabels = new Map(), gradeLabels = new Map();
+
+      const studentCards = students.map((st, i) => {
+        const old = saved.get(st.id) || {};
+        const ca = tInput({ type:"number", inputmode:"decimal", min:"0", max:"30", step:"0.5", value: old.caScore ?? "", placeholder:"0–30", "aria-label":"CA mark for "+st.fullName });
+        const ex = tInput({ type:"number", inputmode:"decimal", min:"0", max:"70", step:"0.5", value: old.examScore ?? "", placeholder:"0–70", "aria-label":"Exam mark for "+st.fullName });
+        [ca,ex].forEach(inp => { inp.style.cssText += ";width:100%;min-width:0;min-height:42px;padding:8px 9px;font-size:16px;box-sizing:border-box;border-radius:8px"; });
+        caInputs.set(st.id, ca); examInputs.set(st.id, ex);
+
+        const total = el("strong", {text: old.total == null ? "—" : String(old.total)});
+        const grade = el("span", {text: old.grade || (old.total == null ? "—" : tGrade(Number(old.total)))});
+        totalLabels.set(st.id,total); gradeLabels.set(st.id,grade);
+
+        const update = () => {
+          const a=ca.value.trim(), b=ex.value.trim();
+          if (a === "" || b === "" || !Number.isFinite(Number(a)) || !Number.isFinite(Number(b))) {
+            total.textContent="—"; grade.textContent="—"; return;
           }
-          if (!n) throw new Error("Enter at least one score.");
-          await b.commit(); await tAudit("marks.save", "Saved " + type + " marks: " + p.className + " " + p.subjectName); msg.replaceChildren(el("div", { class: "nk-msg ok", text: n + " score(s) saved." })); toast("Marks saved."); draw();
-        } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+          const sum=Math.round((Number(a)+Number(b))*100)/100;
+          total.textContent=String(sum); grade.textContent=tGrade(sum);
+        };
+        ca.addEventListener("input",update); ex.addEventListener("input",update);
+
+        return el("div", {style:"border:1px solid #e1e9e4;border-radius:10px;padding:10px;margin:0 0 9px;background:#fff;min-width:0"},
+          el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:9px;min-width:0"},
+            el("span",{style:"font-size:12px;color:#718078;min-width:20px",text:String(i+1)}),
+            el("strong",{style:"font-size:15px;line-height:1.3;overflow-wrap:anywhere;flex:1",text:st.fullName})
+          ),
+          el("div",{style:"display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end"},
+            el("label",{style:"display:block;min-width:0;font-size:12px;font-weight:700;color:#52645a"},"CA / 30",ca),
+            el("label",{style:"display:block;min-width:0;font-size:12px;font-weight:700;color:#52645a"},"Exam / 70",ex)
+          ),
+          el("div",{style:"display:flex;justify-content:flex-end;gap:14px;align-items:center;margin-top:8px;font-size:13px;color:#53645b"},
+            el("span",null,"Total: ",total),
+            el("span",null,"Grade: ",grade)
+          )
+        );
       });
-      area.replaceChildren(tTable(["#", "Student", "Adm. no.", "Score"], rows, "No students in this class yet."), el("div", { style: "margin-top:12px" }, students.length ? save : null));
-    } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
+
+      const collect = () => students.map(st => {
+        const caRaw=caInputs.get(st.id).value.trim(), exRaw=examInputs.get(st.id).value.trim();
+        if (caRaw==="" || exRaw==="") throw new Error("Enter both CA and Exam marks for every student. Use 0 where a student has no score.");
+        const ca=Number(caRaw), ex=Number(exRaw);
+        if (!(ca>=0 && ca<=30)) throw new Error("CA score for "+st.fullName+" must be between 0 and 30.");
+        if (!(ex>=0 && ex<=70)) throw new Error("Exam score for "+st.fullName+" must be between 0 and 70.");
+        const total=Math.round((ca+ex)*100)/100;
+        return { studentId:st.id, studentName:st.fullName, classId:p.classId, className:p.className,
+          caScore:ca, examScore:ex, total, grade:tGrade(total) };
+      });
+
+      const save = async submit => {
+        try {
+          const entries=collect();
+          if (!entries.length) throw new Error("No students are available in this class.");
+          const ref=existing ? doc(T.col("resultSheets"),existing.id) : doc(T.col("resultSheets"));
+          const payload={ schoolId:T.sid(), classId:p.classId, className:p.className, subjectId:p.subjectId, subjectName:p.subjectName,
+            session:ac.sessionName||"", sessionId:ac.sessionId||"", term:ac.termName||"", termId:ac.termId, entries,
+            status:submit?"submitted":"draft", createdBy:T.auth(), teacherUid:T.code(), teacherName:schoolSession.access.fullName||"",
+            updatedAt:serverTimestamp(), ...(existing?{}:{createdAt:serverTimestamp()}) };
+          await setDoc(ref,payload,{merge:true});
+          await tAudit(submit?"results.submit":"results.draft",(submit?"Submitted":"Saved draft of")+" marks: "+p.className+" · "+p.subjectName);
+          msg.replaceChildren(el("div",{class:"nk-msg ok",text:submit?"Marks submitted to the Platform Owner for approval. They are now locked.":"Draft saved. You can continue editing before submission."}));
+          toast(submit?"Marks submitted for approval.":"Draft saved.");
+          draw();
+        } catch(e) { msg.replaceChildren(el("div",{class:"nk-msg err",text:explain(e)})); }
+      };
+
+      area.replaceChildren(
+        el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 10px"},
+          el("span",{class:"school-muted",text:students.length+" student(s) · Enter marks below"})
+        ),
+        el("div",{style:"max-width:560px"},studentCards.length?studentCards:tNote("No active students in this class.")),
+        el("p",{class:"school-muted",style:"font-size:13px;line-height:1.4;margin:10px 0",text:"Total and grade are calculated automatically. Submit sends the complete subject marks to the Platform Owner for approval and publishing."}),
+        el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
+          students.length?tBtn("Save draft",()=>save(false),true):null,
+          students.length?tBtn("Submit for approval",()=>save(true)):null
+        )
+      );
+    } catch(e) { area.replaceChildren(tNote(explain(e),true)); }
   }
-  host.replaceChildren(tPanel("Enter marks", (ac.sessionName || "") + " · " + (ac.termName || ""),
-    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px" }, pairSel, typeSel, el("span", { class: "school-muted", text: "Max:" }), maxIn), area, msg));
+
+  pairSel.addEventListener("change",draw);
+  host.replaceChildren(tPanel("Marks Entry",(ac.sessionName||"")+" · "+(ac.termName||"")+" · CA 30 + Exam 70 = Total 100",
+    el("div",{style:"margin-bottom:10px"},pairSel),area,msg));
   draw();
 }
 
@@ -2634,13 +2700,13 @@ const MENU = [
   ], "CA, exams and marks."),
   group("results", "Results & Report Cards", "chart",
     "Totals, grades, positions, report cards and transcripts. Choose a school at the top of each page.", [
-    L("Results Dashboard", "ops-dash", { mod: "results", hint: "Published and locked results." }),
-    L("Compile Results", "ops", { ent: "resultSheets", hint: "Totals, grades, averages and positions." }),
-    L("Publish Results", "ops", { ent: "resultSheets", hint: "Approve and publish class results." }),
-    L("Report Cards", "ops", { ent: "reportCards", hint: "Generate student report cards." }),
-    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets." }),
-    L("Academic Transcripts", "ops", { ent: "transcripts", hint: "Multi-session transcripts." }),
-    L("Results Reports", "ops-report", { mod: "results", hint: "Printable results reports." })
+    L("Results Dashboard", "owner-results-dashboard", { hint: "Submitted, approved and published results across schools." }),
+    L("Compile Results", "owner-results-review", { hint: "Review teacher submissions, approve them or return them for correction." }),
+    L("Publish Results", "owner-results-publish", { hint: "Publish approved results and automatically generate report cards and broadsheets." }),
+    L("Report Cards", "owner-report-cards", { hint: "View and print automatically generated report cards." }),
+    L("Broadsheets", "owner-broadsheets", { hint: "View automatically generated class broadsheets." }),
+    L("Academic Transcripts", "owner-transcripts", { hint: "View academic records generated from published results." }),
+    L("Results Reports", "owner-results-reports", { hint: "Print result submission, approval and publication reports." })
   ], "Results and report cards."),
   group("fees", "School Fees & Finance", "card",
     "Fee structures, invoices, payments, outstanding fees and basic financial records. Choose a school at the top of each page.", [
@@ -8013,10 +8079,128 @@ function nkLogTable(rows) {
 }
 
 
+/* ---------- Platform Owner: results approval, publishing and automatic report generation ---------- */
+async function ownerResultsWorkspace(item, token) {
+  const body=$("liveBody"); body.replaceChildren(el("p",{class:"empty",text:"Loading schools and results..."}));
+  try {
+    await loadSchools(); if(token!==renderToken) return;
+    const activeSchools=schools.filter(x=>x.status!=="deleted");
+    if(!activeSchools.length){body.replaceChildren(el("p",{class:"empty",text:"No schools are registered yet."}));return;}
+    const schoolSel=el("select",{class:"grow",style:"max-width:100%;padding:10px;border:1px solid #ccd8d0;border-radius:8px"},activeSchools.map(x=>el("option",{value:x.id,text:(x.name||x.id)+" · "+x.id})));
+    const holder=el("div"), note=el("div");
+    const schoolNow=()=>activeSchools.find(x=>x.id===schoolSel.value)||activeSchools[0];
+    const col=(sid,name)=>collection(db,"schools",sid,name);
+    const rows=async(sid,name)=>{const snap=await getDocs(col(sid,name));return snap.docs.map(d=>({id:d.id,...d.data()}));};
+    const grade=p=>p>=70?"A":p>=60?"B":p>=50?"C":p>=45?"D":p>=40?"E":"F";
+    const fmt=(n)=>Number(n||0).toFixed(1).replace(/\.0$/,'');
+    const actionBtn=(label,fn,kind)=>smallBtn(label,fn,kind||"solid");
+    function printSimpleTable(title,school,heads,rows){
+      const w=window.open("","_blank"); if(!w){toast("Allow pop-ups to print or save as PDF.","error");return;}
+      const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial;color:#111}h1{color:#176b4a;text-align:center}p{text-align:center}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #777;padding:7px;text-align:left}th{background:#eaf2ed}</style></head><body><h1>${esc(school.name||"")}</h1><p>${esc(school.address||"")} · ${esc(title)}</p><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`); w.document.close();
+    }
+    function printCard(card,school){
+      const w=window.open("","_blank"); if(!w){toast("Allow pop-ups to print or save the report card as PDF.","error");return;}
+      const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const logo=school._reportLogo||school.logo||school.logoUrl||school.schoolLogo||"";
+      const subjectRows=(card.subjects||[]).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.subjectName)}</td><td>${esc(r.caScore)}</td><td>${esc(r.examScore)}</td><td>${esc(r.total)}</td><td>${esc(r.grade||grade(r.total))}</td></tr>`).join("");
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Report Card - ${esc(card.studentName)}</title><style>@page{size:A4;margin:12mm}body{font:12px Arial,sans-serif;color:#111}.sheet{border:5px solid #1976d2;padding:18px;min-height:260mm}.head{text-align:center;position:relative;padding:8px 60px 14px}.logo{position:absolute;right:0;top:0;max-width:65px;max-height:65px;object-fit:contain}h2{margin:6px 0;font-size:18px}h3{text-align:center;margin:10px 0 16px}.meta,.record{width:100%;border-collapse:collapse;margin:8px 0}.meta td,.record td,.record th{border:1px solid #777;padding:7px}.record th{background:#eef3f7}.sub{text-align:center;font-weight:bold;margin:16px;color:#1768ad}.remarks{line-height:2;margin-top:12px}.sign{margin-top:25px}.muted{color:#444}</style></head><body><div class="sheet"><div class="head">${logo?`<img class="logo" src="${esc(logo)}">`:""}<div>${esc(school.name||"")}</div><h2>${esc(school.name||"")}</h2><div>${esc(school._reportAddress||school.address||[school.state,school.lga].filter(Boolean).join(", "))}</div><div>${esc(school._reportPhone||school.phone||"")} ${esc(school._reportEmail||school.email||"")}</div></div><h3>REPORT SHEET</h3><table class="meta"><tr><td>Pupil's Name: <b>${esc(card.studentName)}</b></td><td>No. of Pupils in the Class: ${esc(card.classCount||"")}</td></tr><tr><td>Pupil's Average: ${esc(fmt(card.average))}</td><td>Lowest Average in the Class: ${esc(fmt(card.lowestAverage))}</td></tr><tr><td>Class: ${esc(card.className)}</td><td>Highest Average in the Class: ${esc(fmt(card.highestAverage))}</td></tr><tr><td>Session: ${esc(card.session)}</td><td>Term: ${esc(card.term)}</td></tr></table><div class="sub">AFFECTIVE DOMAIN</div><table class="record"><tr><th>Behaviour</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>${["Punctuality","Neatness","Politeness","Honesty","Attentiveness","General Conduct"].map(x=>`<tr><td>${x}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join("")}</table><div class="sub">KEY TO GRADING</div><div class="muted">A = 70-100% · B = 60-69% · C = 50-59% · D = 45-49% · E = 40-44% · F = 0-39%</div><div class="sub">ACADEMIC RECORD</div><table class="record"><thead><tr><th>S/N</th><th>SUBJECT</th><th>GENERAL C.A 30%</th><th>EXAM 70%</th><th>TOTAL</th><th>GRADE</th></tr></thead><tbody>${subjectRows}</tbody></table><div class="remarks">MASS TEACHER'S REMARK: ${esc(card.teacherRemark||"")}<br>HEADMASTER'S REMARK: ${esc(card.headRemark||"")}<br><div class="sign">SIGNATURE: ........................................</div></div></div><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`); w.document.close();
+    }
+    async function draw(){
+      holder.replaceChildren(el("p",{class:"empty",text:"Loading selected school's result records..."})); note.replaceChildren();
+      const school=schoolNow(),sid=school.id;
+      try{
+        const [sheets,students,cards,broads,transcripts,branding,schoolInfo,classSubjects]=await Promise.all([rows(sid,"resultSheets"),rows(sid,"students"),rows(sid,"reportCards"),rows(sid,"broadsheets"),rows(sid,"transcripts"),rows(sid,"schoolBranding"),rows(sid,"schoolInfo"),rows(sid,"classSubjects")]);
+        const logoRecord=branding.find(x=>/logo/i.test(String(x.item||x.keyName||x.title||"")));
+        const schoolLogo=school.logo||school.logoUrl||school.schoolLogo||(logoRecord&&(logoRecord.detail||logoRecord.value||logoRecord.url))||"";
+        const infoValue=(key)=>{const x=schoolInfo.find(r=>String(r.title||r.keyName||r.item||"").toLowerCase().includes(key));return x?(x.value||x.detail||x.notes||""):"";};
+        school._reportLogo=schoolLogo; school._reportAddress=school.address||infoValue("address"); school._reportPhone=school.phone||infoValue("phone"); school._reportEmail=school.email||infoValue("email");
+        const liveSheets=sheets.filter(x=>!x.deleted);
+        const pending=liveSheets.filter(x=>["submitted","pending_approval","correction_required"].includes(x.status));
+        const approved=liveSheets.filter(x=>x.status==="approved");
+        const published=liveSheets.filter(x=>x.status==="published");
+        const title=el("h3",{text:item.view.startsWith("owner-results-dashboard")?"Results Dashboard":item.view.includes("review")?"Compile Results":item.view.includes("publish")?"Publish Results":item.view.includes("cards")?"Generated Report Cards":item.view.includes("broadsheets")?"Generated Broadsheets":item.view.includes("transcripts")?"Academic Transcripts":"Results Reports"});
+        const stats=el("div",{class:"stats"},[["Pending review",pending.length],["Approved",approved.length],["Published",published.length],["Report cards",cards.filter(x=>!x.deleted).length]].map(([a,b])=>el("div",{class:"stat"},el("div",{class:"stat-top",text:a}),el("strong",{text:String(b)}))));
+        const filters=el("div",{class:"toolbar"},el("select",{class:"grow",style:"padding:10px;border:1px solid #ccd8d0;border-radius:8px"},el("option",{value:"",text:"All statuses"}),["submitted","correction_required","approved","published"].map(v=>el("option",{value:v,text:v.replaceAll("_"," ").toUpperCase()}))));
+        const statusSel=filters.querySelector("select");
+        const listHolder=el("div");
+        const visible=()=>{
+          let arr=liveSheets;
+          if(item.view.includes("review")) arr=arr.filter(x=>["submitted","correction_required"].includes(x.status));
+          else if(item.view.includes("publish")) arr=arr.filter(x=>["approved","published"].includes(x.status));
+          else if(item.view.includes("dashboard")||item.view.includes("reports")) arr=arr;
+          else arr=[];
+          if(statusSel.value) arr=arr.filter(x=>x.status===statusSel.value);
+          return arr;
+        };
+        const drawList=()=>{
+          const arr=visible();
+          listHolder.replaceChildren(arr.length?tableOf(["Class","Subject","Session","Term","Teacher","Students","Status","Action"],arr.map(r=>[r.className,r.subjectName,r.session,r.term,r.teacherName||r.teacherUid,(r.entries||[]).length,r.status,
+            el("div",{class:"row-actions"},actionBtn("View",()=>openDialog("Submitted marks",tableOf(["Student","CA / 30","Exam / 70","Total","Grade"],(r.entries||[]).map(e=>[e.studentName,e.caScore,e.examScore,e.total,e.grade]))),[]),
+              item.view.includes("review")&&["submitted","correction_required"].includes(r.status)?actionBtn("Approve",async()=>{try{await updateDoc(doc(db,"schools",sid,"resultSheets",r.id),{status:"approved",approvedAt:serverTimestamp(),approvedBy:currentOwner.uid});await draw();toast("Marks approved.");}catch(e){toast(explain(e),"error");}},"solid"):null,
+              item.view.includes("review")&&["submitted","correction_required"].includes(r.status)?actionBtn("Return",async()=>{const reason=prompt("Reason for correction:");if(reason===null)return;try{await updateDoc(doc(db,"schools",sid,"resultSheets",r.id),{status:"correction_required",correctionNote:reason,returnedAt:serverTimestamp(),returnedBy:currentOwner.uid});await draw();toast("Returned to teacher for correction.");}catch(e){toast(explain(e),"error");}},"danger"):null,
+              item.view.includes("publish")&&r.status==="approved"?actionBtn("Publish",async()=>{await publishGroup(r.classId,r.className,r.sessionId,r.session,r.termId,r.term);await draw();},"solid"):null
+            )] )):el("p",{class:"empty",text:"No matching result submissions."}));
+        };
+        async function publishGroup(classId,className,sessionId,session,termId,term){
+          const groupSheets=liveSheets.filter(x=>x.classId===classId&&x.sessionId===sessionId&&x.termId===termId&&["approved","published"].includes(x.status));
+          if(!groupSheets.length)throw new Error("No approved subject submissions are available to publish.");
+          if(groupSheets.some(x=>x.status!=="approved"&&x.status!=="published"))throw new Error("Every subject submission must be approved before publishing.");
+          const expectedSubjects=[...new Set(classSubjects.filter(x=>!x.deleted&&(x.classId===classId||x.className===className)&&(!x.status||x.status==="active")).map(x=>String(x.subjectName||"").trim()).filter(Boolean))];
+          const submittedSubjects=[...new Set(groupSheets.map(x=>String(x.subjectName||"").trim()))];
+          const missingSubjects=expectedSubjects.filter(x=>!submittedSubjects.includes(x));
+          if(missingSubjects.length)throw new Error("Cannot publish yet. These assigned subjects have not submitted approved marks: "+missingSubjects.join(", "));
+          const byStudent=new Map();
+          groupSheets.forEach(sh=>(sh.entries||[]).forEach(en=>{if(!byStudent.has(en.studentId))byStudent.set(en.studentId,{studentId:en.studentId,studentName:en.studentName,admissionNo:en.admissionNo||"",classId,className,subjects:[]});byStudent.get(en.studentId).subjects.push({subjectId:sh.subjectId,subjectName:sh.subjectName,caScore:Number(en.caScore)||0,examScore:Number(en.examScore)||0,total:Number(en.total)||0,grade:en.grade||grade(en.total)});}));
+          const classStudents=students.filter(st=>!st.deleted&&(st.classId===classId||(!st.classId&&st.className===className))&&(st.status||"active")==="active");
+          const missingStudents=classStudents.filter(st=>!byStudent.has(st.id));
+          if(missingStudents.length)throw new Error("Cannot publish yet. Marks are missing for: "+missingStudents.slice(0,8).map(st=>st.fullName).join(", ")+(missingStudents.length>8?" and "+(missingStudents.length-8)+" more":""));
+          const averages=[...byStudent.values()].map(x=>({id:x.studentId,average:x.subjects.length?x.subjects.reduce((a,b)=>a+b.total,0)/x.subjects.length:0}));
+          const high=Math.max(...averages.map(x=>x.average)),low=Math.min(...averages.map(x=>x.average));
+          const sorted=[...averages].sort((a,b)=>b.average-a.average);
+          const now=serverTimestamp(); let batch=writeBatch(db),count=0;
+          for(const st of byStudent.values()){
+            const avg=averages.find(x=>x.id===st.studentId).average,position=sorted.findIndex(x=>x.id===st.studentId)+1;
+            const cardRef=doc(db,"schools",sid,"reportCards",[sessionId,termId,st.studentId].join("_"));
+            batch.set(cardRef,{schoolId:sid,studentId:st.studentId,studentName:st.studentName,admissionNo:st.admissionNo,classId,className,sessionId,session,termId,term,subjects:st.subjects,average:avg,highestAverage:high,lowestAverage:low,classCount:byStudent.size,position,status:"published",publishedAt:now,generatedAt:now,generatedBy:currentOwner.uid},{merge:true});
+            const transcriptOld=transcripts.find(x=>x.studentId===st.studentId);
+            const transcriptRecords=[...(transcriptOld?.records||[]).filter(x=>!(x.sessionId===sessionId&&x.termId===termId)),{sessionId,session,termId,term,average:avg,subjects:st.subjects,publishedAt:new Date().toISOString()}];
+            const transcriptRef=doc(db,"schools",sid,"transcripts",st.studentId);
+            batch.set(transcriptRef,{schoolId:sid,studentId:st.studentId,studentName:st.studentName,admissionNo:st.admissionNo,records:transcriptRecords,sessionsCovered:[...new Set(transcriptRecords.map(x=>x.session).filter(Boolean))].join(", "),status:"published",updatedAt:now,generatedBy:currentOwner.uid},{merge:true});
+            count++; if(count>=350){await batch.commit();batch=writeBatch(db);count=0;}
+          }
+          const broRef=doc(db,"schools",sid,"broadsheets",[sessionId,termId,classId].join("_"));
+          batch.set(broRef,{schoolId:sid,classId,className,sessionId,session,termId,term,rows:[...byStudent.values()].map(st=>({studentId:st.studentId,studentName:st.studentName,average:averages.find(x=>x.id===st.studentId).average,position:sorted.findIndex(x=>x.id===st.studentId)+1,subjects:st.subjects})),status:"published",publishedAt:now,generatedBy:currentOwner.uid},{merge:true});
+          groupSheets.forEach(sh=>batch.update(doc(db,"schools",sid,"resultSheets",sh.id),{status:"published",publishedAt:now,publishedBy:currentOwner.uid}));
+          await batch.commit();
+          await setDoc(doc(collection(db,"auditLogs")),{action:"results.published",label:"Published results and generated report cards for "+className,schoolId:sid,schoolName:school.name||sid,byUid:currentOwner.uid,byName:currentOwner.displayName||"Platform Owner",at:serverTimestamp()});
+          toast("Published successfully. "+byStudent.size+" report card(s) generated automatically.");
+        }
+        if(item.view.includes("cards")){
+          const visibleCards=cards.filter(c=>!c.deleted&&c.status==="published");
+          listHolder.replaceChildren(visibleCards.length?tableOf(["Student","Class","Session","Term","Average","Position","Action"],visibleCards.map(c=>[c.studentName,c.className,c.session,c.term,fmt(c.average),c.position,actionBtn("Print / PDF",()=>printCard(c,school),"solid")])):el("p",{class:"empty",text:"No published report cards yet. Publish approved results to generate them."}));
+        } else if(item.view.includes("broadsheets")){
+          const data=broads.filter(x=>!x.deleted&&x.status==="published");
+          listHolder.replaceChildren(data.length?tableOf(["Class","Session","Term","Students","Action"],data.map(x=>[x.className,x.session,x.term,(x.rows||[]).length,actionBtn("View / Print",()=>printSimpleTable("Broadsheet · "+x.className+" · "+x.term,school,["Position","Student","Average"],(x.rows||[]).map(r=>[r.position,r.studentName,fmt(r.average)])),"solid")])):el("p",{class:"empty",text:"No broadsheets generated yet."}));
+        } else if(item.view.includes("transcripts")){
+          listHolder.replaceChildren(transcripts.length?tableOf(["Student","Admission no.","Sessions","Issued"],transcripts.map(x=>[x.studentName,x.admissionNo,x.sessionsCovered,fmtDate(x.createdAt)])):el("p",{class:"empty",text:"No academic transcripts recorded yet."}));
+        } else if(item.view.includes("review")||item.view.includes("publish")) drawList();
+        else if(item.view.includes("dashboard")||item.view.includes("reports")){
+          listHolder.replaceChildren(tableOf(["Class","Subject","Session","Term","Teacher","Students","Status"],liveSheets.map(r=>[r.className,r.subjectName,r.session,r.term,r.teacherName||r.teacherUid,(r.entries||[]).length,r.status])));
+        }
+        statusSel.addEventListener("change",drawList);
+        holder.replaceChildren(title,stats,el("div",{class:"toolbar"},schoolSel),item.view.includes("review")||item.view.includes("publish")?filters:null,listHolder);
+        if(item.view.includes("review")||item.view.includes("publish")) drawList();
+      }catch(e){holder.replaceChildren(el("div",{class:"message error",text:explain(e)}));}
+    }
+    schoolSel.addEventListener("change",draw); body.replaceChildren(holder); await draw();
+  }catch(e){if(token===renderToken)body.replaceChildren(el("div",{class:"message error",text:explain(e)}));}
+}
+
 /* ----- connect the menu ----- */
 const EXTRA = { "assign-plan": assignPlan, "school-admins": schoolAdmins, "admin-role": adminRole, "admin-perms": adminPerms,
   "user-role": userRoleAssign, "preset-plan": presetPlan, payments, report, audit2: auditView, monitoring, settings, compose, notices,
-  "owner-edit": ownerEdit, password: changePassword, security, ...OPS_VIEWS };
+  "owner-edit": ownerEdit, password: changePassword, security, "owner-results-dashboard": ownerResultsWorkspace, "owner-results-review": ownerResultsWorkspace, "owner-results-publish": ownerResultsWorkspace, "owner-report-cards": ownerResultsWorkspace, "owner-broadsheets": ownerResultsWorkspace, "owner-transcripts": ownerResultsWorkspace, "owner-results-reports": ownerResultsWorkspace, ...OPS_VIEWS };
 function connect(key, view, extra) {
   const info = PAGES[key];
   if (!info) return;
