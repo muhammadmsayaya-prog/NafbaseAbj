@@ -838,7 +838,7 @@ $("uidBackBtn").addEventListener("click", async () => {
 });
 async function submitUidStep() {
   const msg = $("loginMessage"), btn = $("uidBtn");
-  const uid = $("loginUid").value.trim().toUpperCase();
+  const uid = $("loginUid").value.replace(/[\s\u200B-\u200D\uFEFF]/g, "").toUpperCase();
   const schoolId = sessionStorage.getItem("nfbSelectedSchoolId");
   try {
     if (Date.now() < uidLockUntil) throw new Error("Too many wrong UIDs. Wait " + Math.ceil((uidLockUntil - Date.now()) / 1000) + " seconds and try again.");
@@ -849,7 +849,7 @@ async function submitUidStep() {
     try { gate = await getDoc(doc(db, "schools", schoolId, "accountGate", uid)); }
     catch (e) { throw new Error("Could not verify the UID. Check your internet connection and try again."); }
     const bad = text => { uidFails++; if (uidFails >= 5) { uidLockUntil = Date.now() + 30000; uidFails = 0; } throw new Error(text); };
-    if (!gate.exists()) bad("UID " + uid + " was not found in this school.");
+    if (!gate.exists()) bad("UID " + uid + " was not found in this school. If this account was created recently, ask the Head Role or Platform Owner to open Accounts once (missing logins are repaired automatically) or press Reset login on it.");
     const g = gate.data();
     if (g.schoolId !== schoolId) bad("This UID does not belong to the school you selected.");
     if (g.status === "suspended") throw new Error("This account is suspended. Contact the Head Role of your school or the Platform Owner.");
@@ -6178,7 +6178,7 @@ async function nkSyncLogin(ctx, uid, force) {
   if (!acc && !g) return;
   const status = !acc || acc.deleted ? "deleted" : acc.status;
   const oldEmail = g && g.authEmail;
-  if (acc && (!g || force)) {
+  if (acc && (!g || force || !g.authEmail || !g.secret)) {
     const secret = nkRandomSecret(), version = Date.now().toString(36);
     const authEmail = ("u." + ctx.schoolId + "." + uid + "." + version + NK_LOGIN_DOMAIN).toLowerCase();
     const helper = initializeApp(firebaseConfig, "acct" + version + Math.floor(Math.random() * 1e6));
@@ -6199,10 +6199,64 @@ async function nkSyncLogin(ctx, uid, force) {
   b.set(doc(db, "userLookup", g.authEmail), look);
   if (force && oldEmail && oldEmail !== g.authEmail) b.set(doc(db, "userLookup", oldEmail), { ...look, email: oldEmail, status: "revoked", studentIds: [], permissions: [], classIds: [], pairs: [] });
   await b.commit();
+  // Read the gate back: the UID typed at login is looked up at exactly this path.
+  const chk = await getDoc(gRef);
+  if (!chk.exists() || chk.data().schoolId !== ctx.schoolId || chk.data().uid !== uid || !chk.data().authEmail || !chk.data().secret) throw new Error("The login record of " + uid + " could not be confirmed after saving.");
 }
-const nkSyncSafe = async (ctx, uid, force) => { try { await nkSyncLogin(ctx, uid, force); return true; } catch (e) { toast("Login for " + uid + " could not be updated: " + explain(e) + " Use Reset login on the account.", "error"); return false; } };
+/* Retries a few times; never silent. Returns { ok, error }. */
+async function nkSyncRetry(ctx, uid, force, tries) {
+  let last = null;
+  for (let i = 1; i <= (tries || 3); i++) {
+    try { await nkSyncLogin(ctx, uid, force); return { ok: true }; }
+    catch (e) { last = e; if (i < (tries || 3)) await new Promise(r => setTimeout(r, 600 * i)); }
+  }
+  return { ok: false, error: last };
+}
+async function nkLogLogin(ctx, action, label, uid, name, result) {
+  try { const b = writeBatch(db); nkLogInto(b, ctx, { action, label, type: "account", id: uid, name: name || "", result }); await b.commit(); } catch (e) { /* log is best effort */ }
+}
+const nkSyncSafe = async (ctx, uid, force) => {
+  const r = await nkSyncRetry(ctx, uid, force);
+  if (!r.ok) {
+    toast("Login for " + uid + " could not be updated: " + explain(r.error) + " Use Reset login on the account.", "error");
+    await nkLogLogin(ctx, "account.login.sync", "Login record could not be saved", uid, "", "failed: " + String((r.error && (r.error.code || r.error.message)) || "error").slice(0, 80));
+  }
+  return r.ok;
+};
+/* Repairs accounts whose UID login record is missing, incomplete or out of step with the account (accounts created before this fix,
+   or whose first login sync failed). Runs quietly whenever someone who manages accounts opens the Accounts list. */
+const nkHealSeen = new Set(), nkHealBusy = {};
+async function nkHealLogins(ctx, accounts) {
+  if (ctx.readOnly || !nkCan(ctx, "accounts.manage") || nkHealBusy[ctx.schoolId]) return 0;
+  nkHealBusy[ctx.schoolId] = true;
+  let fixed = 0;
+  try {
+    let gates; try { gates = await nkRead(ctx, "accountGate"); } catch (e) { return 0; }
+    const byId = {}; gates.forEach(g => { byId[g.id] = g; });
+    for (const a of accounts) {
+      if (!a || !a.uid || (a.role === "head" && !ctx.owner)) continue;
+      const g = byId[a.uid];
+      if (!g && a.deleted) continue;
+      const want = a.deleted ? "deleted" : a.status;
+      if (g && g.authEmail && g.secret && g.schoolId === ctx.schoolId && g.role === a.role && g.status === want) continue;
+      const r = await nkSyncRetry(ctx, a.uid, false, 2);
+      if (r.ok) { fixed++; await nkLogLogin(ctx, "account.login.repair", "Repaired login record", a.uid, a.fullName, "success"); }
+      else if (!nkHealSeen.has(a.uid)) { nkHealSeen.add(a.uid); toast("Login for " + a.uid + " could not be repaired: " + explain(r.error) + " Use Reset login on it.", "error"); }
+    }
+  } finally { nkHealBusy[ctx.schoolId] = false; }
+  return fixed;
+}
 const _nkCreateAccount = nkCreateAccount;
-nkCreateAccount = async function (ctx, v) { const uid = await _nkCreateAccount(ctx, v); await nkSyncSafe(ctx, uid, false); return uid; };
+nkCreateAccount = async function (ctx, v) {
+  const uid = await _nkCreateAccount(ctx, v);
+  const r = await nkSyncRetry(ctx, uid, false, 3);
+  if (!r.ok) {
+    await nkLogLogin(ctx, "account.login.sync", "Login record could not be saved", uid, v.fullName, "failed: " + String((r.error && (r.error.code || r.error.message)) || "error").slice(0, 80));
+    throw new Error("Account " + uid + " WAS created, but its login could not be prepared (" + explain(r.error) + "). Do not create it again: open Accounts and press Reset login on " + uid + ".");
+  }
+  await nkLogLogin(ctx, "account.login.ready", "Login record ready", uid, v.fullName, "success");
+  return uid;
+};
 const _nkUpdateAccount = nkUpdateAccount;
 nkUpdateAccount = async function (ctx, acc, v) { const r = await _nkUpdateAccount(ctx, acc, v); await nkSyncSafe(ctx, acc.uid, false); return r; };
 const _nkSetPermissions = nkSetPermissions;
@@ -6451,6 +6505,7 @@ async function nkAccountsModule(ctx, host, o) {
   try { accounts = (await nkRead(ctx, "users")).filter(a => roles.includes(a.role)); }
   catch (error) { host.replaceChildren(el("div", { class: "nk-msg err", text: explain(error) })); return; }
   const all = accounts;
+  nkHealLogins(ctx, accounts).then(n => { if (n) { toast("Repaired the login of " + n + " account(s)."); } }).catch(() => {});
   const reload = () => nkAccountsModule(ctx, host, { ...o, create: false });
   const root = el("div", { class: "nk" }), formHost = el("div"), listHost = el("div");
   let query = "", fRole = "", fStatus = o.status || "", showDeleted = false, page = 0;
