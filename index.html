@@ -943,6 +943,19 @@ onAuthStateChanged(auth, async user => {
         await rejectSession("This school profile is unavailable or inactive.");
         return;
       }
+      // The UID typed at the UID step must be exactly the UID this sign-in belongs to.
+      { const claimed = sessionStorage.getItem("nfbUid");
+        if (access.uid && claimed && claimed !== access.uid) { await rejectSession("UID verification failed. Please sign in again."); return; } }
+      // Parent / Sponsor: school ID + UID + role + status are re-checked together against the account record itself.
+      if (access.role === "parent") {
+        let acct = null;
+        try { const us = await getDoc(doc(db, "schools", selectedSchoolId, "users", String(access.uid || "_"))); acct = us.exists() ? us.data() : null; } catch (e) { acct = null; }
+        if (!/^SP[0-9]{4,}$/.test(String(access.uid || "")) || !acct || acct.schoolId !== selectedSchoolId || acct.uid !== access.uid || acct.role !== "parent" || acct.deleted === true) {
+          await rejectSession("This Parent / Sponsor account could not be verified for the selected school."); return;
+        }
+        if (acct.status !== "active") { await rejectSession("This account is suspended or deactivated. Contact the Head Role of your school or the Platform Owner."); return; }
+        access.studentIds = Array.isArray(acct.studentIds) ? acct.studentIds : [];
+      }
       access.displayName = access.fullName || access.uid;
       sessionStorage.setItem("nfbSchoolDisplayName", access.fullName || access.uid);
       const memberProfileSnap = await getDoc(doc(db, "schools", selectedSchoolId, "memberProfiles", currentUser.uid));
@@ -1706,7 +1719,7 @@ async function renderParentOverview() {
   const host = $("schoolWorkspace"), a = schoolSession.access, sid = schoolSession.school.id;
   const ids = Array.isArray(a.studentIds) ? a.studentIds : [];
   const kids = [];
-  for (const id of ids) { try { const d = await getDoc(doc(db, "schools", sid, "students", id)); if (d.exists() && !d.data().deleted) kids.push({ id, ...d.data() }); } catch (e) { /* not readable */ } }
+  for (const id of ids) { try { const d = await getDoc(doc(db, "schools", sid, "students", id)); if (d.exists() && !d.data().deleted && (!d.data().parentUid || d.data().parentUid === a.uid)) kids.push({ id, ...d.data() }); } catch (e) { /* not readable */ } }
   host.replaceChildren(el("div", { class: "school-panel" },
     el("h3", { text: "Welcome, " + (a.fullName || a.uid) }),
     el("div", { class: "school-muted", text: "Parent / Sponsor " + a.uid + " · you can only see your own children." }),
@@ -3338,9 +3351,23 @@ function validateUser(v, existing) {
   return "";
 }
 
+const USER_UID_PREFIX = { head: "HEAD", principal: "PRN", vice_principal: "VPN", teacher: "TCH", form_master: "FM", accountant: "ACC", librarian: "LIB", parent: "SP", staff: "STF" };
+/* Readable, never-reused ID (HEAD0001, TCH0002, SP0003 ...). One counter per school (or one platform counter when no school is linked), moved +1 inside a transaction. */
+async function nextUserUid(role, schoolId) {
+  const prefix = USER_UID_PREFIX[role] || "USR";
+  const ref = schoolId ? doc(db, "schools", schoolId, "uidCounters", prefix) : doc(db, "platformSettings", "uid-" + prefix);
+  const seq = await runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    const next = (snap.exists() ? Number(snap.data().last) || 0 : 0) + 1;
+    tx.set(ref, schoolId ? { prefix, schoolId, last: next, updatedAt: serverTimestamp() } : { prefix, last: next, updatedAt: serverTimestamp() });
+    return next;
+  });
+  return prefix + String(seq).padStart(4, "0");
+}
 async function createUserAccount(values) {
+  const displayUid = await nextUserUid((values.role || "staff"), (values.schoolId || "").trim());
   const data = {
-    ...cleanUserFields(values),
+    ...cleanUserFields(values), uid: displayUid,
     status: values.status || "active",
     active: (values.status || "active") === "active",
     createdAt: serverTimestamp(),
@@ -3364,7 +3391,7 @@ async function createUserAccount(values) {
   });
   await batch.commit();
   await loadUsers();
-  return ref.id;
+  return displayUid;
 }
 
 async function updateUserAccount(user, values) {
@@ -3507,7 +3534,7 @@ function userForm(user, item) {
   if (editing) {
     wrap.append(el("div", { class: "form-title" },
       el("h3", { text: "Editing " + (user.displayName || user.email) }),
-      el("span", { class: "badge active", text: user.id, style: "background:#f0f2ec;color:#444" })
+      el("span", { class: "badge active", text: user.uid || user.id, style: "background:#f0f2ec;color:#444" })
     ));
   }
   wrap.append(form);
@@ -3611,7 +3638,7 @@ function userRow(u, item) {
     actions.append(btn);
   });
   return el("tr", null,
-    el("td", null, el("strong", { text: u.displayName || "—" }), el("span", { class: "sub-id", text: u.id })),
+    el("td", null, el("strong", { text: u.displayName || "—" }), el("span", { class: "sub-id", text: u.uid || u.id })),
     el("td", { text: u.email || "—" }),
     el("td", { text: USER_ROLE_LABEL[u.role] || u.role || "—" }),
     el("td", { text: u.schoolName || u.schoolId || "—" }),
@@ -3649,7 +3676,7 @@ function showUserDetails(u, item) {
     f("School", u.schoolName || u.schoolId || "Platform-level"),
     f("Status", USER_STATUS_LABEL[status] || status),
     f("Notes", u.notes, true),
-    f("User ID", u.id),
+    f("User ID", u.uid || u.id),
     f("Created", fmtDate(u.createdAt))
   );
   openDialog("User profile", grid, [
