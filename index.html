@@ -637,7 +637,7 @@ dialog::backdrop{background:#000a}
           <div class="stat"><div class="stat-top">Platform identity</div><strong>NAFBASE</strong><em>Multi-school platform</em></div>
           <div class="stat"><div class="stat-top">Your access level</div><strong>Owner</strong><em>Super Admin account</em></div>
           <div class="stat"><div class="stat-top">Account status</div><strong>Active</strong><em>Authenticated owner profile</em></div>
-          <div class="stat"><div class="stat-top">Management areas</div><strong id="areaCount">10</strong><em>Platform menu sections</em></div>
+          <div class="stat"><div class="stat-top">Management areas</div><strong id="areaCount">22</strong><em>Platform menu sections</em></div>
         </div>
         <div class="section-heading"><h3>Platform summary</h3><small>Live figures from Firestore</small></div>
         <div class="stats" id="summaryStats"></div>
@@ -720,7 +720,7 @@ dialog::backdrop{background:#000a}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where, deleteDoc, runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where, deleteDoc, runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAxFj9PsUHzh3-Fwxphy6TSbYnGGQ7UFHY",
@@ -1322,9 +1322,9 @@ const TEACHER_ROLES = ["teacher", "form_master"];
 const TEACHER_ITEMS = [
   { id: "t-overview", label: "Overview" }, { id: "t-classes", label: "Classes & Subjects" }, { id: "t-marks", label: "Marks" },
   { id: "t-results", label: "My Results" }, { id: "t-reports", label: "Reports", fm: true }, { id: "t-attendance", label: "Attendance" },
-  { id: "t-messages", label: "Messages" }, { id: "t-bank", label: "My Bank Details" }, { id: "t-logout", label: "Logout", logout: true }
+  { id: "t-messages", label: "Messages" }, { id: "t-profile", label: "My Profile" }, { id: "t-bank", label: "My Bank Details" }, { id: "t-logout", label: "Logout", logout: true }
 ];
-Object.assign(SCHOOL_ICONS, { "t-overview": "🏠", "t-classes": "🏫", "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-messages": "✉", "t-bank": "🏦", "t-logout": "⏻" });
+Object.assign(SCHOOL_ICONS, { "t-overview": "🏠", "t-classes": "🏫", "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-messages": "✉", "t-profile": "👤", "t-bank": "🏦", "t-logout": "⏻" });
 const isTeacherSession = () => !!(schoolSession && schoolSession.access && TEACHER_ROLES.includes(schoolSession.access.role));
 const T = {
   sid: () => schoolSession.school.id, auth: () => auth.currentUser.uid, code: () => schoolSession.access.uid,
@@ -1370,7 +1370,7 @@ async function tMarksOf(me, ac) {
 }
 async function teacherRender(id) {
   const host = $("schoolWorkspace");
-  const map = { "t-overview": tOverview, "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports, "t-attendance": tAttendance, "t-messages": tMessages, "t-bank": tBank };
+  const map = { "t-overview": tOverview, "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports, "t-attendance": tAttendance, "t-messages": tMessages, "t-profile": tProfile, "t-bank": tBank };
   try { await (map[id] || tOverview)(host); }
   catch (error) { host.replaceChildren(tNote("Could not load this page: " + explain(error), true)); }
 }
@@ -1592,6 +1592,46 @@ async function tMessages(host) {
 }
 
 /* ---- My Bank Details (private: only me, the Head Role, the Accountant and the Platform Owner) ---- */
+
+async function tProfile(host) {
+  const a = schoolSession.access, me = await tLoadMe();
+  const st = "width:100%;padding:9px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box";
+  const fullName = tInput({ value: me.fullName || a.fullName || "", placeholder: "Full name", style: st });
+  const gender = tSel([["", "— Select —"], ["Male", "Male"], ["Female", "Female"]], me.gender || "");
+  gender.style.cssText = st;
+  const phone = tInput({ value: me.phone || "", placeholder: "Phone number", type: "tel", style: st });
+  const email = tInput({ value: me.email || "", placeholder: "Email (optional)", type: "email", style: st });
+  const msg = el("div");
+  const save = tBtn("Save my details", async () => {
+    try {
+      const fn = fullName.value.trim(), g = gender.value, ph = phone.value.trim(), em = email.value.trim().toLowerCase();
+      if (fn.length < 2) throw new Error("Enter your full name.");
+      if (!g) throw new Error("Select your gender.");
+      if (ph && ph.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number or leave it empty.");
+      const ref = doc(db, "schools", T.sid(), "users", T.code());
+      await updateDoc(ref, {
+        fullName: fn, gender: g, phone: ph || "", email: em || "",
+        updatedAt: serverTimestamp(), updatedBy: T.auth()
+      });
+      schoolSession.me = null;
+      if (schoolSession.access) schoolSession.access.fullName = fn;
+      msg.replaceChildren(tNote("Profile saved.", false));
+      toast("Profile saved.");
+    } catch (error) { msg.replaceChildren(tNote(explain(error), true)); }
+  });
+  const roleLabel = ((NK_ROLES[a.role] || {}).label) || a.role;
+  host.replaceChildren(tPanel("My Profile", null,
+    el("p", { class: "school-muted", text: "UID " + T.code() + " · " + roleLabel + ". Your UID and role cannot be changed." }),
+    el("div", { class: "school-form", style: "display:grid;gap:10px;max-width:420px" },
+      el("label", null, el("small", { text: "Full name" }), fullName),
+      el("label", null, el("small", { text: "Gender" }), gender),
+      el("label", null, el("small", { text: "Phone" }), phone),
+      el("label", null, el("small", { text: "Email" }), email),
+      msg, save
+    )
+  ));
+}
+
 async function tBank(host) {
   const a = schoolSession.access, ref = doc(db, "schools", T.sid(), "staffBankDetails", T.code());
   let cur = {}; try { const s = await getDoc(ref); if (s.exists()) cur = s.data(); } catch (e) { /* empty */ }
@@ -2370,327 +2410,195 @@ const L = (label, view, extra) => ({ label, live: true, view, ...extra });
 
 const MENU = [
   group("schools", "Schools Management", "school",
-    "Register, review and control the schools that use the NAFBASE SCHOOLS ABJ platform.", [
-    L("All Schools", "list", { hint: "Every school registered on the platform." }),
+    "Register, review and control every school on the NAFBASE SCHOOLS ABJ platform.", [
+    L("All Schools", "list", { hint: "Every school registered on the platform. Open, edit, activate or suspend from the list." }),
     L("Register New School", "register", { hint: "Add a new school. A unique School ID is created automatically." }),
     L("School Directory", "list", { sort: "name", hint: "All schools listed A to Z." }),
-    L("School Profiles", "list", { sort: "name", hint: "Open a school to see its full profile." }),
-    L("View School Details", "list", { hint: "Choose View on a school to see all of its details." }),
-    L("Edit School Information", "list", { only: "none", hint: "Choose Edit on a school to change its information." }),
+    L("School Profiles", "list", { sort: "name", hint: "Open a school to see its full profile and details." }),
+    L("Edit School Information", "list", { only: "none", hint: "Choose Edit on a school to change its name, state, type and status." }),
     L("Activate School", "list", { filter: "inactive", only: "Activate", hint: "Inactive schools that can be activated." }),
-    L("Deactivate School", "list", { filter: "active", only: "Deactivate", hint: "Active schools that can be deactivated. Their users lose access while inactive." }),
+    L("Deactivate School", "list", { filter: "active", only: "Deactivate", hint: "Active schools that can be deactivated." }),
     L("Suspend School", "list", { filter: "active", only: "Suspend", hint: "Active schools that can be suspended." }),
     L("Restore School", "list", { filter: "suspended", only: "Restore", hint: "Suspended schools that can be restored to active." }),
-    "Assign Subscription Plan","View School Head Roles",
-    L("School Registration Status", "list", { only: "none", hint: "The current registration status of every school." })
-  ], "Register, review and control schools."),
-  group("control", "Accounts & Monitoring Control", "shield",
-    "UID accounts, students, parent links, deletion and platform monitoring for every school. Choose a school at the top of each page.", [
+    L("Assign Subscription Plan", "assign-plan", { hint: "Choose a school and the subscription plan it should be on." }),
+    L("View School Head Roles", "school-admins", { hint: "Head Role accounts of each school." }),
     L("Monitoring Dashboard", "nk-monitor", { hint: "Schools, accounts, activity and audit logs from one place." }),
-    L("School Accounts (UID)", "nk-accounts", { hint: "Create and manage every school account. UIDs are generated automatically." }),
-    L("Head Role Accounts", "nk-accounts", { roles: ["head"], hint: "Create the Head Role of a school and choose what it may do." }),
-    L("Teachers & Staff", "nk-accounts", { roles: ["principal", "vice_principal", "teacher", "form_master", "accountant", "librarian"], hint: "Staff accounts of the selected school." }),
-    L("Parents & Sponsors", "nk-accounts", { roles: ["parent"], hint: "Parent / Sponsor accounts and their linked students." }),
-    L("Students & Parent Links", "nk-students", { hint: "Register students and manage parent links." }),
-    L("Recycle Bin", "nk-bin", { hint: "Restore deleted records or remove them permanently." }),
-    L("Platform Audit Logs", "nk-monitor", { tab: "audit", hint: "Who did what, in which school, and the result." })
-  ], "Accounts, students, deletion and monitoring."),
-  group("acctmgmt", "Account Management", "users",
-    "Every account of every school from one place: create, search, filter, suspend, restore and review UIDs. Choose a school at the top of each page.", [
-    L("All Schools", "list", { hint: "Every school registered on the platform." }),
-    L("All Accounts", "nk-accounts", { hint: "Every UID account of the selected school, with search, filters and pages." }),
-    L("Create New Account", "nk-accounts", { create: true, hint: "Choose a role and create the account. The UID is generated automatically." }),
-    L("Head Role Accounts", "nk-accounts", { roles: ["head"], hint: "The Head Role of the selected school." }),
-    L("Principals", "nk-accounts", { roles: ["principal"], hint: "Principal accounts (PRN)." }),
-    L("Vice Principals", "nk-accounts", { roles: ["vice_principal"], hint: "Vice Principal accounts (VPN)." }),
-    L("Teachers", "nk-accounts", { roles: ["teacher"], hint: "Teacher accounts (TCH) with class and subject assignments." }),
-    L("Form Masters", "nk-accounts", { roles: ["form_master"], hint: "Form Master accounts (FM)." }),
-    L("Accountants", "nk-accounts", { roles: ["accountant"], hint: "Accountant accounts (ACC)." }),
-    L("Librarians", "nk-accounts", { roles: ["librarian"], hint: "Librarian accounts (LIB)." }),
-    L("Parents / Sponsors", "nk-accounts", { roles: ["parent"], hint: "Parent / Sponsor accounts (SP) and their linked students." }),
-    L("Registered Students", "nk-students", { hint: "Student records. Students have no UID and no login." }),
-    L("UID Management", "nk-accounts", { uids: true, hint: "Search every UID and see the counter of each role. Issued UIDs are never reused." }),
-    L("Roles and Permissions", "role-list", { hint: "Roles and what each one may do." }),
-    L("Suspended Accounts", "nk-accounts", { status: "suspended", hint: "Accounts that are suspended. Restore them with Activate." }),
-    L("Deactivated Accounts", "nk-accounts", { status: "inactive", hint: "Accounts that are deactivated." }),
-    L("Deleted and Restorable Records", "nk-bin", { hint: "Soft-deleted records. Restore them or remove them permanently." }),
-    L("Account Activity Logs", "nk-monitor", { tab: "audit", hint: "Who did what, in which school, and the result." })
-  ], "All accounts, UIDs, suspended and deleted records."),
-  group("admins", "Platform Administrators", "admin",
-    "Create platform administrators and decide exactly what each one is allowed to do.", [
-    L("All Platform Administrators", "admin-list", { hint: "Every platform administrator on NAFBASE." }),
-    L("Create Platform Administrator", "admin-create", { hint: "Add a new platform administrator profile. They will use this email to sign in once their Auth account is ready." }),
-    L("Edit Administrator", "admin-list", { only: "none", hint: "Choose Edit on an administrator to update their details." }),
-    L("Activate Administrator", "admin-list", { filter: "inactive", only: "Activate", hint: "Inactive administrators that can be activated." }),
-    L("Deactivate Administrator", "admin-list", { filter: "active", only: "Deactivate", hint: "Active administrators that can be deactivated." }),
-    L("Suspend Administrator", "admin-list", { filter: "active", only: "Suspend", hint: "Active administrators that can be suspended." }),
-    L("Restore Administrator", "admin-list", { filter: "suspended", only: "Restore", hint: "Suspended administrators that can be restored." }),
-    "Assign Administrator Role","Assign Permissions","Administrator Activity"
-  ], "Create and manage platform administrators."),
-  group("users", "User Accounts", "users",
-    "Find, create and manage user accounts across every school on the platform.", [
-    L("All Users", "user-list", { hint: "Every user account recorded on the platform." }),
-    L("Create User Account", "user-create", { hint: "Add a new user profile. Link to a school when relevant." }),
-    L("Edit User Account", "user-list", { only: "none", hint: "Choose Edit on a user to update their details." }),
-    L("Activate User", "user-list", { filter: "inactive", only: "Activate", hint: "Inactive users that can be activated." }),
-    L("Deactivate User", "user-list", { filter: "active", only: "Deactivate", hint: "Active users that can be deactivated." }),
-    L("Suspend User", "user-list", { filter: "active", only: "Suspend", hint: "Active users that can be suspended." }),
-    L("Restore User", "user-list", { filter: "suspended", only: "Restore", hint: "Suspended users that can be restored." }),
-    L("View User Details", "user-list", { hint: "Choose View on a user to see full details." }),
-    "Filter Users by School","Filter Users by Role","Account Status Management","Password Reset Request"
-  ], "Search and manage accounts across schools."),
-  group("roles", "Roles & Permissions", "lock",
-    "Define roles, set their permissions and assign them to users.", [
-    L("View All Roles", "role-list", { hint: "Every role defined on the platform." }),
-    L("Create New Role", "role-create", { hint: "Define a new custom role with selected permissions." }),
-    L("Edit Role", "role-list", { only: "Edit", hint: "Choose Edit on a role to change its name or permissions." }),
-    L("Delete Custom Role", "role-list", { only: "Delete", hint: "Remove a custom role that is no longer needed." }),
-    L("View Role Permissions", "role-list", { hint: "Open a role to see the permissions it grants." }),
-    "Assign Role to User","Manage Permissions","Restrict User Access","Configure Custom Roles"
-  ], "Roles, permissions and access limits."),
-  group("plans", "Subscription Plans", "card",
-    "Set up the plans schools can subscribe to, with their prices, durations and limits.", [
-    L("All Subscription Plans", "plan-list", { hint: "Every subscription plan available to schools." }),
-    L("Create Subscription Plan", "plan-create", { hint: "Define a new plan with price, duration and limits." }),
-    L("Edit Plan", "plan-list", { only: "Edit", hint: "Choose Edit on a plan to update price, duration or features." }),
-    L("Activate Plan", "plan-list", { filter: "inactive", only: "Activate", hint: "Inactive plans that can be activated." }),
-    L("Deactivate Plan", "plan-list", { filter: "active", only: "Deactivate", hint: "Active plans that can be deactivated." }),
-    L("Assign Plan to School", "plan-list", { hint: "From a plan, or via school edit, assign a plan to a school." }),
-    "Free Plan","Basic Plan","Set Plan Price","Set Plan Duration","Configure Plan Features","Set School/User Limits"
-  ], "Plans, prices, durations and limits."),
+    L("Recycle Bin", "nk-bin", { hint: "Restore deleted school records or remove them permanently." })
+  ], "Register, review and control schools."),
 
-  group("payments", "Payment History", "receipt",
-    "Review and verify the subscription payments made by schools.", [
-    "All Payments","Successful Payments","Pending Payments","Failed Payments","Payment Details","School Payment History",
-    "Subscription Payment Records","Payment Verification","Payment Reports"
-  ], "Review and verify subscription payments."),
-  group("reports", "Platform Reports", "chart",
-    "Platform-wide reports on schools, people, subscriptions and activity.", [
-    "Schools Reports","Administrators Reports","Users Reports","Subscription Reports","Payment Reports","Platform Activity Reports","Account Status Reports"
-  ], "Reports across the whole platform."),
-  group("settings", "Platform Settings", "sliders",
-    "Control the platform's name, logo, slogan and general configuration.", [
-    "Platform Name","Platform Logo","Platform Slogan","Branding Settings","General Settings","Subscription Settings","Platform Configuration"
-  ], "Name, logo, slogan and configuration."),
-  group("notifications", "Notifications", "bell",
-    "Send announcements and notifications to schools, administrators and users.", [
-    "Create Announcement","Send Notification","Notify All Schools","Notify Platform Administrators","Notify Selected Users",
-    "Notification History","Manage Notifications"
-  ], "Announcements and notifications."),
-  group("security", "Security & Audit Logs", "shield",
-    "Monitor logins, role changes and administrator actions across the platform.", [
-    L("Platform Audit Logs", "audit", { hint: "The most recent 100 recorded actions on the platform." }),
-    "Administrator Activities","User Activities","Login Activities","Failed Login Records","Role Changes",
-    "Permission Changes","Security Monitoring","Access History"
-  ], "Audit logs and security monitoring."),
-  group("transport", "Transport Management", "truck",
-    "Vehicles, drivers, routes, student transport registration and transport fees. Choose a school at the top of each page.", [
-    L("Transport Dashboard", "ops-dash", { mod: "transport", hint: "Overview of the school's transport, with expiry alerts." }),
-    L("Vehicle Records", "ops", { ent: "vehicles", hint: "Buses and other vehicles owned or used by the school." }),
-    L("Drivers", "ops", { ent: "drivers", hint: "Drivers, their phone numbers and licence details." }),
-    L("Transport Routes", "ops", { ent: "routes", hint: "Routes, start and end points and stops." }),
-    L("Student Transport Registration", "ops", { ent: "registrations", hint: "Students registered to use school transport." }),
-    L("Transport Fees", "ops", { ent: "tfees", hint: "Transport fee for each route and term." }),
-    L("Vehicle Assignments", "ops", { ent: "assignments", hint: "Which vehicle and driver serve each route." }),
-    L("Transport Attendance", "ops", { ent: "tattendance", hint: "Record who boarded, was absent or late." }),
-    L("Transport Reports", "ops-report", { mod: "transport", hint: "Printable transport reports." })
-  ], "Vehicles, drivers, routes and transport fees."),
-  group("facilities", "Facilities & Inventory", "box",
-    "Buildings, classrooms, laboratories, furniture, equipment, assets, stock and maintenance. Choose a school at the top of each page.", [
-    L("Facilities Dashboard", "ops-dash", { mod: "facilities", hint: "Overview of facilities, low stock and open maintenance." }),
-    L("School Buildings", "ops", { ent: "buildings", hint: "Buildings and their condition." }),
-    L("Classrooms", "ops", { ent: "classrooms", hint: "Classrooms, capacity and condition." }),
-    L("Laboratories", "ops", { ent: "labs", hint: "Science, computer and other laboratories." }),
-    L("Furniture", "ops", { ent: "furniture", hint: "Desks, chairs, tables and other furniture." }),
-    L("Learning Equipment", "ops", { ent: "equipment", hint: "Teaching aids, ICT, science and sports equipment." }),
-    L("School Assets", "ops", { ent: "assets", hint: "Assets with tag, cost and status." }),
-    L("Inventory Records", "ops", { ent: "inventory", hint: "Counts of items kept by the school." }),
-    L("Stock Management", "ops", { ent: "stock", hint: "Stock items with stock in, stock out and history." }),
-    L("Maintenance Records", "ops", { ent: "maintenance", hint: "Faults reported and repair work done." }),
-    L("Asset Reports", "ops-report", { mod: "facilities", hint: "Printable asset, condition, stock and maintenance reports." })
-  ], "Buildings, assets, stock and maintenance."),
-  group("discipline", "Discipline & Student Welfare", "heart",
-    "Behaviour, disciplinary cases, warnings, awards, counselling, welfare and incidents. Choose a school at the top of each page.", [
-    L("Discipline Dashboard", "ops-dash", { mod: "discipline", hint: "Overview of cases, incidents and overdue follow-ups." }),
-    L("Behaviour Records", "ops", { ent: "behaviour", hint: "Positive and negative behaviour records." }),
-    L("Disciplinary Cases", "ops", { ent: "cases", hint: "Offences, severity, action taken and status." }),
-    L("Student Warnings", "ops", { ent: "warnings", hint: "Verbal and written warnings." }),
-    L("Rewards & Awards", "ops", { ent: "rewards", hint: "Awards and recognition given to students." }),
-    L("Counselling Records", "ops", { ent: "counselling", hint: "Confidential counselling sessions." }),
-    L("Student Welfare", "ops", { ent: "welfare", hint: "Health, family, financial and safety concerns and support." }),
-    L("Incident Reports", "ops", { ent: "incidents", hint: "Incidents that happened in or around the school." }),
-    L("Follow-up Records", "ops", { ent: "followups", hint: "Actions to follow up, who owns them and when they are due." }),
-    L("Discipline Reports", "ops-report", { mod: "discipline", hint: "Printable discipline and welfare reports." })
-  ], "Behaviour, discipline, counselling and welfare."),
-  group("events", "Events & Activities", "calendar",
-    "School events, competitions, sports, cultural activities, clubs, excursions, assemblies and announcements. Choose a school at the top of each page.", [
-    L("Events Dashboard", "ops-dash", { mod: "events", hint: "Overview of what is coming up." }),
-    L("School Events", "ops", { ent: "events", hint: "Events on the school calendar." }),
-    L("Academic Competitions", "ops", { ent: "competitions", hint: "Quizzes, spelling bees and other academic competitions." }),
-    L("Sports Activities", "ops", { ent: "sports", hint: "Sports days, matches and results." }),
-    L("Cultural Activities", "ops", { ent: "cultural", hint: "Drama, dance, cultural days and similar activities." }),
-    L("Clubs & Societies", "ops", { ent: "clubs", hint: "Clubs, societies, patrons and meeting times." }),
-    L("Excursions", "ops", { ent: "excursions", hint: "Trips, dates, cost and teacher in charge." }),
-    L("Assembly Records", "ops", { ent: "assembly", hint: "Assembly themes, speakers and notes." }),
-    L("Event Calendar", "ops-calendar", { hint: "Everything with a date, grouped by month." }),
-    L("Event Announcements", "ops", { ent: "announcements", hint: "Announcements about events, as draft or published." }),
-    L("Events Reports", "ops-report", { mod: "events", hint: "Printable events and activities reports." })
-  ], "Events, sports, clubs and excursions."),
-  group("admissions", "Admission & Enrolment", "users",
-    "Online applications, review, approval, admission numbers and student registration. Choose a school at the top of each page.", [
-    L("Admissions Dashboard", "ops-dash", { mod: "admissions", hint: "Applications waiting and recent admissions." }),
-    L("Admission Applications", "ops", { ent: "applications", hint: "All admission applications for the selected school." }),
-    L("Review Applications", "ops", { ent: "applications", filter: "pending", hint: "Applications waiting for review." }),
-    L("Approve / Reject Admission", "ops", { ent: "applications", hint: "Open an application to approve or reject it." }),
-    L("Applicant Records", "ops", { ent: "applicants", hint: "People who applied to join the school." }),
-    L("Student Registration", "ops", { ent: "students", hint: "Register a new student after admission is approved." }),
-    L("Student Transfer In", "ops", { ent: "transfers", hint: "Students transferring into this school." }),
-    L("Admission History", "ops", { ent: "admissionHistory", hint: "Past admission decisions and letters issued." }),
-    L("Admission Reports", "ops-report", { mod: "admissions", hint: "Printable admission reports." })
-  ], "Applications, approval and registration."),
-  group("students", "Student Management", "users",
-    "All students, profiles, categories, promotion, suspension, withdrawal and medical records. Choose a school at the top of each page.", [
-    L("Students Dashboard", "ops-dash", { mod: "students", hint: "Population by class and status." }),
-    L("All Students", "ops", { ent: "students", hint: "Every student in the selected school." }),
-    L("Register New Student", "ops", { ent: "students", hint: "Add a student record." }),
-    L("Student Profiles", "ops", { ent: "students", hint: "Open View on a student for the full profile." }),
-    L("Student Categories", "ops", { ent: "studentCategories", hint: "Boarding, day, scholarship and other categories." }),
-    L("Student Promotion", "ops", { ent: "promotions", hint: "Promote students to the next class." }),
-    L("Student Repetition", "ops", { ent: "repetitions", hint: "Students repeating a class." }),
-    L("Student Suspension", "ops", { ent: "suspensions", hint: "Suspended students and return dates." }),
-    L("Student Withdrawal", "ops", { ent: "withdrawals", hint: "Students who left the school." }),
-    L("Graduated Students", "ops", { ent: "graduates", hint: "Students who completed their programme." }),
-    L("Transferred Students", "ops", { ent: "transfers", hint: "Students who transferred out or in." }),
-    L("Student Medical Info", "ops", { ent: "medical", hint: "Medical and emergency contacts." }),
-    L("Student Documents", "ops", { ent: "studentDocs", hint: "Uploaded student documents." }),
-    L("Student Reports", "ops-report", { mod: "students", hint: "Printable student reports." })
-  ], "Students, promotion and records."),
-  group("staff", "Staff & Human Resources", "admin",
-    "Teaching and non-teaching staff, departments, leave, payroll records and performance. Choose a school at the top of each page.", [
-    L("Staff Dashboard", "ops-dash", { mod: "staff", hint: "Headcount and open leave." }),
-    L("All Staff", "ops", { ent: "staff", hint: "Every staff member in the selected school." }),
-    L("Register New Staff", "ops", { ent: "staff", hint: "Add a staff record." }),
-    L("Teaching Staff", "ops", { ent: "staff", filter: "teaching", hint: "Teachers only." }),
-    L("Non-Teaching Staff", "ops", { ent: "staff", filter: "non_teaching", hint: "Admin, support and other staff." }),
-    L("Staff Departments", "ops", { ent: "departments", hint: "Departments and units." }),
-    L("Staff Designations", "ops", { ent: "designations", hint: "Job titles used in the school." }),
-    L("Staff Attendance", "ops", { ent: "staffAttendance", hint: "Daily staff attendance." }),
-    L("Staff Leave", "ops", { ent: "leave", hint: "Leave requests and approvals." }),
-    L("Staff Payroll Records", "ops", { ent: "payroll", hint: "Salary and payroll notes (not a full payroll system)." }),
-    L("Staff Performance", "ops", { ent: "performance", hint: "Appraisal records." }),
-    L("Staff Reports", "ops-report", { mod: "staff", hint: "Printable staff reports." })
-  ], "Staff records, leave and performance."),
-  group("parents", "Parents & Guardians", "user",
-    "Parent profiles, links to students and meeting records. Choose a school at the top of each page.", [
-    L("Parents Dashboard", "ops-dash", { mod: "parents", hint: "Linked parents and contacts." }),
-    L("All Parents", "ops", { ent: "parents", hint: "Every parent or guardian on record." }),
-    L("Register Parent", "ops", { ent: "parents", hint: "Add a parent or guardian." }),
-    L("Link Parent to Student", "ops", { ent: "parentLinks", hint: "Connect a parent to one or more students." }),
-    L("Parent Meetings", "ops", { ent: "parentMeetings", hint: "PTA and individual meeting notes." }),
-    L("Parent Reports", "ops-report", { mod: "parents", hint: "Printable parent reports." })
-  ], "Parents, links and meetings."),
-  group("classes", "Classes & Arms", "school",
-    "Classes, arms, capacity, class teachers and class lists. Choose a school at the top of each page.", [
-    L("Classes Dashboard", "ops-dash", { mod: "classes", hint: "Classes, arms and capacity." }),
-    L("All Classes", "ops", { ent: "classes", hint: "Nursery, primary and secondary classes." }),
-    L("Class Arms", "nk-arms", { hint: "Arms such as A, B, C under each class." }),
-    L("Assign Class Teachers", "ops", { ent: "classTeachers", hint: "Form masters and class teachers." }),
-    L("Class Lists", "ops", { ent: "classLists", hint: "Students in each class arm." }),
-    L("Sections", "ops", { ent: "sections", hint: "Adult men, women, Tahfeez and Islamiyya sections." }),
-    L("Starter Setup", "nk-starter", { hint: "Load the official classes, subjects, sections and sessions." }),
-    L("Class Reports", "ops-report", { mod: "classes", hint: "Printable class reports." })
-  ], "Classes, arms and teachers."),
-  group("subjects", "Subject Management", "receipt",
-    "Subjects, assignment to classes and subject teachers. Choose a school at the top of each page.", [
-    L("Subjects Dashboard", "ops-dash", { mod: "subjects", hint: "Subjects and assignments." }),
-    L("All Subjects", "ops", { ent: "subjects", hint: "Create and edit subjects." }),
+  group("teachers", "Teachers Management", "users",
+    "Create and manage teacher and staff UID accounts. Choose a school at the top of each page.", [
+    L("All Teachers & Staff", "nk-accounts", { roles: ["principal", "vice_principal", "teacher", "form_master", "accountant", "librarian"], hint: "Staff accounts of the selected school." }),
+    L("Register New Teacher / Staff", "nk-accounts", { roles: ["principal", "vice_principal", "teacher", "form_master", "accountant", "librarian"], create: true, hint: "Create a new staff account. UID is generated automatically." }),
+    L("Teaching Staff", "nk-accounts", { roles: ["teacher", "form_master"], hint: "Teachers and form masters only." }),
+    L("Non-Teaching Staff", "nk-accounts", { roles: ["principal", "vice_principal", "accountant", "librarian"], hint: "Principal, vice principal, accountant and librarian." }),
+    L("Head Role Accounts", "nk-accounts", { roles: ["head"], hint: "Create the Head Role of a school and choose what it may do." }),
+    L("School Accounts (UID)", "nk-accounts", { hint: "Every school UID account in one list." })
+  ], "Teachers and staff accounts."),
+
+  group("students", "Students Management", "users",
+    "Register students and manage student records. Choose a school at the top of each page.", [
+    L("All Students", "nk-students", { hint: "Every student of the selected school." }),
+    L("Register New Student", "nk-students", { create: true, hint: "Register a new student and optionally link a parent." }),
+    L("Student Profiles", "nk-students", { hint: "Open a student to see the full profile." }),
+    L("Link Parent to Student", "nk-students", { hint: "Link an existing parent account to a student." })
+  ], "Students records."),
+
+  group("parents", "Parents & Guardians", "users",
+    "Parent and guardian UID accounts — same account system as teachers and staff. Choose a school at the top of each page.", [
+    L("All Parents & Guardians", "nk-accounts", { roles: ["parent"], hint: "Every parent / guardian account of the selected school." }),
+    L("Register Parent / Guardian", "nk-accounts", { roles: ["parent"], create: true, hint: "Create a parent or guardian account. UID is generated automatically." }),
+    L("Link Parent to Student", "nk-students", { hint: "Link a parent / guardian account to one or more students." }),
+    L("Parent Status Management", "nk-accounts", { roles: ["parent"], hint: "Activate, deactivate or suspend parent accounts." })
+  ], "Parent and guardian accounts."),
+
+  group("subjects", "Subjects Management", "receipt",
+    "Subjects, Arabic names, assignment to classes and subject teachers. Choose a school at the top of each page.", [
+    L("All Subjects", "ops", { ent: "subjects", hint: "Create and edit subjects (including Arabic names)." }),
     L("Assign Subjects to Classes", "nk-classsubjects", { hint: "Tick the classes that offer each subject." }),
     L("Subject Teachers", "ops", { ent: "subjectTeachers", hint: "Who teaches each subject in a class." }),
-    L("Subject Combinations", "ops", { ent: "combinations", hint: "Science, arts and commercial combinations." }),
+    L("Starter Setup", "nk-starter", { hint: "Load the official classes, subjects, sections and sample sessions." }),
     L("Subject Reports", "ops-report", { mod: "subjects", hint: "Printable subject reports." })
-  ], "Subjects and teachers."),
-  group("academic", "Academic Sessions & Terms", "calendar",
-    "Sessions, terms, current session and academic calendar. Choose a school at the top of each page.", [
-    L("Academic Dashboard", "ops-dash", { mod: "academic", hint: "Current session and term." }),
+  ], "Subjects and class assignments."),
+
+  group("sections", "Section Management", "school",
+    "School sections, classes and arms. Choose a school at the top of each page.", [
+    L("All Sections", "ops", { ent: "sections", hint: "Create and edit school sections." }),
+    L("Classes & Arms", "nk-arms", { hint: "Class arms (A, B, C) for the selected school." }),
+    L("Class Lists", "ops", { ent: "classLists", hint: "Students in each class arm." }),
+    L("Starter Setup", "nk-starter", { hint: "Load official sections and other starter data." })
+  ], "Sections, classes and arms."),
+
+  group("academic", "Session & Terms", "calendar",
+    "Academic sessions, terms and the current session/term. Choose a school at the top of each page.", [
     L("Academic Sessions", "nk-academic", { tab: "sessions", hint: "Create sessions and set the current session." }),
     L("Terms", "nk-academic", { tab: "terms", hint: "First, second and third terms and the current term." }),
     L("Session History", "nk-academic", { tab: "history", hint: "Every session with its terms and student counts." }),
-    L("Academic Calendar", "ops", { ent: "academicCalendar", hint: "Important academic dates." }),
-    L("Session Reports", "ops-report", { mod: "academic", hint: "Printable session reports." })
+    L("Academic Calendar", "ops", { ent: "academicCalendar", hint: "Important academic dates for the school." })
   ], "Sessions and terms."),
-  group("timetable", "Timetable Management", "calendar",
-    "Class, teacher and examination timetables. Choose a school at the top of each page.", [
-    L("Timetable Dashboard", "ops-dash", { mod: "timetable", hint: "Published timetables." }),
-    L("Class Timetables", "ops", { ent: "classTimetables", hint: "Weekly class timetables." }),
-    L("Teacher Timetables", "ops", { ent: "teacherTimetables", hint: "Each teacher's periods." }),
-    L("Examination Timetable", "ops", { ent: "examTimetables", hint: "Exam dates and venues." }),
-    L("Timetable Reports", "ops-report", { mod: "timetable", hint: "Printable timetables." })
-  ], "Class and exam timetables."),
+
+  group("results", "Results Review", "chart",
+    "Review marks by session, term and class: view, approve, return for correction, publish or reopen. Choose a school at the top of the page.", [
+    L("Results Review", "nk-results", { hint: "Pick session, term and class, then View marks, Approve, Return for correction, Publish / Recalculate or Reopen." }),
+    L("CA Marks (raw)", "ops", { ent: "caMarks", hint: "Raw continuous assessment records." }),
+    L("Exam Marks (raw)", "ops", { ent: "examMarks", hint: "Raw examination mark records." }),
+    L("Result Sheets", "ops", { ent: "resultSheets", hint: "Compiled result sheets." }),
+    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets." })
+  ], "Results review workflow."),
+
+  group("grading", "Grading System", "sliders",
+    "Grade boundaries, remarks and result settings. Choose a school at the top of each page.", [
+    L("Grading System", "ops", { ent: "gradingSystem", hint: "Grade letters, minimum scores and remarks." }),
+    L("Result Settings", "ops", { ent: "resultSettings", hint: "How results are calculated and displayed." }),
+    L("Exam Setup", "ops", { ent: "examSetup", hint: "Exam types, weights and configuration." })
+  ], "Grading and result settings."),
+
   group("attendance", "Attendance Management", "users",
-    "Student and staff attendance, summaries and history. Choose a school at the top of each page.", [
-    L("Attendance Dashboard", "ops-dash", { mod: "attendance", hint: "Today's attendance snapshot." }),
-    L("Student Attendance", "ops", { ent: "studentAttendance", hint: "Daily student attendance by class." }),
-    L("Staff Attendance", "ops", { ent: "staffAttendance", hint: "Daily staff attendance." }),
-    L("Attendance History", "ops", { ent: "studentAttendance", hint: "Search past attendance records." }),
-    L("Attendance Reports", "ops-report", { mod: "attendance", hint: "Printable attendance reports." })
-  ], "Daily attendance records."),
-  group("examinations", "Examination & Assessment", "chart",
-    "CA, terminal exams, marks entry and verification. Choose a school at the top of each page.", [
-    L("Exams Dashboard", "ops-dash", { mod: "examinations", hint: "Open assessments and marks status." }),
-    L("Examination Setup", "ops", { ent: "examSetup", hint: "Create an examination or assessment period." }),
-    L("Continuous Assessment", "ops", { ent: "caMarks", hint: "CA 1, CA 2 and class tests." }),
-    L("Terminal Examinations", "ops", { ent: "examMarks", hint: "End-of-term examination marks." }),
-    L("Marks Entry", "ops", { ent: "examMarks", hint: "Enter or edit marks." }),
-    L("Marks Verification", "ops", { ent: "marksVerification", hint: "Verify and approve entered marks." }),
-    L("Examination Reports", "ops-report", { mod: "examinations", hint: "Printable examination reports." })
-  ], "CA, exams and marks."),
-  group("results", "Results & Report Cards", "chart",
-    "Totals, grades, positions, report cards and transcripts. Choose a school at the top of each page.", [
-    L("Results Dashboard", "ops-dash", { mod: "results", hint: "Published and locked results." }),
-    L("Compile Results", "ops", { ent: "resultSheets", hint: "Totals, grades, averages and positions." }),
-    L("Publish Results", "ops", { ent: "resultSheets", hint: "Approve and publish class results." }),
-    L("Report Cards", "ops", { ent: "reportCards", hint: "Generate student report cards." }),
-    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets." }),
-    L("Academic Transcripts", "ops", { ent: "transcripts", hint: "Multi-session transcripts." }),
-    L("Results Reports", "ops-report", { mod: "results", hint: "Printable results reports." })
-  ], "Results and report cards."),
-  group("fees", "School Fees & Finance", "card",
-    "Fee structures, invoices, payments, outstanding fees and basic financial records. Choose a school at the top of each page.", [
-    L("Fees Dashboard", "ops-dash", { mod: "fees", hint: "Collected and outstanding this term." }),
-    L("Fee Categories", "ops", { ent: "feeCategories", hint: "Tuition, PTA, boarding and other fee types." }),
-    L("Fee Structure", "ops", { ent: "feeStructure", hint: "Amounts by class and term." }),
-    L("Student Fee Accounts", "ops", { ent: "feeAccounts", hint: "What each student owes and has paid." }),
-    L("Record Payments", "ops", { ent: "feePayments", hint: "Record a fee payment and issue a receipt note." }),
-    L("Outstanding Fees", "ops", { ent: "feeAccounts", filter: "outstanding", hint: "Students with balances." }),
-    L("Expenses", "ops", { ent: "expenses", hint: "School expenses." }),
-    L("Income Records", "ops", { ent: "income", hint: "Other income besides fees." }),
-    L("Financial Reports", "ops-report", { mod: "fees", hint: "Printable fee and finance reports." })
-  ], "Fees, payments and expenses."),
-  group("library", "School Library", "box",
-    "Books, borrowers, issues, returns and overdue items. Choose a school at the top of each page.", [
-    L("Library Dashboard", "ops-dash", { mod: "library", hint: "Books out and overdue." }),
-    L("Book Categories", "ops", { ent: "bookCategories", hint: "Fiction, textbooks and other categories." }),
-    L("Book Catalogue", "ops", { ent: "books", hint: "All books in the library." }),
-    L("Issue Books", "ops", { ent: "bookIssues", hint: "Issue a book to a borrower." }),
-    L("Return Books", "ops", { ent: "bookIssues", hint: "Mark books as returned." }),
-    L("Overdue Books", "ops", { ent: "bookIssues", filter: "overdue", hint: "Books past their return date." }),
-    L("Library Reports", "ops-report", { mod: "library", hint: "Printable library reports." })
-  ], "Catalogue, issues and returns."),
-  group("certificates", "Certificates & Graduation", "receipt",
-    "Graduating students, certificates and alumni. Choose a school at the top of each page.", [
-    L("Graduation Dashboard", "ops-dash", { mod: "certificates", hint: "Current graduating set." }),
-    L("Graduating Students", "ops", { ent: "graduates", hint: "Students in the current graduating class." }),
-    L("Generate Certificates", "ops", { ent: "certificates", hint: "Certificate records issued by the school." }),
-    L("Leaving Certificates", "ops", { ent: "certificates", filter: "leaving", hint: "Leaving and transfer certificates." }),
-    L("Alumni Records", "ops", { ent: "alumni", hint: "Former students directory." }),
-    L("Certificate Reports", "ops-report", { mod: "certificates", hint: "Printable certificate reports." })
-  ], "Certificates and alumni."),
+    "Daily attendance, reports and behaviour. Choose a school at the top of each page.", [
+    L("Student Attendance", "ops", { ent: "studentAttendance", hint: "Mark and review daily student attendance." }),
+    L("Attendance Reports", "ops", { ent: "attendanceReports", hint: "Summaries and printable attendance reports." }),
+    L("Behaviour Records", "ops", { ent: "behaviour", hint: "Positive and negative behaviour notes." }),
+    L("Student Warnings", "ops", { ent: "warnings", hint: "Verbal and written warnings." })
+  ], "Attendance and related records."),
+
+  group("schoolinfo", "Schools Information", "school",
+    "Public and internal school information and branding. Choose a school at the top of each page.", [
+    L("School Info", "ops", { ent: "schoolInfo", hint: "About the school, address, contacts and public details." }),
+    L("School Branding", "ops", { ent: "schoolBranding", hint: "Logo, colours and display name for the school portal." }),
+    L("School Branches", "ops", { ent: "schoolBranches", hint: "Campuses or branches of the school." }),
+    L("School Settings", "ops", { ent: "schoolSettings", hint: "Operational settings for the selected school." })
+  ], "School information and branding."),
+
+  group("announcement", "Announcement", "bell",
+    "Platform announcements and school notices.", [
+    L("Create Announcement", "compose", { audience: "announcement", hint: "Write and send a platform announcement." }),
+    L("Notify All Schools", "compose", { audience: "all_schools", hint: "Send a notice to every registered school." }),
+    L("Notification History", "notices", { hint: "Past announcements and notifications." }),
+    L("Manage Notifications", "notices", { manage: true, hint: "Edit or remove existing notifications." }),
+    L("School Notice Board", "ops", { ent: "noticeBoard", hint: "Notices published inside a selected school." })
+  ], "Announcements and notices."),
+
+  group("examtt", "Examination Time Table", "calendar",
+    "Examination and class timetables. Choose a school at the top of each page.", [
+    L("Examination Timetable", "ops", { ent: "examTimetables", hint: "Exam dates, papers and venues." }),
+    L("Class Timetables", "ops", { ent: "classTimetables", hint: "Weekly class timetables." }),
+    L("Teacher Timetables", "ops", { ent: "teacherTimetables", hint: "Timetables for individual teachers." }),
+    L("Timetable Periods", "ops", { ent: "timetablePeriods", hint: "Period times used by the school." })
+  ], "Exam and class timetables."),
+
+  group("reportcards", "Report Card & Broadsheet", "receipt",
+    "Report cards, broadsheets and certificates. Choose a school at the top of each page.", [
+    L("Report Cards", "ops", { ent: "reportCards", hint: "Generate and issue student report cards." }),
+    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets for results." }),
+    L("Certificates", "ops", { ent: "certificates", hint: "Certificates issued by the school." }),
+    L("Transcripts", "ops", { ent: "transcripts", hint: "Student academic transcripts." })
+  ], "Report cards and broadsheets."),
+
+  group("promotion", "Students Promotion", "users",
+    "Promote students to the next class or session. Choose a school at the top of each page.", [
+    L("Student Promotions", "ops", { ent: "studentPromotions", hint: "Promote students by class or individually." }),
+    L("Promotion Settings", "ops", { ent: "promotionSettings", hint: "Rules for automatic or manual promotion." })
+  ], "Student promotion."),
+
+  group("graduated", "Graduated Students", "receipt",
+    "Graduated students, alumni and certificates. Choose a school at the top of each page.", [
+    L("Graduated Students", "ops", { ent: "graduatedStudents", hint: "Students who have completed the school." }),
+    L("Generate Certificates", "ops", { ent: "certificates", hint: "Certificate records for graduates." }),
+    L("Alumni Records", "ops", { ent: "alumni", hint: "Former students directory." })
+  ], "Graduates and alumni."),
+
+  group("messages", "Messages", "bell",
+    "Platform messages and school messaging.", [
+    L("Send Notification", "compose", { hint: "Compose and send a platform message or notification." }),
+    L("Notification History", "notices", { hint: "History of platform messages." }),
+    L("Parent Messages", "ops", { ent: "parentMessages", hint: "Messages between school and parents." }),
+    L("Staff Messages", "ops", { ent: "staffMessages", hint: "Internal staff messages." })
+  ], "Messaging."),
+
+  group("support", "Support", "shield",
+    "Support contacts and platform help settings.", [
+    L("Support Contacts", "settings", { fields: ["supportEmail", "supportPhone"], hint: "Email and phone shown for platform support." }),
+    L("Platform Name & Branding", "settings", { fields: ["name", "slogan", "logo", "resetLogo"], hint: "Platform display name, slogan and logo." })
+  ], "Support and help contacts."),
+
+  group("fees", "Fees & Payment Management", "card",
+    "School fees, payments and platform subscription payments.", [
+    L("All Platform Payments", "payments", { hint: "Every recorded platform subscription payment." }),
+    L("Successful Payments", "payments", { filter: "successful", hint: "Confirmed successful payments." }),
+    L("Pending Payments", "payments", { filter: "pending", hint: "Payments waiting for verification." }),
+    L("Record Subscription Payment", "payments", { record: true, hint: "Record a payment received from a school." }),
+    L("Fee Structure", "ops", { ent: "feeStructure", hint: "Fee structure of the selected school." }),
+    L("Fee Payments", "ops", { ent: "feePayments", hint: "Fee payments recorded for students." }),
+    L("School Expenses", "ops", { ent: "schoolExpenses", hint: "Expenses of the selected school." })
+  ], "Fees and payments."),
+
+  group("settings", "Settings", "sliders",
+    "Platform-wide settings, plans and administrators.", [
+    L("Platform Name", "settings", { fields: ["name"], hint: "Change the platform display name." }),
+    L("Platform Logo", "settings", { fields: ["logo", "resetLogo"], hint: "Upload or reset the platform logo." }),
+    L("General Settings", "settings", { fields: ["supportEmail", "supportPhone"], hint: "Support email and phone." }),
+    L("Subscription Settings", "settings", { fields: ["currency", "duration"], hint: "Default currency and plan duration." }),
+    L("Subscription Plans", "plan-list", { hint: "Create and edit subscription plans." }),
+    L("Platform Administrators", "admin-list", { hint: "Platform administrator accounts." }),
+    L("Roles & Permissions", "role-list", { hint: "Custom roles and their permissions." }),
+    L("User Accounts", "user-list", { hint: "Platform-level user accounts." })
+  ], "Platform settings."),
+
+  group("audit", "Audit Logs", "shield",
+    "Who did what, in which school, and the result.", [
+    L("Platform Audit Logs", "nk-monitor", { tab: "audit", hint: "Full platform activity and audit trail." }),
+    L("Monitoring Dashboard", "nk-monitor", { hint: "Schools, accounts and recent activity." }),
+    L("Account Activity", "nk-monitor", { tab: "activity", hint: "Recently created, updated, deleted and suspended accounts." }),
+    L("Security Monitoring", "monitoring", { hint: "Security-related events and monitoring." })
+  ], "Audit and monitoring."),
 
   group("owner", "My Owner Profile", "user",
     "Your own Platform Owner account.", [
     { label: "View Owner Profile", live: true, page: "profile" },
-    "Edit Owner Information","Change Password","Account Security",
-    { label: "Logout", live: true, action: "logout" }
+    L("Edit Owner Information", "owner-edit", { hint: "Update the Platform Owner display name and contact details." }),
+    L("Change Password", "password", { hint: "Change the sign-in password for this owner account." }),
+    L("Account Security", "security", { hint: "Security options for the owner account." }),
+    { label: "Log out", live: true, action: "logout" }
   ], "View your Platform Owner account details.")
 ];
 
@@ -6844,12 +6752,18 @@ async function nkAccountForm(ctx, o) {
   const uidNote = el("div", { class: "nk-note", style: "grid-column:1/-1" });
   const msg = el("div");
   const submit = el("button", { class: "nk-btn", type: "submit", text: ex ? "Save changes" : "Create account" });
-  const grid = el("div", { class: "nk-grid" },
-    nkField("Role", roleSel), nkField("Account status", nkSelect("status", Object.entries(NK_STATUS), ex ? ex.status : "active")),
-    nkField("Full name *", nkInput("fullName", ex && ex.fullName)), nkField("Phone number *", nkInput("phone", ex && ex.phone, { type: "tel" })),
-    nkField("Email address (optional)", nkInput("email", ex && ex.email, { type: "email" })),
-    nkField("Gender *", nkSelect("gender", [["", "— Select —"], ["Male", "Male"], ["Female", "Female"]], ex ? ex.gender : "")),
-    nkField("Photograph (optional)", nkPhotoField(state), true), uidNote, extras);
+  const statusSel = nkSelect("status", Object.entries(NK_STATUS), ex ? ex.status : "active");
+  const grid = el("div", { class: "nk-grid" });
+  grid.append(nkField("Role", roleSel));
+  if (ex) grid.append(nkField("Account status", statusSel));
+  grid.append(nkField("Full name *", nkInput("fullName", ex && ex.fullName)));
+  grid.append(nkField("Gender *", nkSelect("gender", [["", "— Select —"], ["Male", "Male"], ["Female", "Female"]], ex ? ex.gender : "")));
+  if (ex) {
+    grid.append(nkField("Phone number", nkInput("phone", ex && ex.phone, { type: "tel" })));
+    grid.append(nkField("Email address (optional)", nkInput("email", ex && ex.email, { type: "email" })));
+    grid.append(nkField("Photograph (optional)", nkPhotoField(state), true));
+  }
+  grid.append(uidNote, extras);
 
   /* ---------- Teacher class & subject assignment workflow (select class -> its subjects -> add another class -> review) ---------- */
   const lc = v => String(v || "").trim().toLowerCase();
@@ -6901,7 +6815,7 @@ async function nkAccountForm(ctx, o) {
   drawAssign();
   const drawExtras = () => {
     const role = ex ? ex.role : roleSel.value, def = NK_ROLES[role];
-    uidNote.textContent = ex ? "UID: " + ex.uid + " (cannot be changed)" : "A UID (" + def.prefix + "0001 style) is generated automatically when you save. There is no password for this account.";
+    uidNote.textContent = ex ? "UID: " + ex.uid + " (cannot be changed)" : "A UID like (" + def.prefix + "0001 style) is generated automatically when you save. There is no password for this account.";
     extras.replaceChildren();
     if (def.assignments) extras.append(nkField("Class & subject assignments", assign.host, true));
     else if (def.classes) extras.append(nkField("Assigned class", nkChecks("classes", liveClasses.map(c => [c.id, c.name || c.id]), ex && ex.assignedClassIds), true));
@@ -6924,11 +6838,14 @@ async function nkAccountForm(ctx, o) {
       const v = { role, fullName: (fd.get("fullName") || "").trim(), phone: (fd.get("phone") || "").trim(), email: (fd.get("email") || "").trim().toLowerCase(),
         gender: fd.get("gender") || "", status: fd.get("status") || "active", photo: state.photo };
       if (v.fullName.length < 2) throw new Error("Enter the full name.");
-      if (v.phone.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number.");
-      if (!nkEmailOk(v.email)) throw new Error("Enter a valid email address or leave it empty.");
       if (!v.gender) throw new Error("Select the gender.");
-      const clash = (o.accounts || []).find(a => !a.deleted && a.role === role && a.phone === v.phone && (!ex || a.uid !== ex.uid));
-      if (clash) throw new Error("A " + def.label + " with this phone number already exists (" + clash.uid + ").");
+      if (v.phone && v.phone.replace(/\D/g, "").length < 7) throw new Error("Enter a valid phone number or leave it empty.");
+      if (!nkEmailOk(v.email)) throw new Error("Enter a valid email address or leave it empty.");
+      if (!ex) { v.status = "active"; v.phone = v.phone || ""; v.email = v.email || ""; v.photo = v.photo || ""; }
+      if (v.phone) {
+        const clash = (o.accounts || []).find(a => !a.deleted && a.role === role && a.phone && a.phone === v.phone && (!ex || a.uid !== ex.uid));
+        if (clash) throw new Error("A " + def.label + " with this phone number already exists (" + clash.uid + ").");
+      }
       if (role === "head" && !ex && (o.accounts || []).some(a => a.role === "head" && !a.deleted)) throw new Error("This school already has its primary Head Role account.");
       if (def.assignments) {
         v.assignments = [];
@@ -7858,6 +7775,167 @@ async function nkSchoolKind(item) {
    PLATFORM OWNER VIEWS
    ===================================================================== */
 let nkLastSchool = "";
+
+async function nkResultsReviewModule(ctx, host) {
+  host.replaceChildren(nkLoading("Loading results review..."));
+  const [sessions, terms, classes, caMarks, examMarks] = await Promise.all([
+    nkRead(ctx, "academicSessions").catch(() => []),
+    nkRead(ctx, "academicTerms").catch(() => []),
+    nkRead(ctx, "schoolClasses").catch(() => []),
+    nkRead(ctx, "caMarks").catch(() => []),
+    nkRead(ctx, "examMarks").catch(() => [])
+  ]);
+  const liveS = sessions.filter(nkLive);
+  const liveT = terms.filter(nkLive);
+  const liveC = classes.filter(nkLive);
+  const curS = liveS.find(s => String(s.status || "").toLowerCase() === "current") || liveS[0];
+  const termsOf = sid => liveT.filter(t => t.sessionId === sid || t.session === ((liveS.find(s => s.id === sid) || {}).name));
+  const curT = curS ? (termsOf(curS.id).find(t => String(t.status || "").toLowerCase() === "current") || termsOf(curS.id)[0]) : null;
+  let sessionId = curS ? curS.id : "";
+  let termId = curT ? curT.id : "";
+  let classId = liveC[0] ? liveC[0].id : "";
+  let className = liveC[0] ? (liveC[0].name || "") : "";
+  let loaded = { ca: caMarks, exam: examMarks };
+  const msg = el("div"), tableHost = el("div"), banner = el("div", { class: "nk-banner" });
+  const sessionOf = id => liveS.find(s => s.id === id);
+  const termOf = id => liveT.find(t => t.id === id);
+  const classOf = id => liveC.find(c => c.id === id);
+  const markStatus = m => {
+    const s = String(m.status || "").toLowerCase();
+    if (m.published === true || s === "published" || s === "issued") return "published";
+    if (s === "approved" || s === "verified") return "approved";
+    if (s === "returned" || s === "rejected" || s === "return_for_correction") return "returned";
+    return "pending";
+  };
+  const statusBadge = st => {
+    const map = { pending: "inactive", approved: "active", published: "active", returned: "suspended" };
+    const label = { pending: "Pending", approved: "Approved", published: "Published", returned: "Returned" };
+    return el("span", { class: "nk-badge " + (map[st] || "inactive"), text: label[st] || st });
+  };
+  function filteredMarks() {
+    const s = sessionOf(sessionId), t = termOf(termId), c = classOf(classId);
+    const sName = s ? s.name : "", tName = t ? t.name : "", cName = c ? (c.name || className) : className;
+    const match = m => {
+      if (m.deleted) return false;
+      const ms = String(m.session || m.sessionName || m.sessionId || "");
+      const mt = String(m.term || m.termName || m.termId || "");
+      const mc = String(m.classId || m.className || "");
+      const okS = !sName || ms === sName || ms === sessionId || m.sessionId === sessionId;
+      const okT = !tName || mt.toLowerCase() === tName.toLowerCase() || mt === termId || m.termId === termId;
+      const okC = !cName || mc === classId || mc.toLowerCase() === cName.toLowerCase() || String(m.className || "").toLowerCase() === cName.toLowerCase();
+      return okS && okT && okC;
+    };
+    return { ca: (loaded.ca || []).filter(match), exam: (loaded.exam || []).filter(match), sName, tName, cName };
+  }
+  function drawTable() {
+    const { ca, exam, sName, tName, cName } = filteredMarks();
+    banner.replaceChildren(
+      el("div", null, el("small", { text: "Session" }), el("strong", { text: sName || "Not selected" })),
+      el("div", null, el("small", { text: "Term" }), el("strong", { text: tName || "Not selected" })),
+      el("div", null, el("small", { text: "Class" }), el("strong", { text: cName || "Not selected" })),
+      el("div", null, el("small", { text: "Marks loaded" }), el("strong", { text: String(ca.length + exam.length) }))
+    );
+    const rows = [];
+    const byStudent = new Map();
+    const add = (m, kind) => {
+      const key = m.studentId || m.studentName || m.id;
+      if (!byStudent.has(key)) byStudent.set(key, { name: m.studentName || m.admissionNo || key, subjects: [] });
+      byStudent.get(key).subjects.push({ kind, subject: m.subjectName || m.subject || "—", score: m.score, max: m.maxScore, status: markStatus(m), id: m.id });
+    };
+    ca.forEach(m => add(m, "CA"));
+    exam.forEach(m => add(m, "Exam"));
+    [...byStudent.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).forEach(stu => {
+      stu.subjects.forEach(sub => {
+        rows.push({ cells: [stu.name, sub.subject, sub.kind, (sub.score == null ? "—" : String(sub.score)) + (sub.max != null && sub.max !== "" ? " / " + sub.max : ""), statusBadge(sub.status)] });
+      });
+    });
+    if (!sessionId || !termId || !classId) {
+      tableHost.replaceChildren(el("div", { class: "nk-msg", text: "Select session, term and class, then press View marks." }));
+      return;
+    }
+    tableHost.replaceChildren(
+      el("p", { class: "nk-note", text: "Results review for " + (sName || "—") + " · " + (tName || "—") + " · " + (cName || "—") + "." }),
+      nkTable(["Student", "Subject", "Type", "Score", "Status"], rows, "No marks found for this session, term and class.")
+    );
+  }
+  async function reloadMarks() {
+    const [ca, exam] = await Promise.all([nkRead(ctx, "caMarks").catch(() => []), nkRead(ctx, "examMarks").catch(() => [])]);
+    loaded = { ca, exam }; drawTable();
+  }
+  async function applyStatus(action) {
+    nkMsg(msg, "");
+    if (!sessionId || !termId || !classId) throw new Error("Select session, term and class first.");
+    const { ca, exam, sName, tName, cName } = filteredMarks();
+    const targets = [...ca, ...exam];
+    if (!targets.length) throw new Error("No marks found for " + sName + " / " + tName + " / " + cName + ".");
+    const patchFor = {
+      approve: { status: "approved", published: false },
+      return: { status: "returned", published: false },
+      publish: { status: "published", published: true },
+      reopen: { status: "draft", published: false }
+    };
+    const patch = patchFor[action];
+    const labels = { approve: "Approved marks", return: "Returned marks for correction", publish: "Published marks", reopen: "Reopened marks for correction" };
+    const meta = { action: "results." + action, label: labels[action] + " · " + sName + " · " + tName + " · " + cName, type: "examMarks", name: cName + " (" + targets.length + " record(s))" };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db), st = nkStamp(ctx);
+      targets.forEach(m => {
+        const col = (loaded.ca || []).some(x => x.id === m.id) ? "caMarks" : "examMarks";
+        const data = { status: patch.status, published: patch.published, ...st };
+        if (action === "publish") data.publishedAt = serverTimestamp();
+        if (action === "approve") data.approvedAt = serverTimestamp();
+        if (action === "return") data.returnedAt = serverTimestamp();
+        if (action === "reopen") data.reopenedAt = serverTimestamp();
+        b.update(nkDoc(ctx, col, m.id), data);
+      });
+      nkLogInto(b, ctx, meta);
+      await b.commit();
+    });
+    toast(labels[action] + " (" + targets.length + " record(s)).");
+    await reloadMarks();
+  }
+  const act = fn => async () => { try { await fn(); } catch (error) { nkMsg(msg, explain(error)); toast(explain(error), "error"); } };
+  const sessSel = nkSelect("rs", liveS.map(s => [s.id, s.name + (String(s.status).toLowerCase() === "current" ? " (current)" : "")]), sessionId);
+  const termSel = nkSelect("rt", [], termId);
+  const classSel = nkSelect("rc", liveC.map(c => [c.id, c.name || c.id]), classId);
+  function fillTerms() {
+    const list = sessionId ? termsOf(sessionId) : [];
+    termSel.replaceChildren();
+    if (!list.length) { termSel.append(el("option", { value: "", text: "No terms in this session" })); termId = ""; }
+    else {
+      list.forEach(t => { const o = el("option", { value: t.id, text: t.name + (String(t.status).toLowerCase() === "current" ? " (current)" : "") }); if (t.id === termId) o.selected = true; termSel.append(o); });
+      if (!list.some(t => t.id === termId)) termId = list[0].id;
+      termSel.value = termId;
+    }
+  }
+  fillTerms();
+  sessSel.addEventListener("change", () => { sessionId = sessSel.value; fillTerms(); drawTable(); });
+  termSel.addEventListener("change", () => { termId = termSel.value; drawTable(); });
+  classSel.addEventListener("change", () => { classId = classSel.value; const c = classOf(classId); className = c ? (c.name || "") : ""; drawTable(); });
+  host.replaceChildren(el("div", { class: "nk" },
+    el("h3", { style: "margin:0 0 8px;font-size:16px", text: "Results review" }),
+    el("p", { class: "nk-note", text: "Choose session (e.g. 2025/2026), term (e.g. First Term) and class, then use: View marks · Approve · Return for correction · Publish / Recalculate · Reopen for correction." }),
+    banner,
+    el("div", { class: "nk-bar" },
+      el("label", { class: "nk-note" }, "Session ", sessSel),
+      el("label", { class: "nk-note" }, "Term ", termSel),
+      el("label", { class: "nk-note" }, "Class ", classSel)
+    ),
+    el("div", { class: "nk-bar" },
+      nkBtn("View marks", act(async () => { await reloadMarks(); toast("Marks loaded."); })),
+      nkBtn("Approve", act(async () => { if (!(await nkAsk("Approve marks?", "Approve all marks for the selected session, term and class?", "Approve", false))) return; await applyStatus("approve"); }), "sec"),
+      nkBtn("Return for correction", act(async () => { if (!(await nkAsk("Return for correction?", "Marks will be returned so teachers can correct them.", "Return", true))) return; await applyStatus("return"); }), "sec"),
+      nkBtn("Publish / Recalculate", act(async () => { if (!(await nkAsk("Publish results?", "Publish marks for this class so parents and reports can show them.", "Publish", false))) return; await applyStatus("publish"); })),
+      nkBtn("Reopen for correction", act(async () => { if (!(await nkAsk("Reopen for correction?", "Marks will go back to draft so teachers can correct them.", "Reopen", true))) return; await applyStatus("reopen"); }), "sec")
+    ),
+    msg, tableHost
+  ));
+  drawTable();
+}
+function nkOwnerResults(item, token) {
+  nkOwnerShell(item, token, (ctx, school, holder) => nkResultsReviewModule(ctx, holder));
+}
+
 async function nkOwnerShell(item, token, build) {
   await withData(token, [loadSchools], body => {
     const sel = selectBox("nkSchool", schoolOptions(), nkLastSchool);
@@ -8057,7 +8135,7 @@ Object.assign(EXTRA, {
   "nk-classsubjects": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkClassSubjectsModule(ctx, holder)),
   "nk-academic": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkAcademicModule(ctx, holder, { tab: item.tab }))
 });
-Object.assign(EXTRA, { "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin, "nk-monitor": nkMonitor });
+Object.assign(EXTRA, { "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin, "nk-monitor": nkMonitor, "nk-results": nkOwnerResults });
 connect("students/all-students", "nk-students");
 connect("students/register-new-student", "nk-students", { create: true });
 connect("students/student-profiles", "nk-students");
