@@ -376,6 +376,38 @@ dialog::backdrop{background:#000a}
 .nk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
 .nk-tabs button{border:1px solid #d7e1da;background:#fff;border-radius:20px;padding:7px 13px;font-weight:700;font-size:12px;cursor:pointer;color:#185b36}
 .nk-tabs button.on{background:#17633a;color:#fff;border-color:#17633a}
+
+/* Parent / Sponsor dashboard */
+.parent-dashboard{display:grid;gap:16px;max-width:1180px;margin:0 auto}
+.parent-page-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 20px;border-radius:16px;background:linear-gradient(135deg,#063d24,#0b6940);color:#fff;box-shadow:0 8px 24px rgba(0,45,25,.12)}
+.parent-page-top h2{margin:5px 0;font-size:clamp(20px,3vw,27px);color:#fff}
+.parent-page-top p{margin:0;color:#d8eee1;font-size:13px}
+.parent-eyebrow{font-size:10px;letter-spacing:1.2px;font-weight:800;color:#b9e4ca}
+.parent-child-select{min-width:190px;max-width:100%;padding:11px 13px;border:1px solid #cbded2;border-radius:10px;background:#fff;color:#153c28;font-weight:700}
+.parent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.parent-stat-card{background:#fff;border:1px solid #e3ece6;border-radius:13px;padding:15px;display:grid;gap:5px;box-shadow:0 3px 12px rgba(15,50,30,.04)}
+.parent-stat-card span{font-size:20px}.parent-stat-card small{font-size:11px;color:#66786d}.parent-stat-card strong{font-size:19px;color:#07522e;overflow-wrap:anywhere}
+.parent-panel{min-width:0}.parent-panel-head{margin-bottom:12px}.parent-panel-head h3{margin:0 0 5px}.parent-panel-head p{margin:0}
+.parent-overview-layout,.parent-stack{display:grid;gap:14px}
+.parent-child-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid #e5eee8;border-radius:12px;background:#fff;text-align:left;margin:0 0 9px;cursor:pointer;color:inherit}
+.parent-child-card:hover{border-color:#0c7544;background:#f6fbf7}
+.parent-child-card>span:nth-child(2){display:grid;gap:4px;flex:1;min-width:0}.parent-child-card small{color:#718078;font-size:12px}
+.parent-child-card b{font-size:12px;color:#08713d;white-space:nowrap}
+.parent-child-avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#e4f4e9;color:#07522e;font-weight:800}
+.parent-notice{padding:12px 0;border-bottom:1px solid #e8eee9}.parent-notice:last-child{border:0}
+.parent-notice p{margin:6px 0;color:#52645a;font-size:13px;white-space:pre-wrap}.parent-notice small{color:#819087}
+.parent-info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.parent-info-item{padding:12px;border:1px solid #e6eee8;border-radius:10px;background:#fbfdfb;min-width:0}
+.parent-info-item small{display:block;color:#75847b;font-size:11px;margin-bottom:5px}.parent-info-item strong{display:block;color:#193d2a;font-size:13px;overflow-wrap:anywhere}
+.parent-table-wrap{width:100%;overflow-x:auto;border:1px solid #e5ece7;border-radius:10px}
+.parent-table{width:100%;border-collapse:collapse;min-width:560px;background:#fff;font-size:12.5px}
+.parent-table th,.parent-table td{padding:11px 12px;text-align:left;border-bottom:1px solid #edf1ee;vertical-align:top}
+.parent-table th{background:#f3f8f4;color:#315440;font-size:11px;white-space:nowrap}
+.parent-table tr:last-child td{border-bottom:0}
+.parent-actions,.parent-contact-actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.parent-help-note{padding:13px;border:1px dashed #c9ddcf;border-radius:11px;color:#52645a;background:#f7fbf8;font-size:13px}
+@media(max-width:600px){.parent-page-top{padding:15px}.parent-child-select{width:100%}.parent-table{min-width:500px}.parent-info-grid{grid-template-columns:1fr 1fr}}
+@media print{.school-sidebar,.school-topbar,.parent-page-top,.parent-actions,.school-back-btn,.school-menu-toggle{display:none!important}.school-main{margin:0!important}.school-workspace,.parent-dashboard{padding:0!important}.parent-panel{break-inside:avoid;box-shadow:none!important}}
 </style>
 </head>
 <body>
@@ -1193,6 +1225,21 @@ const SCHOOL_MENU = [
     { id: "set-result", label: "Result Settings", collection: "resultSettings", fields: [F("keyName","Setting"),F("value","Value"),F("notes","Notes","textarea")] },
     { id: "set-fee", label: "Fee Settings", collection: "feeSettings", fields: [F("keyName","Setting"),F("value","Value"),F("notes","Notes","textarea")] }
   ]},
+  { group: "Parent Dashboard", items: [
+    { id: "parent-overview", label: "Dashboard Overview", parentSection: "overview" },
+    { id: "parent-children", label: "My Children", parentSection: "children" },
+    { id: "parent-performance", label: "Academic Performance", parentSection: "performance" },
+    { id: "parent-reports", label: "Report Cards", parentSection: "reports" },
+    { id: "parent-attendance", label: "Attendance", parentSection: "attendance" },
+    { id: "parent-fees", label: "School Fees & Payments", parentSection: "fees" },
+    { id: "parent-assignments", label: "Assignments & Homework", parentSection: "assignments" },
+    { id: "parent-cbt", label: "CBT & Practice Questions", parentSection: "cbt" },
+    { id: "parent-timetable", label: "Timetable", parentSection: "timetable" },
+    { id: "parent-school", label: "School Information", parentSection: "school" },
+    { id: "parent-communication", label: "Communication", parentSection: "communication" },
+    { id: "parent-documents", label: "Certificates & Documents", parentSection: "documents" },
+    { id: "parent-account", label: "My Account", parentSection: "account" }
+  ]},
   { group: "My Account", items: [
     { id: "my-profile", label: "My Profile", account: true },
     { id: "my-logout", label: "Logout", logout: true }
@@ -1235,6 +1282,9 @@ const SCHOOL_ICONS = {
   "doc-school":"📁", "doc-student":"📁", "doc-staff":"📁",
   "sec-activity":"🛡", "sec-access":"🔐",
   "set-general":"⚙", "set-grading":"💯", "set-result":"📄", "set-fee":"💰",
+  "parent-overview":"📊", "parent-children":"👨‍👩‍👧", "parent-performance":"📈", "parent-reports":"📄",
+  "parent-attendance":"✅", "parent-fees":"💳", "parent-assignments":"📝", "parent-cbt":"💻",
+  "parent-timetable":"🗓", "parent-school":"🏫", "parent-communication":"✉", "parent-documents":"📜", "parent-account":"👤",
   "my-profile":"👤", "my-logout":"🚪", "recycle-bin":"🗑"
 };
 let schoolNavHistory = [];
@@ -1246,7 +1296,7 @@ const ROLE_GROUPS = {
   form_master: { only: ["Dashboard", "Students", "Parents", "Classes & Arms", "Attendance", "Examinations", "Results", "Report Cards & Certificates", "Discipline & Welfare", "Communication", "My Account"] },
   accountant: { only: ["Dashboard", "Fees & Finance", "Reports", "My Account"] },
   librarian: { only: ["Dashboard", "Library", "My Account"] },
-  parent: { only: ["Dashboard", "My Account"] }
+  parent: { only: ["Dashboard", "Parent Dashboard", "My Account"] }
 };
 const ROLE_TITLES = { head: "Head Role", principal: "Principal", vice_principal: "Vice Principal", teacher: "Teacher", form_master: "Form Master", accountant: "Accountant", librarian: "Librarian", parent: "Parent / Sponsor" };
 /* =====================================================================
@@ -1683,6 +1733,7 @@ async function openSchoolWorkspace(id, pushHistory) {
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading " + item.label + "..." }));
   try {
     if (TEACHER_ITEMS.includes(item)) return await teacherRender(item.id);
+    if (schoolSession.access.role === "parent" && item.parentSection) return await renderParentSection(item.parentSection);
     if (item.id === "overview" && schoolSession.access.role === "parent") return await renderParentOverview();
     if (item.id === "overview") return await renderSchoolOverview();
     if (item.profile) return renderSchoolProfile();
@@ -1714,19 +1765,362 @@ function renderSchoolAccount() {
   const b = $("schoolAccountLogout");
   if (b) b.onclick = () => $("schoolLogoutBtn").click();
 }
-/* Parent / Sponsor dashboard: only the children linked to this UID. */
-async function renderParentOverview() {
-  const host = $("schoolWorkspace"), a = schoolSession.access, sid = schoolSession.school.id;
-  const ids = Array.isArray(a.studentIds) ? a.studentIds : [];
-  const kids = [];
-  for (const id of ids) { try { const d = await getDoc(doc(db, "schools", sid, "students", id)); if (d.exists() && !d.data().deleted && (!d.data().parentUid || d.data().parentUid === a.uid)) kids.push({ id, ...d.data() }); } catch (e) { /* not readable */ } }
-  host.replaceChildren(el("div", { class: "school-panel" },
-    el("h3", { text: "Welcome, " + (a.fullName || a.uid) }),
-    el("div", { class: "school-muted", text: "Parent / Sponsor " + a.uid + " · you can only see your own children." }),
-    kids.length ? el("div", { style: "margin-top:14px" }, kids.map(k => el("div", { class: "school-stat", style: "margin-bottom:10px" },
-      el("strong", { style: "font-size:16px", text: k.fullName || "Student" }),
-      el("small", { text: [k.className, k.armName || k.arm, k.session, k.admissionNo ? "Adm. " + k.admissionNo : ""].filter(Boolean).join(" · ") || "No class recorded yet" })))) 
-      : el("div", { class: "school-empty", text: "No student is linked to your account yet. Ask the school to link your child." })));
+/* Parent / Sponsor dashboard. Every child record is loaded through the parent's own UID links.
+   Personal records require studentId or parentUid fields; this prevents name-only matches and data leaks. */
+let parentSelectedStudentId = "";
+let parentChildrenCache = [];
+const PARENT_SECTIONS = {
+  overview: "Dashboard Overview", children: "My Children", performance: "Academic Performance",
+  reports: "Report Cards", attendance: "Attendance", fees: "School Fees & Payments",
+  assignments: "Assignments & Homework", cbt: "CBT & Practice Questions", timetable: "Timetable",
+  school: "School Information", communication: "Communication", documents: "Certificates & Documents",
+  account: "My Account"
+};
+function parentMoney(v) {
+  const n = Number(v || 0);
+  return "₦" + n.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function parentDate(v) {
+  if (!v) return "—";
+  if (v.toDate) v = v.toDate();
+  const d = v instanceof Date ? v : new Date(v);
+  return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("en-GB");
+}
+function parentCurrentChild() {
+  return parentChildrenCache.find(k => k.id === parentSelectedStudentId) || parentChildrenCache[0] || null;
+}
+async function loadParentChildren() {
+  const a = schoolSession.access || {}, sid = schoolSession.school.id;
+  const ids = Array.isArray(a.studentIds) ? [...new Set(a.studentIds.map(String))] : [];
+  const rows = [];
+  for (const id of ids) {
+    try {
+      const snap = await getDoc(doc(db, "schools", sid, "students", id));
+      if (!snap.exists()) continue;
+      const k = { id: snap.id, ...snap.data() };
+      if (!k.deleted && k.parentUid === a.uid && k.schoolId === sid) rows.push(k);
+    } catch (e) { /* A denied or unavailable child record is never exposed. */ }
+  }
+  parentChildrenCache = rows;
+  if (!rows.some(k => k.id === parentSelectedStudentId)) parentSelectedStudentId = rows[0]?.id || "";
+  return rows;
+}
+async function parentReadLinked(collectionName, child, extraWhere) {
+  if (!child) return [];
+  const sid = schoolSession.school.id, uid = schoolSession.access.uid;
+  const base = collection(db, "schools", sid, collectionName), found = new Map();
+  const run = async constraints => {
+    try {
+      const snap = await getDocs(query(base, ...constraints));
+      snap.docs.forEach(d => found.set(d.id, { id: d.id, ...d.data() }));
+    } catch (e) { /* Permission denied means no safely linked records are available. */ }
+  };
+  await run([where("studentId", "==", child.id), ...(extraWhere || [])]);
+  await run([where("parentUid", "==", uid), ...(extraWhere || [])]);
+  return [...found.values()].filter(r => !r.deleted && (!r.studentId || r.studentId === child.id) && (!r.parentUid || r.parentUid === uid));
+}
+async function parentReadShared(collectionName, child, extraWhere) {
+  const sid = schoolSession.school.id;
+  try {
+    const base = collection(db, "schools", sid, collectionName);
+    const constraints = extraWhere || [];
+    const snap = await getDocs(query(base, ...constraints));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => !r.deleted);
+  } catch (e) { return []; }
+}
+async function parentReadAcademicState() {
+  try {
+    const snap = await getDoc(doc(db, "schools", schoolSession.school.id, "academicState", "current"));
+    return snap.exists() ? snap.data() : {};
+  } catch (e) { return {}; }
+}
+function parentTable(headers, rows, emptyText) {
+  if (!rows.length) return el("div", { class: "school-empty", text: emptyText || "No records have been published for this child yet." });
+  const table = el("div", { class: "parent-table-wrap" });
+  const t = el("table", { class: "parent-table" });
+  const thead = el("thead"), trh = el("tr");
+  headers.forEach(h => trh.append(el("th", { text: h.label })));
+  thead.append(trh); t.append(thead);
+  const tb = el("tbody");
+  rows.forEach(row => {
+    const tr = el("tr");
+    headers.forEach(h => tr.append(el("td", { text: h.value(row) ?? "—" })));
+    tb.append(tr);
+  });
+  t.append(tb); table.append(t); return table;
+}
+function parentPanel(title, content, subtitle) {
+  return el("section", { class: "school-panel parent-panel" },
+    el("div", { class: "parent-panel-head" }, el("div", null, el("h3", { text: title }), subtitle ? el("p", { class: "school-muted", text: subtitle }) : null)),
+    content);
+}
+function parentChildPicker() {
+  const select = el("select", { class: "parent-child-select", "aria-label": "Select child" });
+  parentChildrenCache.forEach(k => select.append(el("option", { value: k.id, text: k.fullName || k.id })));
+  select.value = parentSelectedStudentId;
+  select.onchange = () => { parentSelectedStudentId = select.value; const active = document.querySelector("[data-parent-section]")?.getAttribute("data-parent-section") || "overview"; renderParentSection(active); };
+  return select;
+}
+function parentSectionShell(section, body, childRequired = true) {
+  const host = $("schoolWorkspace"), child = parentCurrentChild();
+  const top = el("div", { class: "parent-page-top" },
+    el("div", null, el("span", { class: "parent-eyebrow", text: "NAFBASE SCHOOLS ABJ · PARENT PORTAL" }),
+      el("h2", { text: PARENT_SECTIONS[section] || "Parent Dashboard" }),
+      el("p", { text: child ? "Viewing information for " + (child.fullName || child.id) : "Your linked children and school updates." })),
+    parentChildrenCache.length > 1 ? parentChildPicker() : null);
+  const wrap = el("div", { class: "parent-dashboard", "data-parent-section": section }, top);
+  if (childRequired && !child) {
+    wrap.append(parentPanel("No linked child found", el("div", { class: "school-empty", text: "No student is currently linked to this Parent / Sponsor UID. Contact the school administrator and ask them to link your account to your child." })));
+  } else if (body) wrap.append(body);
+  host.replaceChildren(wrap);
+  return child;
+}
+async function renderParentOverview() { return renderParentSection("overview"); }
+async function renderParentSection(section) {
+  if (!schoolSession || schoolSession.access?.role !== "parent") return;
+  const host = $("schoolWorkspace");
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading parent dashboard..." }));
+  const kids = await loadParentChildren();
+  const child = parentCurrentChild(), a = schoolSession.access || {}, school = schoolSession.school || {};
+  if (section === "overview") {
+    const [announcements, academicState] = await Promise.all([parentReadShared("notices", child), parentReadAcademicState()]);
+    const recent = announcements.filter(n => (!n.audience || ["all","parents","parent","all_parents","all_schools","everyone"].includes(String(n.audience).toLowerCase()))
+      && ["published","active","sent"].includes(String(n.status || "published").toLowerCase())).slice(0, 5);
+    const content = el("div", { class: "parent-grid" });
+    [
+      ["Linked children", kids.length, "👨‍👩‍👧"],
+      ["Current session", academicState.sessionName || school.currentSession || school.academicSession || "Not set", "📆"],
+      ["Current term", academicState.termName || school.currentTerm || "Not set", "🗓"],
+      ["Parent account", a.status || "Active", "👤"]
+    ].forEach(([label,value,icon]) => content.append(el("div", { class: "parent-stat-card" },
+      el("span", { text: icon }), el("small", { text: label }), el("strong", { text: String(value) }))));
+    const kidsBox = el("div", { class: "parent-list" });
+    kids.forEach(k => kidsBox.append(el("button", { class: "parent-child-card", type: "button", onclick: () => { parentSelectedStudentId = k.id; renderParentSection("children"); } },
+      el("span", { class: "parent-child-avatar", text: (k.fullName || "S").slice(0,1).toUpperCase() }),
+      el("span", null, el("strong", { text: k.fullName || "Student" }), el("small", { text: [k.className, k.armName || k.arm, k.session].filter(Boolean).join(" · ") || "Class not assigned" })),
+      el("b", { text: "View →" }))));
+    const noticeBox = el("div", { class: "parent-notice-list" });
+    recent.forEach(n => noticeBox.append(el("article", { class: "parent-notice" },
+      el("strong", { text: n.title || "School announcement" }),
+      el("p", { text: n.message || n.description || "" }),
+      el("small", { text: parentDate(n.date || n.createdAt) }))));
+    if (!recent.length) noticeBox.append(el("div", { class: "school-empty", text: "No parent announcements are available yet." }));
+    const root = parentSectionShell("overview", el("div", { class: "parent-overview-layout" },
+      parentPanel("Your children", kidsBox),
+      parentPanel("School announcements", noticeBox)));
+    if (!kids.length) root.append(el("div", { class: "parent-help-note", text: "Your account is active, but the school has not linked a student to it yet." }));
+    root.insertBefore(content, root.children[1] || null);
+    return;
+  }
+  if (section === "children") {
+    const info = el("div", { class: "parent-info-grid" });
+    [["Full name",child?.fullName],["Admission number",child?.admissionNo],["Class",child?.className],["Arm",child?.armName || child?.arm],
+     ["Academic session",child?.session],["Gender",child?.gender],["Date of birth",child?.dateOfBirth],["Class teacher",child?.classTeacherName],
+     ["Subjects",Array.isArray(child?.subjects) ? child.subjects.join(", ") : child?.subjectNames]].forEach(([k,v]) =>
+      info.append(el("div", { class: "parent-info-item" }, el("small", { text: k }), el("strong", { text: v || "Not provided by school" }))));
+    parentSectionShell(section, parentPanel("Student profile", info, "Only children linked to your parent UID are shown."));
+    return;
+  }
+  if (section === "performance") {
+    const [ca, exams, reports] = await Promise.all([
+      parentReadLinked("caMarks", child), parentReadLinked("examMarks", child), parentReadLinked("reportCards", child)
+    ]);
+    const publishedExams = exams.filter(x => String(x.status || "").toLowerCase() === "approved");
+    const publishedCA = ca.filter(x => x.published === true || String(x.status || "").toLowerCase() === "published");
+    const publishedReports = reports.filter(x => ["ready","issued","published"].includes(String(x.status || "").toLowerCase()));
+    const root = el("div", { class: "parent-stack" });
+    root.append(parentPanel("Published report summary", parentTable([
+      {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Average",value:r=>r.average},
+      {label:"Position",value:r=>r.position},{label:"Teacher remark",value:r=>r.teacherRemark},{label:"School remark",value:r=>r.principalRemark}
+    ], publishedReports, "No report card has been published for this child yet.")));
+    root.append(parentPanel("Continuous assessment", parentTable([
+      {label:"Subject",value:r=>r.subjectName},{label:"Assessment",value:r=>r.caType},{label:"Score",value:r=>r.score},
+      {label:"Maximum",value:r=>r.maxScore},{label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session}
+    ], publishedCA, "Continuous-assessment marks will appear here when the school publishes them.")));
+    root.append(parentPanel("Approved examination marks", parentTable([
+      {label:"Subject",value:r=>r.subjectName},{label:"Score",value:r=>r.score},{label:"Maximum",value:r=>r.maxScore},
+      {label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session},{label:"Status",value:r=>r.status}
+    ], publishedExams, "No approved examination marks are available yet.")));
+    parentSectionShell(section, root);
+    return;
+  }
+  if (section === "reports") {
+    const [reports, certs, transcripts] = await Promise.all([
+      parentReadLinked("reportCards", child), parentReadLinked("certificates", child), parentReadLinked("transcripts", child)
+    ]);
+    const visible = reports.filter(r => ["ready","issued","published"].includes(String(r.status || "").toLowerCase()));
+    const root = el("div", { class: "parent-stack" });
+    const reportTable = parentTable([
+      {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Average",value:r=>r.average},
+      {label:"Position",value:r=>r.position},{label:"Status",value:r=>r.status}
+    ], visible, "No published report cards are available.");
+    const actions = el("div", { class: "parent-actions" }, el("button", { class:"school-btn", type:"button", text:"Print / Save as PDF", onclick:()=>window.print() }));
+    root.append(parentPanel("Report cards", el("div", null, actions, reportTable, el("p",{class:"school-muted",text:"Use your browser's Print option and choose Save as PDF to keep a copy."}))));
+    root.append(parentPanel("Certificates", parentTable([
+      {label:"Type",value:r=>r.ctype},{label:"Date issued",value:r=>parentDate(r.date)},{label:"Serial number",value:r=>r.serialNo},{label:"Status",value:r=>r.status}
+    ], certs.filter(r=>["issued","published"].includes(String(r.status||"").toLowerCase())), "No issued certificates are available.")));
+    root.append(parentPanel("Academic transcripts", parentTable([
+      {label:"Sessions covered",value:r=>r.sessionsCovered},{label:"Date",value:r=>parentDate(r.date)},{label:"Notes",value:r=>r.notes}
+    ], transcripts, "No transcript has been issued.")));
+    parentSectionShell(section, root);
+    return;
+  }
+  if (section === "attendance") {
+    const rows = await parentReadLinked("studentAttendance", child);
+    const counts = {present:0,absent:0,late:0,excused:0};
+    rows.forEach(r => { const s=String(r.status||"").toLowerCase(); if (s in counts) counts[s]++; });
+    const stats = el("div",{class:"parent-grid"});
+    Object.entries(counts).forEach(([k,v])=>stats.append(el("div",{class:"parent-stat-card"},el("small",{text:k.toUpperCase()}),el("strong",{text:String(v)}))));
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Attendance summary",stats));
+    root.append(parentPanel("Attendance history",parentTable([
+      {label:"Date",value:r=>parentDate(r.date)},{label:"Status",value:r=>r.status},{label:"Class",value:r=>r.className},{label:"Note",value:r=>r.note}
+    ],rows,"No linked attendance history is available yet.")));
+    parentSectionShell(section,root); return;
+  }
+  if (section === "fees") {
+    const [accounts,payments,structures]=await Promise.all([
+      parentReadLinked("feeAccounts",child),parentReadLinked("feePayments",child),
+      parentReadShared("feeStructure",child,[...(child?.className?[where("className","==",child.className)]:[])])
+    ]);
+    const due=accounts.reduce((s,r)=>s+Number(r.totalDue||0),0), paid=accounts.reduce((s,r)=>s+Number(r.totalPaid||0),0);
+    const stats=el("div",{class:"parent-grid"});
+    [["Total due",parentMoney(due)],["Total paid",parentMoney(paid)],["Outstanding",parentMoney(Math.max(0,due-paid))]].forEach(([k,v])=>stats.append(el("div",{class:"parent-stat-card"},el("small",{text:k}),el("strong",{text:v}))));
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Fee summary",stats));
+    root.append(parentPanel("Fee structure",parentTable([
+      {label:"Category",value:r=>r.category},{label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session},{label:"Amount",value:r=>parentMoney(r.amount)}
+    ],structures,"No fee structure has been published for this class.")));
+    root.append(parentPanel("Student fee account",parentTable([
+      {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Total due",value:r=>parentMoney(r.totalDue)},
+      {label:"Paid",value:r=>parentMoney(r.totalPaid)},{label:"Status",value:r=>r.status}
+    ],accounts,"No fee account has been linked to this child.")));
+    root.append(parentPanel("Payment history / receipts",parentTable([
+      {label:"Date",value:r=>parentDate(r.date)},{label:"Amount",value:r=>parentMoney(r.amount)},{label:"Method",value:r=>r.method},{label:"Receipt no.",value:r=>r.receiptNo}
+    ],payments,"No linked payment receipts are available yet.")));
+    parentSectionShell(section,root); return;
+  }
+  if (section === "assignments") {
+    const [assignments,submissions,materials]=await Promise.all([
+      parentReadShared("elearningAssignments",child,child?.className?[where("className","==",child.className)]:[]),
+      parentReadLinked("elearningSubmissions",child),
+      parentReadShared("learningMaterials",child,child?.className?[where("className","==",child.className)]:[])
+    ]);
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Assignments & homework",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Subject",value:r=>r.subject},{label:"Due date",value:r=>parentDate(r.dueDate)},
+      {label:"Status",value:r=>r.status}
+    ],assignments,"No assignments are available for this class.")));
+    root.append(parentPanel("Child submissions & feedback",parentTable([
+      {label:"Assignment",value:r=>r.assignment},{label:"Date",value:r=>parentDate(r.date)},{label:"Score",value:r=>r.score},
+      {label:"Status",value:r=>r.status},{label:"Feedback",value:r=>r.feedback || r.teacherRemark}
+    ],submissions,"No linked assignment submissions are available.")));
+    root.append(parentPanel("Learning materials",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Subject",value:r=>r.subject},{label:"Type",value:r=>r.type},{label:"Date",value:r=>parentDate(r.date)}
+    ],materials,"No learning materials have been shared for this class.")));
+    parentSectionShell(section,root); return;
+  }
+  if (section === "cbt") {
+    const [practice,exams,attempts]=await Promise.all([
+      parentReadShared("cbtPractice",child,child?.className?[where("className","==",child.className)]:[]),
+      parentReadShared("cbtExams",child,child?.className?[where("className","==",child.className)]:[]),
+      parentReadLinked("cbtAttempts",child)
+    ]);
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Available practice",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Subject",value:r=>r.subject},{label:"Class",value:r=>r.className},{label:"Status",value:r=>r.status}
+    ],practice,"No practice tests are available for this class.")));
+    root.append(parentPanel("CBT examinations",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Subject",value:r=>r.subject},{label:"Duration (min)",value:r=>r.duration},{label:"Status",value:r=>r.status}
+    ],exams,"No CBT examinations are currently listed.")));
+    root.append(parentPanel("Child's CBT activity",parentTable([
+      {label:"Exam",value:r=>r.examTitle},{label:"Score",value:r=>r.score},{label:"Date",value:r=>parentDate(r.date)},{label:"Status",value:r=>r.status}
+    ],attempts,"No linked CBT attempts are available.")));
+    parentSectionShell(section,root); return;
+  }
+  if (section === "timetable") {
+    const [classes,exams,periods]=await Promise.all([
+      parentReadShared("classTimetables",child,child?.className?[where("className","==",child.className)]:[]),
+      parentReadShared("examTimetables",child,child?.className?[where("className","==",child.className)]:[]),
+      parentReadShared("academicCalendar",child)
+    ]);
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Weekly class timetable",parentTable([
+      {label:"Day",value:r=>r.day},{label:"Period",value:r=>r.period},{label:"Subject",value:r=>r.subjectName},{label:"Teacher",value:r=>r.teacherName},{label:"Venue",value:r=>r.venue}
+    ],classes,"No class timetable is available for this class.")));
+    root.append(parentPanel("Examination timetable",parentTable([
+      {label:"Examination",value:r=>r.title},{label:"Subject",value:r=>r.subjectName},{label:"Date",value:r=>parentDate(r.date)},{label:"Time",value:r=>r.startTime},{label:"Venue",value:r=>r.venue}
+    ],exams,"No examination timetable has been published.")));
+    root.append(parentPanel("School calendar",parentTable([
+      {label:"Event",value:r=>r.title || r.name},{label:"Date",value:r=>parentDate(r.date)},{label:"Details",value:r=>r.description || r.notes}
+    ],periods,"No school calendar entries are available.")));
+    parentSectionShell(section,root); return;
+  }
+  if (section === "school") {
+    const [academicState, schoolNotices]=await Promise.all([parentReadAcademicState(), parentReadShared("notices",child)]);
+    const info=el("div",{class:"parent-info-grid"});
+    [["School name",school.name],["School ID",school.id],["School type",school.type],["State",school.state],
+     ["Address",school.address],["Phone",school.phone],["Email",school.email],["Website",school.website],
+     ["Current session",academicState.sessionName || school.currentSession || school.academicSession],["Current term",academicState.termName || school.currentTerm]].forEach(([k,v])=>
+      info.append(el("div",{class:"parent-info-item"},el("small",{text:k}),el("strong",{text:v||"Not provided"}))));
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("School profile & contact",info));
+    const notices=schoolNotices;
+    root.append(parentPanel("School announcements",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)},{label:"Audience",value:r=>r.audience}
+    ],notices.filter(r=>(!r.audience || ["all","parents","parent","all_parents","all_schools","everyone"].includes(String(r.audience).toLowerCase())) && ["published","active","sent"].includes(String(r.status||"published").toLowerCase())),"No announcements are available.")));
+    parentSectionShell(section,root,false); return;
+  }
+  if (section === "communication") {
+    const [notices,messages,board]=await Promise.all([
+      parentReadShared("notices",child),parentReadLinked("parentMessages",child),parentReadShared("noticeBoard",child)
+    ]);
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Announcements",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)}
+    ],notices.filter(r=>(!r.audience || ["all","parents","parent","all_parents","all_schools","everyone"].includes(String(r.audience).toLowerCase())) && ["published","active","sent"].includes(String(r.status||"published").toLowerCase())),"No announcements are available.")));
+    root.append(parentPanel("Messages addressed to your account / child",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)},{label:"Status",value:r=>r.status}
+    ],messages,"No linked messages are available.")));
+    root.append(parentPanel("Notice board",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)}
+    ],board.filter(r=>["published","active","sent"].includes(String(r.status||"published").toLowerCase())),"No notice-board posts are available.")));
+    const contact=el("div",{class:"parent-contact-actions"});
+    if(school.phone) contact.append(el("a",{class:"school-btn",href:"tel:"+String(school.phone).replace(/[^\d+]/g,""),text:"Call school"}));
+    if(school.email) contact.append(el("a",{class:"school-btn secondary",href:"mailto:"+school.email,text:"Email school"}));
+    root.append(parentPanel("Contact the school",contact.childNodes.length?contact:el("p",{class:"school-muted",text:"The school has not provided a phone number or email address."})));
+    parentSectionShell(section,root,false); return;
+  }
+  if (section === "documents") {
+    const [docs,certs,grad]=await Promise.all([
+      parentReadLinked("studentDocuments",child),parentReadLinked("certificates",child),parentReadLinked("graduatedStudents",child)
+    ]);
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Student documents",parentTable([
+      {label:"Title",value:r=>r.title},{label:"Type",value:r=>r.dtype},{label:"Date",value:r=>parentDate(r.date)},{label:"Notes",value:r=>r.notes}
+    ],docs,"No linked student documents are available.")));
+    root.append(parentPanel("Certificates",parentTable([
+      {label:"Type",value:r=>r.ctype},{label:"Date",value:r=>parentDate(r.date)},{label:"Serial no.",value:r=>r.serialNo},{label:"Status",value:r=>r.status}
+    ],certs.filter(r=>["issued","published"].includes(String(r.status||"").toLowerCase())),"No issued certificates are available.")));
+    root.append(parentPanel("Graduation / promotion records",parentTable([
+      {label:"Final class",value:r=>r.finalClass},{label:"Session",value:r=>r.session},{label:"Date",value:r=>parentDate(r.date)}
+    ],grad,"No graduation records are available.")));
+    parentSectionShell(section,root); return;
+  }
+  if (section === "account") {
+    const info=el("div",{class:"parent-info-grid"});
+    [["Full name",a.fullName || a.displayName],["UID",a.uid],["Email",schoolSession.user?.email || a.email],
+     ["Phone",a.phone],["Relationship",a.relationship],["Address",a.address],["Account status",a.status],
+     ["School",school.name],["Linked children",String(kids.length)]].forEach(([k,v])=>
+      info.append(el("div",{class:"parent-info-item"},el("small",{text:k}),el("strong",{text:v||"Not provided"}))));
+    const root=el("div",{class:"parent-stack"});
+    root.append(parentPanel("Parent account details",info, "For corrections to your personal details or linked children, contact the school administrator."));
+    const logout=el("button",{class:"school-btn danger",type:"button",text:"Logout"});
+    logout.onclick=()=>$("schoolLogoutBtn").click();
+    root.append(parentPanel("Secure session",el("div",{class:"parent-actions"},logout)));
+    parentSectionShell(section,root,false); return;
+  }
+  parentSectionShell("overview",parentPanel("Section unavailable",el("p",{text:"This parent section is not available."})),false);
 }
 async function renderSchoolOverview() {
   const host = $("schoolWorkspace");
