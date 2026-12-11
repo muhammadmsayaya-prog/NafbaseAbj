@@ -1873,7 +1873,9 @@ function parentSectionShell(section, body, childRequired = true) {
     wrap.append(parentPanel("No linked child found", el("div", { class: "school-empty", text: "No student is currently linked to this Parent / Sponsor UID. Contact the school administrator and ask them to link your account to your child." })));
   } else if (body) wrap.append(body);
   host.replaceChildren(wrap);
-  return child;
+  // Return the rendered dashboard container, not the selected child record.
+  // The overview renderer appends its help note to this returned DOM element.
+  return wrap;
 }
 async function renderParentOverview() { return renderParentSection("overview"); }
 async function renderParentSection(section) {
