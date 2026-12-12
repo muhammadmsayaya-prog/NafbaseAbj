@@ -1104,10 +1104,9 @@ const SCHOOL_MENU = [
     { id: "classes-starter", label: "Starter Setup", kind: "starter" },
   ]},
   { group: "Subjects", items: [
-    { id: "subjects-all", label: "All Subjects", collection: "subjects", fields: [F("name","Subject"),F("arabicName","Arabic name"),F("code","Code"),F("category","Category"),F("status","Status")] },
+    { id: "subjects-all", label: "Subject Management", kind: "subjects" },
     { id: "subjects-class", label: "Assign to Classes", kind: "classsubjects", collection: "classSubjects", fields: [F("className","Class"),F("subjectName","Subject"),F("compulsory","Compulsory"),F("session","Session")] },
-    { id: "subjects-teachers", label: "Assign to Teachers", collection: "subjectTeachers", fields: [F("className","Class"),F("subjectName","Subject"),F("teacherName","Teacher"),F("session","Session"),F("status","Status")] },
-    { id: "subjects-categories", label: "Subject Categories", collection: "subjectCategories", fields: [F("name","Category"),F("description","Description","textarea"),F("status","Status")] }
+    { id: "subjects-teachers", label: "Assign to Teachers", collection: "subjectTeachers", fields: [F("className","Class"),F("subjectName","Subject"),F("teacherName","Teacher"),F("session","Session"),F("status","Status")] }
   ]},
   { group: "Academic", items: [
     { id: "academic-sessions", label: "Academic Sessions", kind: "academic", tab: "sessions", collection: "academicSessions", fields: [F("name","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
@@ -1385,7 +1384,8 @@ async function tOverview(host) {
   const subjects = new Set(me.assignments.flatMap(c => c.subjectIds || [])).size;
   host.replaceChildren(
     el("div", { class: "school-welcome" }, el("h2", { text: "Welcome, " + (a.fullName || a.uid) }),
-      el("p", { text: (ROLE_TITLES[a.role] || "Staff") + " · " + a.uid + " · " + (ac.sessionName ? ac.sessionName + " " + (ac.termName || "") : "No current session set by the school yet") })),
+      el("p", { text: (ROLE_TITLES[a.role] || "Staff") + " · " + a.uid }),
+      el("p", { class: "school-muted", text: "Current academic session: " + (ac.sessionName || "Not set") + (ac.termName ? " · " + ac.termName : "") })),
     el("div", { class: "school-stat-grid" }, tStat("My classes", me.assignments.length), tStat("My subjects", T.isFM() && !subjects ? "—" : subjects), tStat("My students", students), tStat("Marks I entered", marks), tStat("Registers I took", registers)),
     tPanel("What you can do", null, el("p", { class: "school-muted", style: "line-height:1.6", text: "Use Marks to enter CA and exam scores for your subjects, Attendance to take the daily register, My Results to see how your classes performed" + (T.isFM() ? ", and Reports for the full report of your form class." : ".") + " You only see your own classes and your own records." })));
 }
@@ -1654,7 +1654,9 @@ async function tBank(host) {
 function menuForRole(role) {
   if (TEACHER_ROLES.includes(role)) return [{ group: "Menu", items: TEACHER_ITEMS.filter(i => !i.fm || role === "form_master") }];
   const rule = ROLE_GROUPS[role];
-  const groups = !rule ? SCHOOL_MENU : SCHOOL_MENU.filter(g => rule.only ? rule.only.includes(g.group) : !rule.except.includes(g.group));
+  let groups = !rule ? SCHOOL_MENU : SCHOOL_MENU.filter(g => rule.only ? rule.only.includes(g.group) : !rule.except.includes(g.group));
+  // Parent has one profile entry inside the Parent Dashboard plus Logout; avoid a duplicate generic profile link.
+  if (role === "parent") groups = groups.map(g => ({ ...g, items: g.items.filter(i => i.id !== "my-profile") }));
   return role === "head" ? groups : groups.map(g => ({ ...g, items: g.items.filter(i => i.id !== "staff-bank") }));
 }
 /* What each role may ADD and EDIT. The same table is enforced by firestore.rules (function roleMayWrite). Deleting stays with the Head Role / Platform Owner. */
@@ -1828,7 +1830,7 @@ const PARENT_SECTIONS = {
   reports: "Report Cards", attendance: "Attendance", fees: "School Fees & Payments",
   assignments: "Assignments & Homework", cbt: "CBT & Practice Questions", timetable: "Timetable",
   school: "School Information", communication: "Communication", documents: "Certificates & Documents",
-  account: "My Account"
+  account: "My Profile"
 };
 function parentMoney(v) {
   const n = Number(v || 0);
@@ -1840,53 +1842,84 @@ function parentDate(v) {
   const d = v instanceof Date ? v : new Date(v);
   return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("en-GB");
 }
+function parentAnnouncementText(r) {
+  return r && (r.message || r.body || r.description || r.content || r.notice || "") || "";
+}
+function parentAnnouncementIsPublished(r) {
+  const status = String((r && r.status) || "").toLowerCase();
+  return !!(r && (r.published === true || r.isPublished === true ||
+    ["published", "active", "sent", "approved"].includes(status)));
+}
+function parentAnnouncementAudienceAllowed(r) {
+  const audience = String((r && r.audience) || "all").toLowerCase();
+  return ["all", "parents", "parent", "all_parents", "all_schools", "everyone", "guardians", "announcement", "general", "selected"].includes(audience);
+}
 function parentCurrentChild() {
   return parentChildrenCache.find(k => k.id === parentSelectedStudentId) || parentChildrenCache[0] || null;
 }
-async function loadParentChildren() {
-  const a = schoolSession.access || {}, sid = schoolSession.school.id;
-  const ids = Array.isArray(a.studentIds) ? [...new Set(a.studentIds.map(String))] : [];
-  const rows = [];
-  for (const id of ids) {
-    try {
-      const snap = await getDoc(doc(db, "schools", sid, "students", id));
-      if (!snap.exists()) continue;
-      const k = { id: snap.id, ...snap.data() };
-      if (!k.deleted && k.parentUid === a.uid && k.schoolId === sid) rows.push(k);
-    } catch (e) { /* A denied or unavailable child record is never exposed. */ }
+async function parentRTDBRead(path) {
+  if (!window.NAFBASEParentRTDB || typeof window.NAFBASEParentRTDB.read !== "function") {
+    throw new Error("Parent Realtime Database connection is not ready.");
   }
+  return window.NAFBASEParentRTDB.read(path);
+}
+function parentRowsFromRTDB(value) {
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value).filter(([,v]) => v && typeof v === "object")
+    .map(([id,v]) => ({ id, ...v })).filter(r => !r.deleted);
+}
+function parentBaseRTDBPath() {
+  const sid = schoolSession?.school?.id || "";
+  // Parent RTDB mirrors are keyed by the Firebase Authentication UID,
+  // not the human-readable Parent account code (for example SP0001).
+  const uid = schoolSession?.user?.uid || auth.currentUser?.uid || "";
+  if (!sid || !uid) throw new Error("Parent school or authenticated account link is missing.");
+  return `schools/${sid}/parentPortal/parents/${uid}`;
+}
+async function loadParentChildren() {
+  const base = parentBaseRTDBPath();
+  const rows = parentRowsFromRTDB(await parentRTDBRead(`${base}/children`));
   parentChildrenCache = rows;
   if (!rows.some(k => k.id === parentSelectedStudentId)) parentSelectedStudentId = rows[0]?.id || "";
   return rows;
 }
 async function parentReadLinked(collectionName, child, extraWhere) {
   if (!child) return [];
-  const sid = schoolSession.school.id, uid = schoolSession.access.uid;
-  const base = collection(db, "schools", sid, collectionName), found = new Map();
-  const run = async constraints => {
-    try {
-      const snap = await getDocs(query(base, ...constraints));
-      snap.docs.forEach(d => found.set(d.id, { id: d.id, ...d.data() }));
-    } catch (e) { /* Permission denied means no safely linked records are available. */ }
-  };
-  await run([where("studentId", "==", child.id), ...(extraWhere || [])]);
-  await run([where("parentUid", "==", uid), ...(extraWhere || [])]);
-  return [...found.values()].filter(r => !r.deleted && (!r.studentId || r.studentId === child.id) && (!r.parentUid || r.parentUid === uid));
+  const base = parentBaseRTDBPath();
+  const rows = parentRowsFromRTDB(await parentRTDBRead(`${base}/data/${collectionName}`));
+  const parentAuthUid = String(schoolSession?.user?.uid || auth.currentUser?.uid || "");
+  const parentAccountCode = String(schoolSession?.access?.uid || "");
+  return rows.filter(r => (!r.studentId || String(r.studentId) === String(child.id)) &&
+    (!r.parentUid || [parentAuthUid, parentAccountCode].includes(String(r.parentUid))));
 }
 async function parentReadShared(collectionName, child, extraWhere) {
-  const sid = schoolSession.school.id;
-  try {
-    const base = collection(db, "schools", sid, collectionName);
-    const constraints = extraWhere || [];
-    const snap = await getDocs(query(base, ...constraints));
-    return snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => !r.deleted);
-  } catch (e) { return []; }
+  const base = parentBaseRTDBPath();
+  const rows = parentRowsFromRTDB(await parentRTDBRead(`${base}/shared/${collectionName}`));
+  return rows.filter(r => !r.className || !child?.className ||
+    String(r.className).toLowerCase() === String(child.className).toLowerCase());
+}
+async function parentReadAnnouncements(child) {
+  const base = parentBaseRTDBPath();
+  const [schoolNotes, platformNotes] = await Promise.all([
+    parentRowsFromRTDB(await parentRTDBRead(`${base}/data/notices`)).map(n => ({...n,source:"school"})),
+    parentRowsFromRTDB(await parentRTDBRead(`${base}/data/notifications`)).map(n => ({...n,source:"platform"}))
+  ]);
+  return [...schoolNotes,...platformNotes].filter(n => {
+    if (n.deleted || String(n.status || "").toLowerCase() === "archived") return false;
+    const audience = String(n.audience || "all").toLowerCase();
+    const uid = String(schoolSession.access?.uid || "");
+    const email = String(schoolSession.user?.email || schoolSession.access?.email || "").toLowerCase();
+    if (["announcement","general","all_schools","all","parents","parent","all_parents","everyone","guardians","selected"].includes(audience)) {
+      if (audience !== "selected") return true;
+      const recipients = Array.isArray(n.recipients) ? n.recipients.map(String) : Object.keys(n.recipients || {});
+      return recipients.includes(uid) || recipients.some(x => x.toLowerCase() === email);
+    }
+    return false;
+  });
 }
 async function parentReadAcademicState() {
-  try {
-    const snap = await getDoc(doc(db, "schools", schoolSession.school.id, "academicState", "current"));
-    return snap.exists() ? snap.data() : {};
-  } catch (e) { return {}; }
+  const base = parentBaseRTDBPath();
+  return (await parentRTDBRead(`${base}/meta/academicState`)) || {};
 }
 function parentTable(headers, rows, emptyText) {
   if (!rows.length) return el("div", { class: "school-empty", text: emptyText || "No records have been published for this child yet." });
@@ -1927,19 +1960,25 @@ function parentSectionShell(section, body, childRequired = true) {
     wrap.append(parentPanel("No linked child found", el("div", { class: "school-empty", text: "No student is currently linked to this Parent / Sponsor UID. Contact the school administrator and ask them to link your account to your child." })));
   } else if (body) wrap.append(body);
   host.replaceChildren(wrap);
-  return child;
+  return wrap;
 }
 async function renderParentOverview() { return renderParentSection("overview"); }
+window.renderParentSection = renderParentSection;
 async function renderParentSection(section) {
   if (!schoolSession || schoolSession.access?.role !== "parent") return;
   const host = $("schoolWorkspace");
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading parent dashboard..." }));
-  const kids = await loadParentChildren();
+  let kids = [];
+  try { kids = await loadParentChildren(); }
+  catch (error) {
+    host.replaceChildren(el("div", { class: "school-empty", text: "Could not load this section from Realtime Database: " + (error?.message || error) }));
+    return;
+  }
   const child = parentCurrentChild(), a = schoolSession.access || {}, school = schoolSession.school || {};
   if (section === "overview") {
-    const [announcements, academicState] = await Promise.all([parentReadShared("notices", child), parentReadAcademicState()]);
-    const recent = announcements.filter(n => (!n.audience || ["all","parents","parent","all_parents","all_schools","everyone"].includes(String(n.audience).toLowerCase()))
-      && ["published","active","sent"].includes(String(n.status || "published").toLowerCase())).slice(0, 5);
+    const [announcements, academicState] = await Promise.all([parentReadAnnouncements(child), parentReadAcademicState()]);
+    const recent = announcements.filter(n => parentAnnouncementAudienceAllowed(n) &&
+      (parentAnnouncementIsPublished(n) || !n.status)).slice(0, 5);
     const content = el("div", { class: "parent-grid" });
     [
       ["Linked children", kids.length, "👨‍👩‍👧"],
@@ -1956,14 +1995,14 @@ async function renderParentSection(section) {
     const noticeBox = el("div", { class: "parent-notice-list" });
     recent.forEach(n => noticeBox.append(el("article", { class: "parent-notice" },
       el("strong", { text: n.title || "School announcement" }),
-      el("p", { text: n.message || n.description || "" }),
-      el("small", { text: parentDate(n.date || n.createdAt) }))));
+      el("p", { text: parentAnnouncementText(n) }),
+      el("small", { text: parentDate(n.date || n.createdAt || n.updatedAt) }))));
     if (!recent.length) noticeBox.append(el("div", { class: "school-empty", text: "No parent announcements are available yet." }));
     const root = parentSectionShell("overview", el("div", { class: "parent-overview-layout" },
       parentPanel("Your children", kidsBox),
       parentPanel("School announcements", noticeBox)));
     if (!kids.length) root.append(el("div", { class: "parent-help-note", text: "Your account is active, but the school has not linked a student to it yet." }));
-    root.insertBefore(content, root.children[1] || null);
+    root.insertBefore(content, root.children.length > 1 ? root.children[1] : null);
     return;
   }
   if (section === "children") {
@@ -1979,9 +2018,9 @@ async function renderParentSection(section) {
     const [ca, exams, reports] = await Promise.all([
       parentReadLinked("caMarks", child), parentReadLinked("examMarks", child), parentReadLinked("reportCards", child)
     ]);
-    const publishedExams = exams.filter(x => String(x.status || "").toLowerCase() === "approved");
+    const publishedExams = exams.filter(x => x.published === true || String(x.status || "").toLowerCase() === "published");
     const publishedCA = ca.filter(x => x.published === true || String(x.status || "").toLowerCase() === "published");
-    const publishedReports = reports.filter(x => ["ready","issued","published"].includes(String(x.status || "").toLowerCase()));
+    const publishedReports = reports.filter(x => ["ready","issued","published"].includes(String(x.status || "").toLowerCase()) || x.published === true);
     const root = el("div", { class: "parent-stack" });
     root.append(parentPanel("Published report summary", parentTable([
       {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Average",value:r=>r.average},
@@ -1991,10 +2030,10 @@ async function renderParentSection(section) {
       {label:"Subject",value:r=>r.subjectName},{label:"Assessment",value:r=>r.caType},{label:"Score",value:r=>r.score},
       {label:"Maximum",value:r=>r.maxScore},{label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session}
     ], publishedCA, "Continuous-assessment marks will appear here when the school publishes them.")));
-    root.append(parentPanel("Approved examination marks", parentTable([
+    root.append(parentPanel("Published examination results", parentTable([
       {label:"Subject",value:r=>r.subjectName},{label:"Score",value:r=>r.score},{label:"Maximum",value:r=>r.maxScore},
       {label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session},{label:"Status",value:r=>r.status}
-    ], publishedExams, "No approved examination marks are available yet.")));
+    ], publishedExams, "No examination results have been published for this child yet.")));
     parentSectionShell(section, root);
     return;
   }
@@ -2002,7 +2041,7 @@ async function renderParentSection(section) {
     const [reports, certs, transcripts] = await Promise.all([
       parentReadLinked("reportCards", child), parentReadLinked("certificates", child), parentReadLinked("transcripts", child)
     ]);
-    const visible = reports.filter(r => ["ready","issued","published"].includes(String(r.status || "").toLowerCase()));
+    const visible = reports.filter(r => ["ready","issued","published"].includes(String(r.status || "").toLowerCase()) || r.published === true);
     const root = el("div", { class: "parent-stack" });
     const reportTable = parentTable([
       {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Average",value:r=>r.average},
@@ -2111,7 +2150,7 @@ async function renderParentSection(section) {
     parentSectionShell(section,root); return;
   }
   if (section === "school") {
-    const [academicState, schoolNotices]=await Promise.all([parentReadAcademicState(), parentReadShared("notices",child)]);
+    const [academicState, schoolNotices]=await Promise.all([parentReadAcademicState(), parentReadAnnouncements(child)]);
     const info=el("div",{class:"parent-info-grid"});
     [["School name",school.name],["School ID",school.id],["School type",school.type],["State",school.state],
      ["Address",school.address],["Phone",school.phone],["Email",school.email],["Website",school.website],
@@ -2121,20 +2160,20 @@ async function renderParentSection(section) {
     root.append(parentPanel("School profile & contact",info));
     const notices=schoolNotices;
     root.append(parentPanel("School announcements",parentTable([
-      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)},{label:"Audience",value:r=>r.audience}
-    ],notices.filter(r=>(!r.audience || ["all","parents","parent","all_parents","all_schools","everyone"].includes(String(r.audience).toLowerCase())) && ["published","active","sent"].includes(String(r.status||"published").toLowerCase())),"No announcements are available.")));
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>parentAnnouncementText(r)},{label:"Date",value:r=>parentDate(r.date || r.createdAt || r.updatedAt)},{label:"Audience",value:r=>r.audience}
+    ],notices.filter(r=>parentAnnouncementAudienceAllowed(r) && (parentAnnouncementIsPublished(r) || !r.status)),"No announcements are available.")));
     parentSectionShell(section,root,false); return;
   }
   if (section === "communication") {
     const [notices,messages,board]=await Promise.all([
-      parentReadShared("notices",child),parentReadLinked("parentMessages",child),parentReadShared("noticeBoard",child)
+      parentReadAnnouncements(child),parentReadLinked("parentMessages",child),parentReadShared("noticeBoard",child)
     ]);
     const root=el("div",{class:"parent-stack"});
     root.append(parentPanel("Announcements",parentTable([
-      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)}
-    ],notices.filter(r=>(!r.audience || ["all","parents","parent","all_parents","all_schools","everyone"].includes(String(r.audience).toLowerCase())) && ["published","active","sent"].includes(String(r.status||"published").toLowerCase())),"No announcements are available.")));
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>parentAnnouncementText(r)},{label:"Date",value:r=>parentDate(r.date || r.createdAt || r.updatedAt)}
+    ],notices.filter(r=>parentAnnouncementAudienceAllowed(r) && (parentAnnouncementIsPublished(r) || !r.status)),"No announcements are available.")));
     root.append(parentPanel("Messages addressed to your account / child",parentTable([
-      {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)},{label:"Status",value:r=>r.status}
+      {label:"Title",value:r=>r.title},{label:"Message",value:r=>parentAnnouncementText(r)},{label:"Date",value:r=>parentDate(r.date || r.createdAt || r.updatedAt)},{label:"Status",value:r=>r.status}
     ],messages,"No linked messages are available.")));
     root.append(parentPanel("Notice board",parentTable([
       {label:"Title",value:r=>r.title},{label:"Message",value:r=>r.message},{label:"Date",value:r=>parentDate(r.date)}
@@ -2192,9 +2231,27 @@ async function renderSchoolOverview() {
   try {
     recent = (await schoolReadCollection("auditLogs")).slice(0, 8);
   } catch { recent = []; }
+  // Current academic session/term (activated by the school) — shown automatically, no manual pick required.
+  let sessionName = "Not set", termName = "";
+  try {
+    const st = await getDoc(doc(db, "schools", s.id, "academicState", "current"));
+    if (st.exists()) {
+      const d = st.data() || {};
+      sessionName = d.sessionName || d.session || "Not set";
+      termName = d.termName || d.term || "";
+    }
+  } catch (e) { /* leave defaults */ }
+  // School activities available to this user (from authorized menu items).
+  const activityItems = SCHOOL_WORKSPACES.filter(x => {
+    if (!x || x.id === "overview" || x.logout) return false;
+    if (schoolSession.allowed && !schoolSession.allowed.has(x.id)) return false;
+    return true;
+  }).slice(0, 16);
   host.innerHTML = `
   <div class="school-welcome"><h2>${schoolEscape(s.name || "School Dashboard")}</h2><p>School ID: ${schoolEscape(s.id)} · ${writable ? "You can add and edit records in this school." : "You can view school records."}</p></div>
   <div class="school-stat-grid">
+    <div class="school-stat"><small>Current academic session</small><strong>${schoolEscape(sessionName)}</strong></div>
+    <div class="school-stat"><small>Current term</small><strong>${schoolEscape(termName || "—")}</strong></div>
     <div class="school-stat"><small>Students</small><strong>${map.students||0}</strong></div>
     <div class="school-stat"><small>Staff accounts</small><strong>${map.staff||0}</strong></div>
     <div class="school-stat"><small>Parents / Sponsors</small><strong>${map.parents||0}</strong></div>
@@ -2205,6 +2262,7 @@ async function renderSchoolOverview() {
     <div class="school-stat"><small>Events</small><strong>${map.events||0}</strong></div>
     <div class="school-stat"><small>Library books</small><strong>${map.libraryBooks||0}</strong></div>
   </div>
+  <div class="school-panel"><div class="school-panel-head"><h3>School activities</h3><span class="school-muted">Sections you are authorised to use</span></div><div class="school-form-grid">${activityItems.map(x=>`<button class="school-btn secondary" data-school-open="${x.id}" type="button">${schoolEscape(x.label)} →</button>`).join("") || "<span class=\"school-muted\">No extra activities for this role.</span>"}</div></div>
   <div class="school-panel"><div class="school-panel-head"><h3>Quick actions</h3><span class="school-muted">Open a section</span></div><div class="school-form-grid">${quick.map(x=>`<button class="school-btn secondary" data-school-open="${x.id}" type="button">${schoolEscape(x.label)} →</button>`).join("")}</div></div>
   <div class="school-panel"><div class="school-panel-head"><h3>Recent activities</h3></div>${recent.length?`<ul class="school-activity">${recent.map(r=>`<li><strong>${schoolEscape(r.label||r.action||"Activity")}</strong><span class="school-muted"> · ${schoolEscape(r.byEmail||"")} · ${r.at&&r.at.toDate?schoolEscape(r.at.toDate().toLocaleString()):"—"}</span></li>`).join("")}</ul>`:'<p class="school-muted">No activity recorded yet.</p>'}</div>
   <div class="school-panel"><h3>Account</h3><p class="school-muted" style="margin-top:9px">Role: ${schoolEscape(access.role||"school_member")} · Status: ${schoolEscape(access.status||"active")}</p></div>`;
@@ -2264,6 +2322,29 @@ function showSchoolRecordForm(item, existing = null) {
         const clash = (await schoolReadCollection(item.collection)).find(r => !r.deleted && r.id !== (existing && existing.id) && String(r.name || "").trim().toLowerCase() === String(data.name || "").trim().toLowerCase());
         if (clash) throw new Error((item.collection === "subjects" ? "This subject" : "This class") + " already exists. Use the existing one instead of creating a duplicate.");
       }
+      // Link every report card to the exact student before delivering it to a Parent.
+      if (item.collection === "reportCards") {
+        const students = await schoolReadCollection("students");
+        let linked = existing?.studentId ? students.find(x => x.id === String(existing.studentId)) : null;
+        if (!linked && data.admissionNo) {
+          const matches = students.filter(x => String(x.admissionNo || x.admissionNumber || "").trim().toLowerCase() === String(data.admissionNo).trim().toLowerCase());
+          if (matches.length === 1) linked = matches[0];
+          else if (matches.length > 1) throw new Error("More than one student has this admission number. Check the student records before publishing the report card.");
+        }
+        if (!linked) {
+          const name = String(data.studentName || "").trim().toLowerCase();
+          const cls = String(data.className || "").trim().toLowerCase();
+          const matches = students.filter(x => String(x.fullName || x.studentName || x.name || "").trim().toLowerCase() === name && (!cls || String(x.className || x.class || "").trim().toLowerCase() === cls));
+          if (matches.length === 1) linked = matches[0];
+          else if (matches.length > 1) throw new Error("This student name matches more than one student in the selected class. Add/check the admission number so the report card can be linked safely.");
+        }
+        if (!linked) throw new Error("Could not link this report card to a student account. Check the student's full name, class and admission number, then save again.");
+        data.studentId = linked.id;
+        data.studentName = data.studentName || linked.fullName || linked.studentName || linked.name || "";
+        data.className = data.className || linked.className || linked.class || "";
+        data.parentUid = data.parentUid || linked.parentUid || linked.guardianUid || "";
+        data.schoolId = schoolSession.school.id;
+      }
       const ref = existing
         ? doc(db, "schools", schoolSession.school.id, item.collection, existing.id)
         : doc(collection(db, "schools", schoolSession.school.id, item.collection));
@@ -2279,6 +2360,13 @@ function showSchoolRecordForm(item, existing = null) {
         label: (existing ? "Updated " : "Added ") + item.label + " record",
         byUid: auth.currentUser.uid, byEmail: auth.currentUser.email || "", schoolId: schoolSession.school.id, at: serverTimestamp()
       });
+      if (item.collection === "reportCards") {
+        // Sync report-card changes (including withdrawals/drafts) to Parent RTDB.
+        if (typeof window.NAFBASEParentSyncSchool !== "function") {
+          throw new Error("Report card was saved, but Parent Realtime Database sync is not available. Reload the portal and sync again.");
+        }
+        await window.NAFBASEParentSyncSchool(schoolSession.school.id);
+      }
       toast(existing ? "Record updated successfully." : "Record saved successfully.");
       openSchoolWorkspace(item.id);
     } catch (error) {
@@ -2449,16 +2537,16 @@ const MENU = [
     L("All Parents & Guardians", "nk-accounts", { roles: ["parent"], hint: "Every parent / guardian account of the selected school." }),
     L("Register Parent / Guardian", "nk-accounts", { roles: ["parent"], create: true, hint: "Create a parent or guardian account. UID is generated automatically." }),
     L("Link Parent to Student", "nk-students", { hint: "Link a parent / guardian account to one or more students." }),
+    L("Parent Dashboard Menu", "nk-parent-portal", { hint: "Enable or disable each Parent Dashboard menu item, publish real-time notices and review parent messages / fee references." }),
     L("Parent Status Management", "nk-accounts", { roles: ["parent"], hint: "Activate, deactivate or suspend parent accounts." })
   ], "Parent and guardian accounts."),
 
   group("subjects", "Subjects Management", "receipt",
-    "Subjects, Arabic names, assignment to classes and subject teachers. Choose a school at the top of each page.", [
-    L("All Subjects", "ops", { ent: "subjects", hint: "Create and edit subjects (including Arabic names)." }),
+    "Subjects with English and Arabic names. Choose a school at the top of each page.", [
+    L("Subject Management", "nk-subjects", { hint: "Official subject list: English name, Arabic name, Edit, Remove, Apply official list." }),
     L("Assign Subjects to Classes", "nk-classsubjects", { hint: "Tick the classes that offer each subject." }),
     L("Subject Teachers", "ops", { ent: "subjectTeachers", hint: "Who teaches each subject in a class." }),
-    L("Starter Setup", "nk-starter", { hint: "Load the official classes, subjects, sections and sample sessions." }),
-    L("Subject Reports", "ops-report", { mod: "subjects", hint: "Printable subject reports." })
+    L("Starter Setup", "nk-starter", { hint: "Load the official classes, subjects, sections and sample sessions." })
   ], "Subjects and class assignments."),
 
   group("sections", "Section Management", "school",
@@ -2477,14 +2565,10 @@ const MENU = [
     L("Academic Calendar", "ops", { ent: "academicCalendar", hint: "Important academic dates for the school." })
   ], "Sessions and terms."),
 
-  group("results", "Results Review", "chart",
-    "Review marks by session, term and class: view, approve, return for correction, publish or reopen. Choose a school at the top of the page.", [
-    L("Results Review", "nk-results", { hint: "Pick session, term and class, then View marks, Approve, Return for correction, Publish / Recalculate or Reopen." }),
-    L("CA Marks (raw)", "ops", { ent: "caMarks", hint: "Raw continuous assessment records." }),
-    L("Exam Marks (raw)", "ops", { ent: "examMarks", hint: "Raw examination mark records." }),
-    L("Result Sheets", "ops", { ent: "resultSheets", hint: "Compiled result sheets." }),
-    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets." })
-  ], "Results review workflow."),
+  group("results", "RESULTS (APPROVE & PUBLISH)", "chart",
+    "Review submitted marks and control approval and publication. The Platform Owner does not create result sheets, report cards or broadsheets.", [
+    L("Results Review", "nk-results", { hint: "Select a school, session, term and class to review marks, approve them, return them for correction or publish approved results." })
+  ], "Approve and publish school results."),
 
   group("grading", "Grading System", "sliders",
     "Grade boundaries, remarks and result settings. Choose a school at the top of each page.", [
@@ -2526,13 +2610,7 @@ const MENU = [
     L("Timetable Periods", "ops", { ent: "timetablePeriods", hint: "Period times used by the school." })
   ], "Exam and class timetables."),
 
-  group("reportcards", "Report Card & Broadsheet", "receipt",
-    "Report cards, broadsheets and certificates. Choose a school at the top of each page.", [
-    L("Report Cards", "ops", { ent: "reportCards", hint: "Generate and issue student report cards." }),
-    L("Broadsheets", "ops", { ent: "broadsheets", hint: "Class broadsheets for results." }),
-    L("Certificates", "ops", { ent: "certificates", hint: "Certificates issued by the school." }),
-    L("Transcripts", "ops", { ent: "transcripts", hint: "Student academic transcripts." })
-  ], "Report cards and broadsheets."),
+
 
   group("promotion", "Students Promotion", "users",
     "Promote students to the next class or session. Choose a school at the top of each page.", [
@@ -5493,10 +5571,9 @@ const OPS_VIEWS = (() => {
 
   /* ---------- Subjects ---------- */
   def("subjects", "subjects", "Subject", "All Subjects", [
-    F("name", "Subject name", "text", { req: true }), F("arabicName", "Arabic name"), F("code", "Code"),
-    F("category", "Category", "select", { opts: O(["core", "elective", "vocational", "other"]) }),
-    F("status", "Status", "select", { opts: O(["active", "inactive"]) }), F("description", "Description", "area")
-  ], { name: "name", cols: ["name", "arabicName", "code", "category", "status"] });
+    F("name", "Subject name (English)", "text", { req: true }), F("arabicName", "Arabic name (optional)"),
+    F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "name", cols: ["name", "arabicName", "status"] });
   def("classSubjects", "classSubjects", "Class subject", "Assign Subjects to Classes", [
     F("className", "Class", "text", { req: true }), F("subjectName", "Subject", "text", { req: true }),
     F("compulsory", "Compulsory", "select", { opts: O(["yes", "no"]) }), F("session", "Session")
@@ -6904,27 +6981,92 @@ async function nkAccountsModule(ctx, host, o) {
       (!query || [a.uid, a.fullName, a.phone, a.email].join(" ").toLowerCase().includes(query)));
     const pages = Math.max(1, Math.ceil(rows.length / PAGE)); if (page >= pages) page = pages - 1;
     const total = rows.length; rows.splice(0, page * PAGE); rows.splice(PAGE);
-    listHost.replaceChildren(nkTable(["", "UID", "Name", "Role", "Phone", "Status", "Details", ctx.readOnly ? "" : "Actions"], rows.map(a => {
+    const classLabel = a => {
+      if (Array.isArray(a.assignments) && a.assignments.length) return a.assignments.map(x => x.className || x.classId).filter(Boolean).join(", ") || "—";
+      if (Array.isArray(a.assignedClasses) && a.assignedClasses.length) return a.assignedClasses.join(", ");
+      return "—";
+    };
+    const sectionOrRank = a => {
+      if (Array.isArray(a.sections) && a.sections.length) return a.sections.join(", ");
+      if (Array.isArray(a.sectionNames) && a.sectionNames.length) return a.sectionNames.join(", ");
+      return a.rank || "—";
+    };
+    const assignRank = async a => {
+      const ranks = ["", "Senior Teacher", "Form Master", "Head of Department", "Section Head", "Subject Coordinator", "Assistant Principal", "Other"];
+      const rankSel = nkSelect("rank", ranks.map(r => [r, r || "— No rank —"]), a.rank || "");
+      const custom = nkInput("rankCustom", (a.rank && !ranks.includes(a.rank)) ? a.rank : "", { placeholder: "Or type a custom rank" });
+      const v = await nkFormDialog("Assign rank", "Optional rank / title for " + (a.fullName || a.uid) + " (this school only).", [
+        { k: "rank", label: "Rank", node: rankSel },
+        { k: "rankCustom", label: "Custom rank (optional)", node: custom }
+      ], "Save rank");
+      if (!v) return;
+      const rank = String(v.rankCustom || "").trim() || String(v.rank || "").trim();
+      const meta = { action: "account.rank", label: rank ? ("Assigned rank: " + rank) : "Cleared rank", type: "users", id: a.uid, name: a.fullName || a.uid };
+      await nkRun(ctx, meta, async () => {
+        const b = writeBatch(db);
+        b.update(nkDoc(ctx, "users", a.uid), { rank: rank || "", ...nkStamp(ctx) });
+        nkLogInto(b, ctx, meta);
+        await b.commit();
+      });
+      a.rank = rank || "";
+      toast(rank ? ("Rank saved: " + rank) : "Rank cleared.");
+      reload();
+    };
+    const showBank = a => {
+      const bank = a.bank || {};
+      openDialog("Bank · " + (a.fullName || a.uid), el("div", null,
+        el("p", { class: "nk-note", text: "Bank details for this school account." }),
+        el("div", { class: "nk-grid" },
+          el("div", null, el("small", { text: "Bank name" }), el("div", { text: bank.bankName || a.bankName || "—" })),
+          el("div", null, el("small", { text: "Account name" }), el("div", { text: bank.accountName || a.accountName || "—" })),
+          el("div", null, el("small", { text: "Account number" }), el("div", { text: bank.accountNumber || a.accountNumber || "—" })),
+          el("div", null, el("small", { text: "Rank" }), el("div", { text: a.rank || "—" }))
+        )
+      ));
+    };
+    // Parents list: UID | Name | Status | Actions
+    // Staff/Teachers list: UID | Name | Class | Sections/Rank | Status | Actions
+    const parentsOnly = roles.length && roles.every(r => r === "parent");
+    const headers = parentsOnly
+      ? ["UID", "Name", "Status", ...(ctx.readOnly ? [] : ["Actions"])]
+      : ["UID", "Name", "Class", "Sections / Rank", "Status", ...(ctx.readOnly ? [] : ["Actions"])];
+    listHost.replaceChildren(nkTable(headers, rows.map(a => {
       const writable = !ctx.readOnly && (ctx.owner || a.role !== "head");
+      const isParent = a.role === "parent";
       const buttons = [nkSmall("View", () => nkShowAccount(a))];
       if (writable && !a.deleted) {
+        if (!isParent) {
+          buttons.push(nkSmall("Bank", () => showBank(a)));
+          buttons.push(nkSmall("Assign Rank", act(() => assignRank(a))));
+        }
         buttons.push(nkSmall("Edit", () => openForm(a)));
+        buttons.push(nkSmall("Reset login", act(async () => { await nkSyncLogin(ctx, a.uid, true); toast("Login of " + a.uid + " was reset and is ready."); })));
         buttons.push(a.status === "active" ? nkSmall("Deactivate", act(async () => { await nkSetStatus(ctx, a, "inactive"); toast("Account deactivated."); reload(); }))
           : nkSmall("Activate", act(async () => { await nkSetStatus(ctx, a, "active"); toast("Account activated."); reload(); })));
         if (a.status !== "suspended") buttons.push(nkSmall("Suspend", act(async () => { await nkSetStatus(ctx, a, "suspended"); toast("Account suspended."); reload(); })));
-        buttons.push(nkSmall("Permissions", () => nkPermissionsDialog(ctx, a, reload)));
-        buttons.push(nkSmall("Reset login", act(async () => { await nkSyncLogin(ctx, a.uid, true); toast("Login of " + a.uid + " was reset and is ready."); })));
+        if (!isParent) buttons.push(nkSmall("Permissions", () => nkPermissionsDialog(ctx, a, reload)));
         buttons.push(nkSmall("Delete", act(() => nkDeleteAccountFlow(ctx, a, all, reload)), "danger"));
       }
       if (writable && a.deleted) {
         buttons.push(nkSmall("Restore", act(async () => { await nkRestoreAccount(ctx, a); toast("Account restored."); reload(); })));
         buttons.push(nkSmall("Delete permanently", act(() => nkPermanentAccountFlow(ctx, a, reload)), "danger"));
       }
-      const def = NK_ROLES[a.role] || { label: a.role };
-      const detail = a.role === "parent" ? (a.studentIds || []).length + " student(s)" : (a.assignedClasses || []).slice(0, 3).join(", ") || "—";
+      if (parentsOnly || isParent) {
+        return { cls: a.deleted ? "deleted" : "", cells: [
+          el("span", { class: "nk-uid", text: a.uid }),
+          a.fullName || "—",
+          nkBadge(a.status, a.deleted),
+          ...(ctx.readOnly ? [] : [{ act: buttons }])
+        ] };
+      }
       return { cls: a.deleted ? "deleted" : "", cells: [
-        a.photo ? el("img", { class: "nk-photo", src: a.photo, alt: "" }) : "", el("span", { class: "nk-uid", text: a.uid }), a.fullName || "—", def.label, a.phone || "—",
-        nkBadge(a.status, a.deleted), detail, ...(ctx.readOnly ? [] : [{ act: buttons }])] };
+        el("span", { class: "nk-uid", text: a.uid }),
+        a.fullName || "—",
+        classLabel(a),
+        sectionOrRank(a),
+        nkBadge(a.status, a.deleted),
+        ...(ctx.readOnly ? [] : [{ act: buttons }])
+      ] };
     }), "No accounts match. Use Create account to add one."));
     listHost.append(el("div", { class: "nk-bar" },
       nkSmall("Previous", () => { if (page > 0) { page--; draw(); } }), el("span", { class: "nk-note", text: "Page " + (page + 1) + " of " + pages + " · " + total + " account(s)" }),
@@ -6932,18 +7074,41 @@ async function nkAccountsModule(ctx, host, o) {
   };
   const count = r => all.filter(a => !a.deleted && a.role === r).length;
   const stats = el("div", { class: "nk-stats" }, roles.map(r => el("div", { class: "nk-stat" }, el("small", { text: NK_ROLES[r].label + "s" }), el("strong", { text: String(count(r)) }))));
-  const search = el("input", { class: "grow", placeholder: "Search UID, name, phone or email", "aria-label": "Search" });
+  const search = el("input", { class: "grow", placeholder: "Search by name or ID", "aria-label": "Search" });
   search.addEventListener("input", () => { query = search.value.trim().toLowerCase(); page = 0; draw(); });
   const rSel = nkSelect("fr", [["", "All roles"], ...roles.map(r => [r, NK_ROLES[r].label])], ""); rSel.addEventListener("change", () => { fRole = rSel.value; page = 0; draw(); });
   const sSel = nkSelect("fs", [["", "Any status"], ...Object.entries(NK_STATUS)], fStatus); sSel.addEventListener("change", () => { fStatus = sSel.value; page = 0; draw(); });
   const del = el("input", { type: "checkbox" }); del.addEventListener("change", () => { showDeleted = del.checked; draw(); });
+  const exportCsv = () => {
+    const rows = all.filter(a => (showDeleted ? true : !a.deleted) && (!fRole || a.role === fRole) && (!fStatus || a.status === fStatus) &&
+      (!query || [a.uid, a.fullName, a.phone, a.email, a.rank].join(" ").toLowerCase().includes(query)));
+    const classLabel = a => {
+      if (Array.isArray(a.assignments) && a.assignments.length) return a.assignments.map(x => x.className || x.classId).filter(Boolean).join("; ");
+      if (Array.isArray(a.assignedClasses) && a.assignedClasses.length) return a.assignedClasses.join("; ");
+      return "";
+    };
+    const sectionLabel = a => {
+      if (Array.isArray(a.sections) && a.sections.length) return a.sections.join("; ");
+      if (Array.isArray(a.sectionNames) && a.sectionNames.length) return a.sectionNames.join("; ");
+      return a.rank || "";
+    };
+    const esc = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [["ID", "Name", "Role", "Class", "Sections / Rank", "Phone", "Status"].map(esc).join(",")];
+    rows.forEach(a => lines.push([a.uid, a.fullName, (NK_ROLES[a.role] || {}).label || a.role, classLabel(a), sectionLabel(a), a.phone || "", a.deleted ? "deleted" : (a.status || "")].map(esc).join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = el("a", { href: url, download: "accounts-" + (ctx.schoolId || "school") + ".csv" });
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    toast("Exported " + rows.length + " account(s).");
+  };
   const bar = el("div", { class: "nk-bar" }, search, rSel, sSel, el("label", { class: "nk-note", style: "display:flex;gap:5px;align-items:center" }, del, "Show deleted"),
+    nkBtn("Export list (CSV)", exportCsv, "sec"),
     ...(ctx.readOnly ? [] : [nkBtn("+ Create account", () => openForm(null))]));
   root.append(stats, bar, formHost, listHost); host.replaceChildren(root); draw();
   if (o.create && !ctx.readOnly) openForm(null);
 }
 function nkShowAccount(a) {
-  const rows = [["UID", a.uid], ["Role", (NK_ROLES[a.role] || {}).label], ["Full name", a.fullName], ["Phone", a.phone], ["Email", a.email || "—"], ["Gender", a.gender],
+  const rows = [["UID", a.uid], ["Role", (NK_ROLES[a.role] || {}).label], ["Full name", a.fullName], ["Rank", a.rank || "—"], ["Phone", a.phone], ["Email", a.email || "—"], ["Gender", a.gender],
     ["Status", a.deleted ? "Deleted" : NK_STATUS[a.status]], ["Created by", a.createdByName || "—"], ["Created", fmtDate(a.createdAt)], ["Last updated", fmtDate(a.updatedAt)]];
   if (a.role === "parent") rows.push(["Address", a.address || "—"], ["Relationship", a.relationship || "—"], ["Linked students", String((a.studentIds || []).length)]);
   if (Array.isArray(a.assignments) && a.assignments.length) a.assignments.forEach(x => rows.push([x.className, (x.subjectNames || []).join(", ") || "—"]));
@@ -7056,32 +7221,55 @@ async function nkStudentForm(ctx, o) {
   if (ex) parentSel.value = ex.parentUid || (o.parentUid || "");
   if (o.parentUid && !ex) parentSel.value = o.parentUid;
   const msg = el("div"), submit = el("button", { class: "nk-btn", type: "submit", text: ex ? "Save changes" : "Register student" });
-  const form = el("form", { class: "nk-panel", novalidate: true }, el("h3", { style: "margin:0 0 12px", text: ex ? "Edit student" : "Register student" }),
-    el("div", { class: "nk-grid" },
-      nkField("Full name *", nkInput("fullName", ex && ex.fullName)), nkField("Date of birth *", nkInput("dob", ex && ex.dob, { type: "date" })),
-      nkField("Gender *", nkSelect("gender", [["", "— Select —"], ["Male", "Male"], ["Female", "Female"]], ex ? ex.gender : "")),
-      nkField("Admission number (optional)", nkInput("admissionNo", ex && ex.admissionNo)),
-      nkField("Class *", classSel), nkField("Class arm", armHost), nkField("Academic session *", sessionCtl),
-      nkField("Parent / Sponsor *", parentSel), nkField("Student status", nkSelect("status", Object.entries(NK_STUDENT_STATUS), ex ? ex.status || "active" : "active")),
-      nkField("Photograph (optional)", nkPhotoField(state)),
-      nkField("Additional information", el("textarea", { name: "additionalInfo", rows: "3", text: ex ? ex.additionalInfo || "" : "" }), true)),
-    el("p", { class: "nk-note", text: ex ? "Internal ID: " + ex.id : "An internal database ID is created automatically. Students have no login account and no UID." }), msg,
+  // CREATE form: Full name, Gender, Class, Sponsor only. EDIT keeps extra fields so existing data is not lost.
+  const grid = el("div", { class: "nk-grid" });
+  grid.append(nkField("Full name *", nkInput("fullName", ex && ex.fullName)));
+  grid.append(nkField("Gender *", nkSelect("gender", [["", "— Select —"], ["Male", "Male"], ["Female", "Female"]], ex ? ex.gender : "")));
+  grid.append(nkField("Choose class *", classSel));
+  grid.append(nkField("Choose sponsor (linked to this student) *", parentSel));
+  if (ex) {
+    grid.append(nkField("Date of birth", nkInput("dob", ex && ex.dob, { type: "date" })));
+    grid.append(nkField("Admission number", nkInput("admissionNo", ex && ex.admissionNo)));
+    grid.append(nkField("Class arm", armHost));
+    grid.append(nkField("Academic session", sessionCtl));
+    grid.append(nkField("Student status", nkSelect("status", Object.entries(NK_STUDENT_STATUS), ex.status || "active")));
+    grid.append(nkField("Photograph (optional)", nkPhotoField(state)));
+    grid.append(nkField("Additional information", el("textarea", { name: "additionalInfo", rows: "3", text: ex.additionalInfo || "" }), true));
+  }
+  const form = el("form", { class: "nk-panel", novalidate: true },
+    el("h3", { style: "margin:0 0 12px", text: ex ? "Edit student" : "Register student" }),
+    grid,
+    el("p", { class: "nk-note", text: ex ? ("Internal ID: " + ex.id) : "An internal database ID is created automatically. Students have no login account and no UID. The current academic session is applied automatically." }),
+    msg,
     el("div", { style: "display:flex;gap:8px;margin-top:12px" }, submit, nkBtn("Cancel", () => o.onCancel && o.onCancel(), "sec")));
   form.addEventListener("submit", async event => {
     event.preventDefault(); nkMsg(msg, ""); submit.disabled = true;
     try {
       const fd = new FormData(form);
       const cls = liveClasses.find(c => c.id === fd.get("classId"));
-      const v = { fullName: (fd.get("fullName") || "").trim(), dob: fd.get("dob") || "", gender: fd.get("gender") || "", photo: state.photo,
-        admissionNo: (fd.get("admissionNo") || "").trim(), classId: cls ? cls.id : "", className: cls ? cls.name : (fd.get("classText") || "").trim(),
-        arm: (fd.get("arm") || "").trim(), session: (fd.get("session") || "").trim(), additionalInfo: (fd.get("additionalInfo") || "").trim(), status: fd.get("status") || "active" };
-      v.parent = o.parents.find(p => p.uid === fd.get("parent"));
+      const currentSessionName = ((liveSessions.find(s => nkLc(s.status) === "current") || {}).name)
+        || (ex && ex.session)
+        || ((liveSessions[0] || {}).name)
+        || "";
+      const v = {
+        fullName: (fd.get("fullName") || "").trim(),
+        gender: fd.get("gender") || "",
+        photo: state.photo || (ex && ex.photo) || "",
+        dob: ex ? (fd.get("dob") || ex.dob || "") : "",
+        admissionNo: ex ? ((fd.get("admissionNo") || "").trim() || (ex.admissionNo || "")) : "",
+        classId: cls ? cls.id : ((ex && ex.classId) || ""),
+        className: cls ? cls.name : ((fd.get("classText") || "").trim() || (ex && ex.className) || ""),
+        arm: ex ? ((fd.get("arm") || "").trim() || (ex.arm || "")) : "",
+        session: ex ? ((fd.get("session") || "").trim() || (ex.session || "") || currentSessionName) : currentSessionName,
+        additionalInfo: ex ? ((fd.get("additionalInfo") || "").trim() || (ex.additionalInfo || "")) : "",
+        status: ex ? (fd.get("status") || ex.status || "active") : "active"
+      };
+      v.parent = o.parents.find(p => p.uid === fd.get("parent"))
+        || (ex && ex.parentUid ? { uid: ex.parentUid, fullName: ex.parentName || "", relationship: ex.parentRelationship || "" } : null);
       if (v.fullName.length < 2) throw new Error("Enter the student's full name.");
-      if (!v.dob) throw new Error("Enter the date of birth.");
       if (!v.gender) throw new Error("Select the gender.");
-      if (!v.className) throw new Error("Select the class.");
-      if (!v.session) throw new Error("Select the academic session.");
-      if (!v.parent) throw new Error("Select the parent / sponsor. Every student must be linked to one.");
+      if (!v.className) throw new Error("Choose the class.");
+      if (!v.parent) throw new Error("Choose the sponsor linked to this student. Create a Parent / Sponsor account first if the list is empty.");
       if (v.admissionNo && (o.students || []).some(s => !s.deleted && s.admissionNo === v.admissionNo && (!ex || s.id !== ex.id))) throw new Error("This admission number is already used by another student.");
       await nkSaveStudent(ctx, ex, v); toast(ex ? "Student updated." : "Student registered."); o.onSaved && o.onSaved();
     } catch (error) { nkMsg(msg, explain(error)); }
@@ -7124,14 +7312,92 @@ async function nkStudentsModule(ctx, host, o) {
     await nkPermanentRecord(ctx, "students", s, "student record", "student", s.fullName, { fullName: s.fullName, admissionNo: s.admissionNo || "", className: s.className || "", parentUid: s.parentUid || "" });
     toast("Student permanently deleted."); reload();
   };
+  const sectionLabel = s => {
+    if (Array.isArray(s.sections) && s.sections.length) return s.sections.join(", ");
+    if (Array.isArray(s.sectionNames) && s.sectionNames.length) return s.sectionNames.join(", ");
+    if (s.section) return String(s.section);
+    if (s.arm) return "Arm " + s.arm;
+    return "—";
+  };
+  const viewStudent = s => {
+    const rows = [
+      ["Full name", s.fullName || s.name || "—"],
+      ["Class", s.className || "—"],
+      ["Arm", s.arm || "—"],
+      ["Sections", sectionLabel(s)],
+      ["Session", s.session || "—"],
+      ["Gender", s.gender || "—"],
+      ["Status", s.deleted ? "Deleted" : (NK_STUDENT_STATUS[s.status] || s.status || "Active")],
+      ["Parent / Sponsor", s.parentUid ? ((s.parentName || "") + " · " + s.parentUid) : "Not linked"],
+      ["Admission no.", s.admissionNo || "—"],
+      ["Date of birth", s.dob || "—"],
+      ["Internal ID", s.id || "—"],
+      ["Additional info", s.additionalInfo || "—"]
+    ];
+    openDialog(s.fullName || s.name || "Student", el("div", null,
+      s.photo ? el("img", { class: "nk-photo", src: s.photo, alt: "", style: "width:64px;height:64px;margin-bottom:8px" }) : "",
+      el("div", { class: "nk-grid" }, ...rows.map(([k, v]) => el("div", null, el("small", { text: k }), el("div", { text: String(v) }))))
+    ));
+  };
+  const letterStudent = s => {
+    const school = ctx.schoolName || "School";
+    const body = [
+      school,
+      "",
+      "TO WHOM IT MAY CONCERN",
+      "",
+      "This is to confirm that " + (s.fullName || s.name || "the student") +
+        " is a registered student of " + school +
+        (s.className ? (" in " + s.className + (s.arm ? (" " + s.arm) : "")) : "") +
+        (s.session ? (" for the " + s.session + " academic session") : "") + ".",
+      "",
+      "Status: " + (s.deleted ? "Deleted" : (NK_STUDENT_STATUS[s.status] || s.status || "Active")) + ".",
+      s.parentName ? ("Sponsor / Parent: " + s.parentName + ".") : "",
+      "",
+      "Generated for monitoring and school records.",
+      "",
+      "Date: " + new Date().toLocaleDateString()
+    ].filter(x => x !== undefined).join("\n");
+    openDialog("Letter · " + (s.fullName || "Student"), el("div", null,
+      el("pre", { style: "white-space:pre-wrap;font-family:inherit;line-height:1.5;margin:0", text: body }),
+      el("div", { class: "nk-bar", style: "margin-top:12px" },
+        nkBtn("Copy text", () => { try { navigator.clipboard.writeText(body); toast("Letter copied."); } catch (e) { toast("Could not copy.", "error"); } }, "sec")
+      )
+    ));
+  };
+  const graduateStudent = async s => {
+    if (s.status === "graduated") { toast("Already marked graduated."); return; }
+    if (!(await nkAsk("Graduate student?", nkIdentity(s.fullName || s.name, ["Class: " + (s.className || "—"), "This sets status to Graduated. The record stays for history and Graduated Students lists."]), "Graduate", false))) return;
+    await nkSetStudentStatus(ctx, s, "graduated");
+    try {
+      await nkRun(ctx, { action: "student.graduate", label: "Graduated student", type: "students", id: s.id, name: s.fullName || s.name }, async () => {
+        const b = writeBatch(db), st = nkStamp(ctx);
+        const ref = doc(nkCol(ctx, "graduatedStudents"));
+        b.set(ref, {
+          schoolId: ctx.schoolId, studentId: s.id, fullName: s.fullName || s.name || "", className: s.className || "", arm: s.arm || "",
+          session: s.session || "", parentUid: s.parentUid || "", parentName: s.parentName || "",
+          graduatedAt: serverTimestamp(), deleted: false, ...st
+        });
+        nkLogInto(b, ctx, { action: "student.graduate", label: "Graduated student", type: "graduatedStudents", id: ref.id, name: s.fullName || s.name });
+        await b.commit();
+      });
+    } catch (e) { /* status already set; optional archive may fail if collection locked */ }
+    toast("Student graduated.");
+    reload();
+  };
   const draw = () => {
     const rows = students.filter(s => (showDeleted || !s.deleted) && (!fClass || s.className === fClass) && (!fStatus || s.status === fStatus) &&
-      (!query || [s.fullName, s.name, s.admissionNo, s.parentName, s.parentUid].join(" ").toLowerCase().includes(query)));
-    listHost.replaceChildren(nkTable(["", "Name", "Admission no.", "Class", "Session", "Parent / Sponsor", "Status", ctx.readOnly ? "" : "Actions"], rows.map(s => {
+      (!query || [s.fullName, s.name, s.admissionNo, s.parentName, s.parentUid, s.className, sectionLabel(s)].join(" ").toLowerCase().includes(query)));
+    // Name | Class | Sections | Status | Actions  (same structure for every school on the platform)
+    listHost.replaceChildren(nkTable(["Name", "Class", "Sections", "Status", ctx.readOnly ? "" : "Actions"], rows.map(s => {
       const b = [];
+      b.push(nkSmall("View", () => viewStudent(s)));
       if (!ctx.readOnly && !s.deleted) {
-        b.push(nkSmall("Edit", () => openForm(s)), nkSmall("Change parent", act(() => changeParent(s))));
-        b.push(s.status === "active" ? nkSmall("Deactivate", act(async () => { await nkSetStudentStatus(ctx, s, "inactive"); reload(); }))
+        b.push(nkSmall("Letter", () => letterStudent(s)));
+        if ((s.status || "active") !== "graduated") b.push(nkSmall("Graduate", act(() => graduateStudent(s))));
+        b.push(nkSmall("Edit", () => openForm(s)));
+        b.push(nkSmall("Change parent", act(() => changeParent(s))));
+        b.push((s.status || "active") === "active" ? nkSmall("Deactivate", act(async () => { await nkSetStudentStatus(ctx, s, "inactive"); reload(); }))
           : nkSmall("Activate", act(async () => { await nkSetStudentStatus(ctx, s, "active"); reload(); })));
         b.push(nkSmall("Delete", act(() => softDelete(s)), "danger"));
       }
@@ -7139,9 +7405,13 @@ async function nkStudentsModule(ctx, host, o) {
         b.push(nkSmall("Restore", act(async () => { if (await nkRestoreStudent(ctx, s, parents)) { toast("Student restored."); reload(); } })));
         if (ctx.owner) b.push(nkSmall("Delete permanently", act(() => permanent(s)), "danger"));
       }
-      return { cls: s.deleted ? "deleted" : "", cells: [s.photo ? el("img", { class: "nk-photo", src: s.photo, alt: "" }) : "", s.fullName || s.name || "—", s.admissionNo || "—",
-        (s.className || "—") + (s.arm ? " " + s.arm : ""), s.session || "—", s.parentUid ? s.parentUid + " · " + (s.parentName || "") : "Not linked", nkBadge(s.status || "active", s.deleted),
-        ...(ctx.readOnly ? [] : [{ act: b }])] };
+      return { cls: s.deleted ? "deleted" : "", cells: [
+        s.fullName || s.name || "—",
+        (s.className || "—") + (s.arm ? (" " + s.arm) : ""),
+        sectionLabel(s),
+        nkBadge(s.status || "active", s.deleted),
+        ...(ctx.readOnly ? [] : [{ act: b }])
+      ] };
     }), "No students yet. Use Register student to add the first one."));
   };
   const live = students.filter(nkLive);
@@ -7151,7 +7421,7 @@ async function nkStudentsModule(ctx, host, o) {
     el("div", { class: "nk-stat" }, el("small", { text: "Active" }), el("strong", { text: String(live.filter(s => (s.status || "active") === "active").length) })),
     el("div", { class: "nk-stat" }, el("small", { text: "Without parent link" }), el("strong", { text: String(live.filter(s => !s.parentUid).length) })),
     el("div", { class: "nk-stat" }, el("small", { text: "Parents / Sponsors" }), el("strong", { text: String(parents.filter(nkLive).length) }))));
-  const search = el("input", { class: "grow", placeholder: "Search name, admission no. or parent", "aria-label": "Search" });
+  const search = el("input", { class: "grow", placeholder: "Search by name or class", "aria-label": "Search" });
   search.addEventListener("input", () => { query = search.value.trim().toLowerCase(); draw(); });
   const cSel = nkSelect("fc", [["", "All classes"], ...classNames.map(c => [c, c])], ""); cSel.addEventListener("change", () => { fClass = cSel.value; draw(); });
   const sSel = nkSelect("fs", [["", "Any status"], ...Object.entries(NK_STUDENT_STATUS)], ""); sSel.addEventListener("change", () => { fStatus = sSel.value; draw(); });
@@ -7490,6 +7760,11 @@ async function nkAcademicSetSession(ctx, session, sessions, terms) {
     b.set(nkPointer(ctx), { schoolId: ctx.schoolId, sessionId: session.id, sessionName: session.name, termId: pick ? pick.id : "", termName: pick ? pick.name : "", ...st });
     nkLogInto(b, ctx, meta); await b.commit();
   });
+  // Parent/Guardian academic state is delivered through Realtime Database.
+  // Firestore remains the source for Teachers and other school staff.
+  if (typeof window.NAFBASEParentSyncSchool === "function") {
+    await window.NAFBASEParentSyncSchool(ctx.schoolId || ctx.school?.id);
+  }
 }
 async function nkAcademicSetTerm(ctx, term, session, terms) {
   nkNeed(ctx, "records.manage", "change the current term");
@@ -7502,6 +7777,10 @@ async function nkAcademicSetTerm(ctx, term, session, terms) {
     b.set(nkPointer(ctx), { schoolId: ctx.schoolId, sessionId: session.id, sessionName: session.name, termId: term.id, termName: term.name || "", ...st });
     nkLogInto(b, ctx, meta); await b.commit();
   });
+  // Keep the Parent Dashboard's current term synchronized in RTDB.
+  if (typeof window.NAFBASEParentSyncSchool === "function") {
+    await window.NAFBASEParentSyncSchool(ctx.schoolId || ctx.school?.id);
+  }
 }
 async function nkAcademicModule(ctx, host, o) {
   host.replaceChildren(nkLoading("Loading academic sessions..."));
@@ -7756,6 +8035,152 @@ async function nkStarterModule(ctx, host) {
 /* =====================================================================
    SCHOOL PORTAL ENTRY (Head Role + other roles of one school)
    ===================================================================== */
+
+/* =====================================================================
+   SUBJECT MANAGEMENT — same structure as school portal subject list:
+   No. | Subject | Arabic name | Edit | Remove
+   + Apply official list + Add subject (English + Arabic only). No course code.
+   ===================================================================== */
+async function nkSubjectsManageModule(ctx, host) {
+  const reload = () => nkSubjectsManageModule(ctx, host);
+  host.replaceChildren(nkLoading("Loading subjects..."));
+  let rows = [];
+  try { rows = await nkRead(ctx, "subjects"); } catch (error) {
+    host.replaceChildren(el("div", { class: "nk-msg err", text: explain(error) })); return;
+  }
+  const live = rows.filter(r => !r.deleted).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  const official = (NK_STARTER && NK_STARTER.subjects) ? NK_STARTER.subjects : [];
+  const msg = el("div");
+  const eng = nkInput("name", "", { placeholder: "Subject name (English)" });
+  const ar = nkInput("arabicName", "", { placeholder: "Arabic name (optional)", dir: "rtl" });
+  ar.style.textAlign = "right";
+
+  const act = fn => async () => {
+    try { await fn(); } catch (error) { nkMsg(msg, explain(error)); toast(explain(error), "error"); }
+  };
+
+  const saveSubject = async (existing, name, arabicName) => {
+    nkNeed(ctx, "records.manage", "manage subjects");
+    name = String(name || "").trim();
+    arabicName = String(arabicName || "").trim();
+    if (name.length < 2) throw new Error("Enter the subject name in English.");
+    const clash = live.find(s => nkLc(s.name) === nkLc(name) && (!existing || s.id !== existing.id));
+    if (clash) throw new Error("A subject named \"" + name + "\" already exists.");
+    const meta = {
+      action: existing ? "subject.update" : "subject.create",
+      label: existing ? "Edited subject" : "Added subject",
+      type: "subjects",
+      id: existing ? existing.id : "",
+      name
+    };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db), st = nkStamp(ctx);
+      if (existing) {
+        b.update(nkDoc(ctx, "subjects", existing.id), { name, arabicName, status: existing.status || "active", ...st });
+      } else {
+        const ref = doc(nkCol(ctx, "subjects"));
+        b.set(ref, {
+          schoolId: ctx.schoolId, name, arabicName, status: "active", deleted: false,
+          createdAt: serverTimestamp(), createdBy: ctx.uid, ...st
+        });
+      }
+      nkLogInto(b, ctx, meta);
+      await b.commit();
+    });
+    toast(existing ? "Subject updated." : "Subject added.");
+    reload();
+  };
+
+  const removeSubject = async s => {
+    nkNeed(ctx, "records.manage", "remove subjects");
+    if (!(await nkAsk("Remove subject?", nkIdentity(s.name, ["This hides the subject. You can restore it from the Recycle Bin if available."]), "Remove", true))) return;
+    const meta = { action: "subject.delete.soft", label: "Removed subject", type: "subjects", id: s.id, name: s.name };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db);
+      b.update(nkDoc(ctx, "subjects", s.id), { ...nkSoftFlags(ctx), ...nkStamp(ctx) });
+      nkLogInto(b, ctx, meta);
+      await b.commit();
+    });
+    toast("Subject removed.");
+    reload();
+  };
+
+  const editSubject = async s => {
+    const v = await nkFormDialog("Edit subject", "English and Arabic names only. No course code.", [
+      { k: "name", label: "Subject name (English) *", node: nkInput("name", s.name || "") },
+      { k: "arabicName", label: "Arabic name (optional)", node: (() => { const n = nkInput("arabicName", s.arabicName || "", { dir: "rtl" }); n.style.textAlign = "right"; return n; })() }
+    ], "Save", x => { if (!String(x.name || "").trim() || String(x.name).trim().length < 2) throw new Error("Enter the subject name in English."); });
+    if (!v) return;
+    await saveSubject(s, v.name, v.arabicName);
+  };
+
+  const applyOfficial = async () => {
+    nkNeed(ctx, "records.manage", "apply official subject list");
+    if (!official.length) throw new Error("No official subject list is configured.");
+    if (!(await nkAsk("Apply official list?", "This updates or adds the " + official.length + " official subjects for this school. Existing subjects with the same English name are updated (Arabic name). Other subjects are left as they are.", "Apply official list", false))) return;
+    const meta = { action: "subject.official", label: "Applied official subject list", type: "subjects", name: official.length + " subjects" };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db), st = nkStamp(ctx);
+      official.forEach(([name, arabicName]) => {
+        const existing = live.find(s => nkLc(s.name) === nkLc(name));
+        if (existing) {
+          b.update(nkDoc(ctx, "subjects", existing.id), { name, arabicName: arabicName || existing.arabicName || "", status: "active", deleted: false, ...st });
+        } else {
+          const ref = doc(nkCol(ctx, "subjects"));
+          b.set(ref, {
+            schoolId: ctx.schoolId, name, arabicName: arabicName || "", status: "active", deleted: false,
+            createdAt: serverTimestamp(), createdBy: ctx.uid, ...st
+          });
+        }
+      });
+      nkLogInto(b, ctx, meta);
+      await b.commit();
+    });
+    toast("Official list applied (" + official.length + " subjects).");
+    reload();
+  };
+
+  const tableRows = live.map((s, i) => {
+    const buttons = [];
+    if (!ctx.readOnly) {
+      buttons.push(nkSmall("Edit", act(() => editSubject(s))));
+      buttons.push(nkSmall("Remove", act(() => removeSubject(s)), "danger"));
+    }
+    return {
+      cells: [
+        String(i + 1),
+        s.name || "—",
+        el("span", { dir: "rtl", style: "display:inline-block;min-width:4em;text-align:right", text: s.arabicName || "—" }),
+        ...(ctx.readOnly ? [] : [{ act: buttons }])
+      ]
+    };
+  });
+
+  host.replaceChildren(el("div", { class: "nk" },
+    el("h3", { style: "margin:0 0 6px;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:#006030", text: "Subject Management" }),
+    el("p", { class: "nk-note", text: "Official list: " + official.length + " subjects. Use Apply official list to add or refresh the standard English and Arabic names for this school. No course codes." }),
+    nkTable(
+      ctx.readOnly ? ["No.", "Subject", "Arabic name"] : ["No.", "Subject", "Arabic name", ""],
+      tableRows,
+      "No subjects yet. Use Apply official list or Add subject."
+    ),
+    ctx.readOnly ? null : el("div", { class: "nk-bar", style: "margin-top:12px" },
+      nkBtn("Apply official list (" + official.length + " subjects)", act(applyOfficial))
+    ),
+    ctx.readOnly ? null : el("div", { class: "nk-panel", style: "margin-top:14px" },
+      el("div", { style: "display:grid;gap:8px;max-width:420px" },
+        eng, ar,
+        nkBtn("Add subject", act(async () => { await saveSubject(null, eng.value, ar.value); eng.value = ""; ar.value = ""; }))
+      ),
+      msg
+    )
+  ));
+}
+
+function nkOwnerSubjects(item, token) {
+  nkOwnerShell(item, token, (ctx, school, holder) => nkSubjectsManageModule(ctx, holder));
+}
+
 async function nkSchoolKind(item) {
   const host = $("schoolWorkspace"), ctx = nkCtxSchool();
   const title = el("div", { class: "school-panel-head" }, el("div", null, el("h3", { text: item.label }),
@@ -7768,6 +8193,7 @@ async function nkSchoolKind(item) {
   if (item.kind === "starter") return nkStarterModule(ctx, inner);
   if (item.kind === "arms") return nkArmsModule(ctx, inner);
   if (item.kind === "classsubjects") return nkClassSubjectsModule(ctx, inner);
+  if (item.kind === "subjects") return nkSubjectsManageModule(ctx, inner);
   if (item.kind === "academic") return nkAcademicModule(ctx, inner, { tab: item.tab });
 }
 
@@ -7891,6 +8317,10 @@ async function nkResultsReviewModule(ctx, host) {
       nkLogInto(b, ctx, meta);
       await b.commit();
     });
+    if(action==="publish" && typeof window.NAFBASEParentSyncSchool==="function"){
+      try{await window.NAFBASEParentSyncSchool(ctx.school.id);}
+      catch(syncError){console.warn("Results were published in Firestore, but parent RTDB sync failed:",syncError);}
+    }
     toast(labels[action] + " (" + targets.length + " record(s)).");
     await reloadMarks();
   }
@@ -7925,7 +8355,7 @@ async function nkResultsReviewModule(ctx, host) {
       nkBtn("View marks", act(async () => { await reloadMarks(); toast("Marks loaded."); })),
       nkBtn("Approve", act(async () => { if (!(await nkAsk("Approve marks?", "Approve all marks for the selected session, term and class?", "Approve", false))) return; await applyStatus("approve"); }), "sec"),
       nkBtn("Return for correction", act(async () => { if (!(await nkAsk("Return for correction?", "Marks will be returned so teachers can correct them.", "Return", true))) return; await applyStatus("return"); }), "sec"),
-      nkBtn("Publish / Recalculate", act(async () => { if (!(await nkAsk("Publish results?", "Publish marks for this class so parents and reports can show them.", "Publish", false))) return; await applyStatus("publish"); })),
+      nkBtn("Approve & Publish", act(async () => { if (!(await nkAsk("Publish results?", "Publish the approved marks for this class so parents and school reports can view them.", "Publish", false))) return; await applyStatus("publish"); })),
       nkBtn("Reopen for correction", act(async () => { if (!(await nkAsk("Reopen for correction?", "Marks will go back to draft so teachers can correct them.", "Reopen", true))) return; await applyStatus("reopen"); }), "sec")
     ),
     msg, tableHost
@@ -8135,7 +8565,15 @@ Object.assign(EXTRA, {
   "nk-classsubjects": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkClassSubjectsModule(ctx, holder)),
   "nk-academic": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkAcademicModule(ctx, holder, { tab: item.tab }))
 });
-Object.assign(EXTRA, { "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin, "nk-monitor": nkMonitor, "nk-results": nkOwnerResults });
+Object.assign(EXTRA, {
+  "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin,
+  "nk-monitor": nkMonitor, "nk-results": nkOwnerResults, "nk-subjects": nkOwnerSubjects,
+  "nk-parent-portal": (item, token) => {
+    const host = $("liveBody");
+    if (window.NAFBASERenderParentPortalAdmin) window.NAFBASERenderParentPortalAdmin(host, item, token);
+    else host.replaceChildren(el("p", { class: "empty", text: "Parent Portal controls are loading. Please open this menu again." }));
+  }
+});
 connect("students/all-students", "nk-students");
 connect("students/register-new-student", "nk-students", { create: true });
 connect("students/student-profiles", "nk-students");
@@ -8152,5 +8590,348 @@ loadSettings().catch(() => { /* defaults stay */ });
 buildNav();
 buildOverview();
 </script>
+
+<style>
+.nfb-live-card{background:#fffbe0;border:1px solid #f0d75c;padding:12px 14px;border-radius:10px;margin:10px 0;color:#253a2c}
+.nfb-parent-submit{background:#f4f8f5;border:1px solid #dbe8df;padding:14px;border-radius:12px;margin:14px 0}
+.nfb-parent-submit textarea{width:100%;min-height:75px}
+.nfb-admin-menu-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 10px;border-bottom:1px solid #e5ece7;background:#fff}
+.nfb-admin-menu-row strong{display:block;color:#123b27}
+.nfb-admin-menu-row small{display:block;color:#68776d;font-size:12px;margin-top:3px}
+.nfb-admin-menu-row input{width:22px;height:22px;flex:0 0 auto}
+.nfb-admin-control-block{background:#fff;border:1px solid #e1e9e3;border-radius:12px;padding:14px;margin:14px 0}
+.nfb-admin-control-block h3{margin:0 0 10px;color:#07552d}
+.nfb-admin-control-block input,.nfb-admin-control-block select,.nfb-admin-control-block textarea{width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd8ce;border-radius:8px;margin:5px 0 10px}
+.nfb-admin-control-block button{padding:10px 14px;border:0;border-radius:8px;background:#006030;color:#fff;font-weight:700}
+</style>
+<script type="module">
+import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getFirestore,collection,getDocs,doc,getDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {getDatabase,ref,onValue,set,push,get} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+
+const nfbApp=getApp(), nfbAuth=getAuth(nfbApp), nfbDb=getFirestore(nfbApp), nfbRtdb=getDatabase(nfbApp);
+const nfbBootstrapOwnerEmail='mmsayaya03@gmail.com';
+const nfbMenu=[
+ ['overview','Dashboard Overview'],['children','My Children'],['performance','Academic Performance'],
+ ['reports','Report Cards'],['attendance','Attendance'],['assignments','Assignments & Homework'],
+ ['cbt','CBT & Practice Questions'],['timetable','Timetable'],['fees','School Fees & Payments'],
+ ['school','School Information'],['communication','Communication'],['documents','Certificates & Documents'],
+ ['account','My Profile']
+];
+const nfbItemIds={
+ overview:'parent-overview',children:'parent-children',performance:'parent-performance',reports:'parent-reports',
+ attendance:'parent-attendance',assignments:'parent-assignments',cbt:'parent-cbt',timetable:'parent-timetable',
+ fees:'parent-fees',school:'parent-school',communication:'parent-communication',documents:'parent-documents',
+ account:'parent-account'
+};
+let nfbUser=null,nfbIsSuperAdmin=false,nfbParentUnsubs=[],nfbAdminUnsubs=[];
+let nfbMenuState={},nfbContentState={};
+
+const nfbPath=(...p)=>ref(nfbRtdb,p.join('/'));
+window.NAFBASEParentRTDB={
+ read:async path=>{const snap=await get(nfbPath(...String(path).split('/').filter(Boolean)));return snap.exists()?snap.val():{};}
+};
+async function nfbSyncParentSchoolData(schoolId){
+ const membersSnap=await get(nfbPath('schoolMembers',schoolId));
+ const members=membersSnap.val()||{};
+ const studentsSnap=await getDocs(collection(nfbDb,'schools',schoolId,'students'));
+ const students=studentsSnap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.deleted);
+ const parentChildren={};
+ Object.entries(members).forEach(([uid,m])=>{
+   if(m&&m.role==='parent'&&m.active===true)parentChildren[uid]={};
+ });
+ students.forEach(st=>{
+   const uid=String(st.parentUid||st.guardianUid||'');
+   if(uid){
+     if(!parentChildren[uid])parentChildren[uid]={};
+     parentChildren[uid][st.id]=st;
+   }
+ });
+ Object.entries(members).forEach(([uid,m])=>{
+   if(!m||m.role!=='parent'||m.active!==true)return;
+   const ids=Array.isArray(m.studentIds)?m.studentIds:Object.keys(m.studentIds||{});
+   ids.forEach(id=>{
+     const st=students.find(x=>x.id===String(id));
+     if(st){if(!parentChildren[uid])parentChildren[uid]={};parentChildren[uid][st.id]=st;}
+   });
+ });
+ const linkedCollections=['caMarks','examMarks','reportCards','studentAttendance','feeAccounts','feePayments','elearningSubmissions','cbtAttempts','parentMessages','studentDocuments','certificates','graduatedStudents'];
+ const sharedCollections=['feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
+ const fetched={};
+ for(const name of [...linkedCollections,...sharedCollections]){
+   try{const snap=await getDocs(collection(nfbDb,'schools',schoolId,name));fetched[name]=snap.docs.map(d=>({id:d.id,...d.data()}));}
+   catch(e){fetched[name]=[];}
+ }
+ // Backfill the student link for older report cards that were saved before
+ // studentId was included. Only a unique admission-number or name+class match
+ // is accepted; ambiguous records are never sent to the wrong Parent.
+ fetched.reportCards=(fetched.reportCards||[]).map(card=>{
+   if(card.studentId)return card;
+   let match=null;
+   if(card.admissionNo){
+     const hits=students.filter(st=>String(st.admissionNo||st.admissionNumber||'').trim().toLowerCase()===String(card.admissionNo).trim().toLowerCase());
+     if(hits.length===1)match=hits[0];
+   }
+   if(!match){
+     const nm=String(card.studentName||'').trim().toLowerCase();
+     const cl=String(card.className||'').trim().toLowerCase();
+     const hits=students.filter(st=>String(st.fullName||st.studentName||st.name||'').trim().toLowerCase()===nm&&(!cl||String(st.className||st.class||'').trim().toLowerCase()===cl));
+     if(hits.length===1)match=hits[0];
+   }
+   return match?{...card,studentId:match.id,parentUid:card.parentUid||match.parentUid||match.guardianUid||''}:card;
+ });
+ let academicState={};
+ try{const a=await getDoc(doc(nfbDb,'schools',schoolId,'academicState','current'));academicState=a.exists()?a.data():{};}catch(e){}
+ let platformNotes=[];
+ try{const ns=await getDocs(collection(nfbDb,'notifications'));platformNotes=ns.docs.map(d=>({id:d.id,...d.data()}));}catch(e){}
+ for(const [uid,children] of Object.entries(parentChildren)){
+   const childIds=Object.keys(children);
+   if(!childIds.length)continue;
+   const childClasses=[...new Set(Object.values(children).map(x=>String(x.className||'')).filter(Boolean))];
+   const root=nfbPath('schools',schoolId,'parentPortal','parents',uid);
+   await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'children'),children);
+   const data={};const shared={};
+   linkedCollections.forEach(name=>{
+     data[name]={};
+     (fetched[name]||[]).filter(r=>{
+       const linkedByStudent = !!r.studentId && childIds.includes(String(r.studentId));
+       const linkedByParent = !!r.parentUid && String(r.parentUid) === uid;
+       return linkedByStudent || linkedByParent;
+     }).forEach(r=>data[name][r.id]=r);
+   });
+   sharedCollections.forEach(name=>{
+     shared[name]={};
+     (fetched[name]||[]).filter(r=>!r.className||childClasses.includes(String(r.className)))
+       .forEach(r=>shared[name][r.id]=r);
+   });
+   data.notifications={};
+   platformNotes.filter(n=>!n.deleted&&['announcement','general','all_schools','all','parents','parent','all_parents','everyone','guardians'].includes(String(n.audience||'').toLowerCase()))
+     .forEach(n=>data.notifications[n.id]=n);
+   await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'data'),data);
+   await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'shared'),shared);
+   await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'meta','academicState'),academicState||{});
+ }
+ return {parents:Object.keys(parentChildren).length,students:students.length};
+}
+window.NAFBASEParentSyncSchool=nfbSyncParentSchoolData;
+
+
+function nfbApplyMenu(){
+ const nav=document.getElementById('schoolNav'); if(!nav)return;
+ nfbMenu.forEach(([key])=>{
+   const b=nav.querySelector(`[data-school-id="${nfbItemIds[key]}"]`);
+   if(b)b.style.display=nfbMenuState[key]===false?'none':'';
+ });
+ const parentGroup=[...nav.querySelectorAll('.school-nav-group')].find(x=>x.textContent.trim()==='Parent Dashboard');
+ if(parentGroup){
+   const next=[];let n=parentGroup.nextElementSibling;
+   while(n&&!n.classList.contains('school-nav-group')){next.push(n);n=n.nextElementSibling;}
+   parentGroup.style.display=next.some(x=>x.style.display!=='none')?'':'none';
+ }
+}
+function nfbShowLiveContent(){
+ const host=document.getElementById('schoolWorkspace');if(!host||!window.__nfbParentSessionActive)return;
+ const active=Object.entries(nfbContentState||{}).filter(([,item])=>item&&item.active!==false)
+   .sort((a,b)=>(Number(b[1]?.updatedAt)||0)-(Number(a[1]?.updatedAt)||0));
+ let box=host.querySelector('#nfbParentLiveNotices');
+ if(!active.length){if(box)box.remove();return;}
+ if(!box){box=document.createElement('section');box.id='nfbParentLiveNotices';box.className='nfb-live-card';host.prepend(box);}
+ box.replaceChildren();
+ active.forEach(([,item])=>{
+   const card=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),sm=document.createElement('small');
+   h.textContent=item.title||'School update';p.textContent=item.body||item.message||'';
+   sm.textContent=item.updatedAt?new Date(item.updatedAt).toLocaleString():'';
+   p.style.margin='6px 0';card.append(h,p,sm);box.append(card);
+ });
+}
+function nfbEnsureParentRequestBox(schoolId,uid){
+ const host=document.getElementById('schoolWorkspace');
+ if(!host||!window.__nfbParentSessionActive)return;
+ let box=host.querySelector('#nfbParentRequestBox');
+ if(!box){box=document.createElement('section');box.id='nfbParentRequestBox';box.className='nfb-parent-submit';host.append(box);}
+ const canMessage=nfbMenuState.communication!==false,canFees=nfbMenuState.fees!==false;
+ if(!canMessage&&!canFees){box.style.display='none';return;}
+ box.style.display='';
+ box.innerHTML='<strong>Contact school / Submit payment reference</strong><p style="font-size:12px;color:#64736a">Send a message or payment transaction reference to the school. Do not enter card PINs or passwords.</p><select id="nfbParentRequestType"></select><textarea id="nfbParentRequestText" placeholder="Type your message or bank transfer reference"></textarea><button id="nfbParentRequestSend" type="button">Send securely</button><small id="nfbParentRequestStatus"></small>';
+ const select=box.querySelector('#nfbParentRequestType');
+ if(canMessage){const o=document.createElement('option');o.value='message';o.textContent='Message to school';select.append(o);}
+ if(canFees){const o=document.createElement('option');o.value='fee_reference';o.textContent='Fee payment reference';select.append(o);}
+ box.querySelector('#nfbParentRequestSend').onclick=async()=>{
+   const type=select.value,body=box.querySelector('#nfbParentRequestText').value.trim(),status=box.querySelector('#nfbParentRequestStatus');
+   if(!body){status.textContent='Enter a message or transaction reference.';return;}
+   try{
+     const entry=push(nfbPath('schools',schoolId,'parentPortal','inbox',uid));
+     await set(entry,{type,body,createdAt:Date.now(),senderUid:uid,status:'new'});
+     box.querySelector('#nfbParentRequestText').value='';status.textContent='Sent to school.';
+   }catch(e){status.textContent='Could not send: '+e.message;}
+ };
+}
+function nfbStartParentRealtime(schoolId,uid){
+ nfbParentUnsubs.forEach(fn=>fn());nfbParentUnsubs=[];
+ nfbParentUnsubs.push(onValue(nfbPath('schools',schoolId,'parentPortal','menu'),snap=>{
+   nfbMenuState=snap.val()||{};nfbApplyMenu();nfbEnsureParentRequestBox(schoolId,uid);
+ }));
+ nfbParentUnsubs.push(onValue(nfbPath('schools',schoolId,'parentPortal','content'),snap=>{
+   nfbContentState=snap.val()||{};nfbShowLiveContent();
+ }));
+ nfbParentUnsubs.push(onValue(nfbPath('schools',schoolId,'parentPortal','parents',uid),()=>{
+   const active=document.querySelector('[data-parent-section]')?.getAttribute('data-parent-section');
+   if(active&&window.__nfbParentSessionActive&&typeof window.renderParentSection==='function'){
+     window.renderParentSection(active);
+   }
+ }));
+ const nav=document.getElementById('schoolNav');
+ if(nav){
+   const obs=new MutationObserver(()=>{nfbApplyMenu();nfbEnsureParentRequestBox(schoolId,uid);});
+   obs.observe(nav,{childList:true,subtree:true});nfbParentUnsubs.push(()=>obs.disconnect());
+ }
+ const host=document.getElementById('schoolWorkspace');
+ if(host){
+   const obs=new MutationObserver(()=>{nfbShowLiveContent();nfbEnsureParentRequestBox(schoolId,uid);});
+   obs.observe(host,{childList:true});nfbParentUnsubs.push(()=>obs.disconnect());
+   nfbEnsureParentRequestBox(schoolId,uid);
+ }
+}
+function nfbRenderInbox(host,value){
+ host.replaceChildren();let count=0;
+ Object.entries(value||{}).forEach(([uid,entries])=>Object.entries(entries||{}).forEach(([id,item])=>{
+   if(!item)return;count++;
+   const row=document.createElement('article');row.className='nfb-live-card';
+   const title=document.createElement('strong'),body=document.createElement('p'),meta=document.createElement('small');
+   title.textContent=(item.type==='fee_reference'?'Payment reference':'Parent message')+' · '+uid;
+   body.textContent=item.body||'';meta.textContent=new Date(item.createdAt||0).toLocaleString()+' · '+(item.status||'new');
+   row.append(title,body,meta);host.append(row);
+ }));
+ if(!count)host.textContent='No parent requests yet.';
+}
+
+window.NAFBASERenderParentPortalAdmin=async function(host,item,token){
+ if(!host)return;
+ host.replaceChildren();
+ const wrap=document.createElement('div');
+ const intro=document.createElement('p');intro.className='empty';
+ intro.textContent='Choose a school. Each Parent Dashboard command is listed on its own row. Changes are saved in Firebase Realtime Database and take effect immediately.';
+ const schoolSelect=document.createElement('select');schoolSelect.setAttribute('aria-label','Select school');
+ schoolSelect.innerHTML='<option value="">Loading schools...</option>';
+ const status=document.createElement('p');status.dataset.nfbStatus='';status.setAttribute('role','status');
+ const controls=document.createElement('div');
+ const noticeBlock=document.createElement('section');noticeBlock.className='nfb-admin-control-block';
+ const noticeTitle=document.createElement('h3');noticeTitle.textContent='Publish announcement to parents';
+ const titleInput=document.createElement('input');titleInput.placeholder='Announcement title';
+ const bodyInput=document.createElement('textarea');bodyInput.placeholder='Write announcement for parents';bodyInput.rows=4;
+ const publish=document.createElement('button');publish.type='button';publish.textContent='Publish announcement';
+ const syncBtn=document.createElement('button');syncBtn.type='button';syncBtn.textContent='Sync existing parent data to Realtime Database';
+ const liveBlock=document.createElement('section');liveBlock.className='nfb-admin-control-block';
+ const liveTitle=document.createElement('h3');liveTitle.textContent='Published real-time parent announcements';
+ const liveList=document.createElement('div');
+ const inboxBlock=document.createElement('section');inboxBlock.className='nfb-admin-control-block';
+ const inboxTitle=document.createElement('h3');inboxTitle.textContent='Parent messages and fee references';
+ const inbox=document.createElement('div');inbox.textContent='Select a school to load parent requests.';
+ noticeBlock.append(noticeTitle,titleInput,bodyInput,publish,syncBtn);
+ liveBlock.append(liveTitle,liveList);inboxBlock.append(inboxTitle,inbox);
+ wrap.append(intro,schoolSelect,controls,noticeBlock,liveBlock,inboxBlock,status);host.append(wrap);
+
+ nfbAdminUnsubs.forEach(fn=>fn());nfbAdminUnsubs=[];
+ try{
+   const snap=await getDocs(collection(nfbDb,'schools'));
+   schoolSelect.replaceChildren(new Option('Choose school',''));
+   snap.forEach(d=>schoolSelect.append(new Option((d.data().name||d.id)+' · '+d.id,d.id)));
+ }catch(e){status.textContent='Could not load schools: '+e.message;return;}
+
+ let currentSchool='';
+ const renderMenuRows=(sid,state)=>{
+   controls.replaceChildren();
+   nfbMenu.forEach(([key,label])=>{
+     const row=document.createElement('div');row.className='nfb-admin-menu-row';
+     const text=document.createElement('div'),strong=document.createElement('strong'),small=document.createElement('small');
+     strong.textContent=label;small.textContent='Parent dashboard menu access';text.append(strong,small);
+     const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=state[key]!==false;
+     toggle.setAttribute('aria-label','Enable '+label);
+     toggle.onchange=async()=>{
+       toggle.disabled=true;
+       try{await set(nfbPath('schools',sid,'parentPortal','menu',key),toggle.checked);status.textContent=label+(toggle.checked?' enabled':' disabled')+' in real time.';}
+       catch(e){toggle.checked=!toggle.checked;status.textContent='Update failed: '+e.message;}
+       finally{toggle.disabled=false;}
+     };
+     row.append(text,toggle);controls.append(row);
+   });
+ };
+ const loadSchool=async sid=>{
+   nfbAdminUnsubs.forEach(fn=>fn());nfbAdminUnsubs=[];currentSchool=sid;
+   controls.replaceChildren();liveList.replaceChildren();inbox.textContent='Loading parent requests...';
+   if(!sid){inbox.textContent='Select a school to load parent requests.';return;}
+   nfbAdminUnsubs.push(onValue(nfbPath('schools',sid,'parentPortal','menu'),snap=>{
+     nfbMenuState=snap.val()||{};renderMenuRows(sid,nfbMenuState);
+   },err=>status.textContent='Could not load menu settings: '+err.message));
+   nfbAdminUnsubs.push(onValue(nfbPath('schools',sid,'parentPortal','content'),snap=>{
+     nfbContentState=snap.val()||{};liveList.replaceChildren();
+     const active=Object.entries(nfbContentState).filter(([,v])=>v&&v.active!==false)
+       .sort((a,b)=>(Number(b[1].updatedAt)||0)-(Number(a[1].updatedAt)||0));
+     if(!active.length){liveList.textContent='No real-time announcements have been published.';return;}
+     active.forEach(([id,v])=>{
+       const row=document.createElement('div');row.className='nfb-live-card';
+       const h=document.createElement('strong'),p=document.createElement('p'),sm=document.createElement('small');
+       h.textContent=v.title||'School update';p.textContent=v.body||v.message||'';
+       sm.textContent=v.updatedAt?new Date(v.updatedAt).toLocaleString():'';
+       row.append(h,p,sm);liveList.append(row);
+     });
+   },err=>status.textContent='Could not load announcements: '+err.message));
+   nfbAdminUnsubs.push(onValue(nfbPath('schools',sid,'parentPortal','inbox'),snap=>nfbRenderInbox(inbox,snap.val()||{}),
+     err=>{inbox.textContent='Unable to read parent requests: '+err.message;}));
+ };
+ schoolSelect.onchange=()=>loadSchool(schoolSelect.value);
+ syncBtn.onclick=async()=>{
+   if(!currentSchool){status.textContent='Choose a school first.';return;}
+   syncBtn.disabled=true;status.textContent='Syncing existing parent-linked records into Realtime Database...';
+   try{const result=await nfbSyncParentSchoolData(currentSchool);status.textContent=`Sync complete: ${result.parents} parent accounts, ${result.students} students. Parent dashboards now read this data from Realtime Database.`;}
+   catch(e){status.textContent='Sync failed: '+e.message;}
+   finally{syncBtn.disabled=false;}
+ };
+ publish.onclick=async()=>{
+   const sid=currentSchool,title=titleInput.value.trim(),body=bodyInput.value.trim();
+   if(!sid||!title||!body){status.textContent='Choose a school and enter both announcement title and message.';return;}
+   publish.disabled=true;
+   try{
+     const id=push(nfbPath('schools',sid,'parentPortal','content')).key;
+     await set(nfbPath('schools',sid,'parentPortal','content',id),{title,body,active:true,updatedAt:Date.now(),publishedBy:nfbUser?.uid||''});
+     titleInput.value='';bodyInput.value='';status.textContent='Announcement published. Parents will receive it in real time.';
+   }catch(e){status.textContent='Publish failed: '+e.message;}
+   finally{publish.disabled=false;}
+ };
+ if(nfbUser&&nfbIsSuperAdmin&&schoolSelect.options.length>1){
+   schoolSelect.selectedIndex=1;await loadSchool(schoolSelect.value);
+ }
+};
+
+onAuthStateChanged(nfbAuth,async user=>{
+ nfbUser=user;nfbIsSuperAdmin=false;
+ if(!user){
+   window.__nfbParentSessionActive=false;
+   nfbParentUnsubs.forEach(fn=>fn());nfbParentUnsubs=[];
+   nfbAdminUnsubs.forEach(fn=>fn());nfbAdminUnsubs=[];
+   return;
+ }
+ try{
+   const adminSnap=await getDoc(doc(nfbDb,'platformAdmins',user.uid));
+   const admin=adminSnap.exists()?adminSnap.data():{};
+   nfbIsSuperAdmin=!!((user.emailVerified&&String(user.email||'').toLowerCase()===nfbBootstrapOwnerEmail)
+     || (['super_admin','platform_admin'].includes(admin.role)&& (admin.active===true||admin.status==='active')));
+   if(nfbIsSuperAdmin){window.__nfbParentSessionActive=false;return;}
+   const email=String(user.email||'').toLowerCase();
+   if(!email)return;
+   const lookup=await getDoc(doc(nfbDb,'userLookup',email));
+   if(!lookup.exists())return;
+   const a=lookup.data();
+   if(a.role!=='parent'||a.status!=='active'||!a.schoolId)return;
+   const member=await get(nfbPath('schoolMembers',a.schoolId,user.uid));
+   if(!member.exists()||member.val().active!==true||member.val().role!=='parent')return;
+   window.__nfbParentSessionActive=true;
+   nfbStartParentRealtime(a.schoolId,user.uid);
+ }catch(e){console.warn('NAFBASE Parent Portal realtime setup:',e.message);}
+});
+</script>
+</script>
+
 </body>
 </html>
