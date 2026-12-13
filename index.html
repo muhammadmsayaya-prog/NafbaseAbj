@@ -1475,6 +1475,8 @@ async function tMarks(host) {
             if (!(score >= 0) || score > max) throw new Error("Score for " + s.fullName + " must be between 0 and " + max + ".");
             const idKey = [ac.sessionId, ac.termId, type.replace(/\s/g, ""), p.classId, p.subjectId, s.id].join("_");
             const old = have.get(s.id);
+            if (old && (old.approved === true || old.published === true || ["approved", "verified", "published", "issued", "ready"].includes(String(old.status || "").toLowerCase())))
+              throw new Error("Marks for " + s.fullName + " are already approved/published and locked. Ask the Platform Owner to return them for correction first.");
             b.set(doc(T.col(colName), old ? old.id : idKey), {
               schoolId: T.sid(), studentId: s.id, studentName: s.fullName, admissionNo: s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
               markType: type, caType: type, score, maxScore: max, session: ac.sessionName || "", sessionId: ac.sessionId || "", term: ac.termName || "", termId: ac.termId,
@@ -3331,52 +3333,8 @@ function renderSchoolDataModule(item, rows) {
       if (!confirm("Generate missing student fee accounts from the active fee structures for this school? Existing fee accounts and payments will not be changed.")) return;
       generateFees.disabled = true; generateFees.textContent = "Generating...";
       try {
-        const sid = schoolSession.school.id;
-        const [students, structures, accounts] = await Promise.all([
-          schoolReadCollection("students"), schoolReadCollection("feeStructure"), schoolReadCollection("feeAccounts")
-        ]);
-        const activeStructures = structures.filter(x => !x.deleted && String(x.status || "active").toLowerCase() === "active" && Number(x.amount) > 0 && x.session && x.term && x.className);
-        if (!activeStructures.length) throw new Error("No active fee structures with Class, Session, Term and Amount were found. Complete Fee Structure first.");
-        const activeStudents = students.filter(x => !x.deleted && String(x.status || "active").toLowerCase() !== "inactive" && (x.fullName || x.studentName || x.name));
-        const slug = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
-        const existingKeys = new Set(accounts.filter(x => !x.deleted).map(x => [x.studentId || "", x.session || "", x.term || ""].join("|")));
-        const existingIds = new Set(accounts.filter(x => !x.deleted).map(x => x.id));
-        const grouped = new Map();
-        for (const student of activeStudents) {
-          const studentClass = String(student.className || student.class || "").trim().toLowerCase();
-          const matches = activeStructures.filter(f => String(f.className || "").trim().toLowerCase() === studentClass);
-          for (const fee of matches) {
-            const key = [student.id, fee.session, fee.term].join("|");
-            if (existingKeys.has(key)) continue;
-            if (!grouped.has(key)) grouped.set(key, { student, session: fee.session, term: fee.term, className: fee.className, totalDue: 0, categories: [] });
-            const account = grouped.get(key); account.totalDue += Number(fee.amount || 0); account.categories.push(String(fee.category || "School fee"));
-          }
-        }
-        if (!grouped.size) { toast("No missing fee accounts were found. Existing accounts were preserved."); return; }
-        // Resolve every required period before the first batch commit so a missing/closed
-        // period cannot leave a partially generated set of fee accounts.
-        const resolvedPeriods = new Map();
-        for (const [key, a] of grouped) resolvedPeriods.set(key, await nfbResolveFinancialPeriod(sid, a.session, a.term));
-        let batch = writeBatch(db), created = 0, batchCount = 0;
-        for (const [key, a] of grouped) {
-          const id = "auto_" + slug(a.student.id) + "_" + slug(a.session) + "_" + slug(a.term);
-          if (existingIds.has(id)) continue;
-          const period = resolvedPeriods.get(key);
-          const ref = doc(db, "schools", sid, "feeAccounts", id);
-          batch.set(ref, {
-            schoolId: sid, financialPeriodId: period.financialPeriodId, financialPeriodKey: period.financialPeriodKey, studentId: a.student.id, studentName: a.student.fullName || a.student.studentName || a.student.name || "",
-            admissionNo: a.student.admissionNo || a.student.admissionNumber || "", parentUid: a.student.parentUid || a.student.guardianUid || "",
-            classId: a.student.classId || "", className: a.className, session: a.session, term: a.term,
-            feeCategories: [...new Set(a.categories)], totalDue: Math.round(a.totalDue * 100) / 100, totalPaid: 0,
-            balance: Math.round(a.totalDue * 100) / 100, status: "outstanding", generatedFromFeeStructure: true,
-            createdAt: serverTimestamp(), createdBy: auth.currentUser.uid, deleted: false
-          }, { merge: false }); created++; batchCount++;
-          if (batchCount >= 450) { await batch.commit(); batch = writeBatch(db); batchCount = 0; }
-        }
-        if (batchCount) await batch.commit();
-        if (!created) { toast("No missing fee accounts were found. Existing accounts were preserved."); return; }
-        await setDoc(doc(collection(db, "schools", sid, "auditLogs")), { action: "fees.accounts.generate", label: "Generated " + created + " student fee account(s) from active fee structures", byUid: auth.currentUser.uid, byEmail: auth.currentUser.email || "", schoolId: sid, at: serverTimestamp() });
-        toast(created + " missing fee account(s) generated. Existing accounts and payment records were not changed.");
+        const r = await nfbGenerateFeeAccountsForSchool(schoolSession.school.id, !!(currentOwner && currentOwner.uid));
+        toast(r.created || r.toppedUp ? r.created + " fee account(s) created, " + r.toppedUp + " updated. Parents can now see them." : "Every student already has the current fees. Nothing to change.");
         openSchoolWorkspace(item.id);
       } catch (error) { toast(error.message || "Fee account generation failed.", "error"); generateFees.disabled = false; generateFees.textContent = "Generate from Fee Structure"; }
     });
@@ -3453,6 +3411,65 @@ async function nfbVerifySchoolFeePayment(schoolId, payment) {
     catch (e) { console.warn("Parent fee mirror refresh will retry on the next school sync:", e); }
   }
   return issuedReceipt;
+}
+
+/* Apply the active fee structure of a class to EVERY student of that class (and top up accounts when the Owner adds a new fee item). */
+async function nfbGenerateFeeAccountsForSchool(sid, isOwner) {
+  const read = async name => (await getDocs(collection(db, "schools", sid, name))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const [students, structures, accounts] = await Promise.all([read("students"), read("feeStructure"), read("feeAccounts")]);
+  const normTerm = t => { const s = String(t || "").trim().toLowerCase(); return s.includes("first") ? "first" : s.includes("second") ? "second" : s.includes("third") ? "third" : s; };
+  const active = structures.filter(x => !x.deleted && String(x.status || "active").toLowerCase() === "active" && Number(x.amount) > 0 && x.session && x.term && x.className);
+  if (!active.length) throw new Error("No active fee with Class, Session, Term and Amount was found. Complete Set / Publish Fees by Class first.");
+  const live = students.filter(x => !x.deleted && String(x.status || "active").toLowerCase() !== "inactive" && (x.fullName || x.studentName || x.name));
+  const slug = v => String(v || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+  const lc = v => String(v || "").trim().toLowerCase();
+  const sectionOk = (fee, st) => { const list = lc(fee.sections).split(",").map(s => s.trim()).filter(Boolean); if (!list.length) return true; return [st.armName, st.arm, st.section, st.sectionName].some(x => list.includes(lc(x))); };
+  const accByKey = new Map(accounts.filter(x => !x.deleted).map(x => [[x.studentId || "", lc(x.session), normTerm(x.term)].join("|"), x]));
+  const grouped = new Map(), topUps = new Map();
+  for (const st of live) {
+    for (const fee of active.filter(f => lc(f.className) === lc(st.className || st.class) && sectionOk(f, st))) {
+      const term = normTerm(fee.term), key = [st.id, lc(fee.session), term].join("|"), ex = accByKey.get(key);
+      if (ex) {
+        if (isOwner && Array.isArray(ex.appliedFeeIds) && !ex.appliedFeeIds.includes(fee.id)) {
+          const t = topUps.get(key) || { acc: ex, add: 0, cats: [], ids: [] };
+          t.add += Number(fee.amount); t.cats.push(String(fee.category || "School fee")); t.ids.push(fee.id); topUps.set(key, t);
+        }
+        continue;
+      }
+      const g = grouped.get(key) || { st, session: fee.session, term, className: fee.className, totalDue: 0, cats: [], ids: [] };
+      g.totalDue += Number(fee.amount); g.cats.push(String(fee.category || "School fee")); g.ids.push(fee.id); grouped.set(key, g);
+    }
+  }
+  if (!grouped.size && !topUps.size) return { created: 0, toppedUp: 0 };
+  const periods = new Map();
+  for (const [key, g] of grouped) periods.set(key, await nfbResolveFinancialPeriod(sid, g.session, g.term));
+  let batch = writeBatch(db), n = 0, created = 0, toppedUp = 0;
+  const flush = async () => { if (n) { await batch.commit(); batch = writeBatch(db); n = 0; } };
+  for (const [key, g] of grouped) {
+    const p = periods.get(key), money = Math.round(g.totalDue * 100) / 100;
+    batch.set(doc(db, "schools", sid, "feeAccounts", "auto_" + slug(g.st.id) + "_" + slug(g.session) + "_" + slug(g.term)), {
+      schoolId: sid, financialPeriodId: p.financialPeriodId, financialPeriodKey: p.financialPeriodKey, studentId: g.st.id,
+      studentName: g.st.fullName || g.st.studentName || g.st.name || "", admissionNo: g.st.admissionNo || g.st.admissionNumber || "",
+      parentUid: g.st.parentUid || g.st.guardianUid || "", classId: g.st.classId || "", className: g.className, session: g.session, term: g.term,
+      feeCategories: [...new Set(g.cats)], appliedFeeIds: g.ids, totalDue: money, totalPaid: 0, balance: money, status: "outstanding",
+      generatedFromFeeStructure: true, createdAt: serverTimestamp(), createdBy: auth.currentUser.uid, deleted: false
+    }, { merge: false });
+    created++; n++; if (n >= 450) await flush();
+  }
+  await flush();
+  for (const t of topUps.values()) {
+    const a = t.acc, due = Math.round((Number(a.totalDue || 0) + t.add) * 100) / 100, paid = Number(a.totalPaid || 0), bal = Math.round((due - paid) * 100) / 100;
+    batch.update(doc(db, "schools", sid, "feeAccounts", a.id), {
+      totalDue: due, balance: bal, status: bal <= 0 ? "paid" : paid > 0 ? "partial" : "outstanding",
+      feeCategories: [...new Set([...(a.feeCategories || []), ...t.cats])], appliedFeeIds: [...a.appliedFeeIds, ...t.ids],
+      updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
+    });
+    toppedUp++; n++; if (n >= 450) await flush();
+  }
+  await flush();
+  await setDoc(doc(collection(db, "schools", sid, "auditLogs")), { action: "fees.accounts.generate", label: "Applied fees to students: " + created + " new account(s), " + toppedUp + " updated", byUid: auth.currentUser.uid, byEmail: auth.currentUser.email || "", schoolId: sid, at: serverTimestamp() });
+  if (typeof window.NAFBASEParentSyncSchool === "function") { try { await window.NAFBASEParentSyncSchool(sid); } catch (e) { console.warn("Parent fee mirror refresh deferred:", e); } }
+  return { created, toppedUp };
 }
 
 function showSchoolRecordForm(item, existing = null) {
@@ -3550,7 +3567,12 @@ function showSchoolRecordForm(item, existing = null) {
         }
         await window.NAFBASEParentSyncSchool(schoolSession.school.id);
       }
-      toast(existing ? "Record updated successfully." : "Record saved successfully.");
+      if (item.collection === "feeStructure" && String(data.status || "active").toLowerCase() === "active") {
+        try {
+          const r = await nfbGenerateFeeAccountsForSchool(schoolSession.school.id, !!(currentOwner && currentOwner.uid));
+          toast("Fee published: " + r.created + " student fee account(s) created" + (r.toppedUp ? ", " + r.toppedUp + " updated" : "") + ". Parents can see it now.");
+        } catch (feeErr) { toast("Fee saved, but it could not be applied to students yet: " + (feeErr.message || feeErr), "error"); }
+      } else toast(existing ? "Record updated successfully." : "Record saved successfully.");
       openSchoolWorkspace(item.id);
     } catch (error) {
       toast(error.message || "Could not save record. Check your permissions.", "error");
@@ -6863,6 +6885,13 @@ const OPS_VIEWS = (() => {
     F("amount", "Amount", "number", { money: true, req: true }), F("sections", "Sections (optional; empty = all)"),
     F("note", "Extra note", "area"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
   ], { name: "className", cols: ["className", "category", "term", "amount", "status"] });
+  def("gradingSystem", "gradingSystem", "Grade", "Grading System", [
+    F("grade", "Grade (e.g. A1)", "text", { req: true }), F("minScore", "Minimum score", "number", { req: true }), F("maxScore", "Maximum score", "number"),
+    F("remark", "Remark (e.g. Excellent)", "text"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+  ], { name: "grade", cols: ["grade", "minScore", "maxScore", "remark", "status"] });
+  def("resultSettings", "resultSettings", "Result setting", "Result Settings", [
+    F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true }), F("notes", "Notes", "area")
+  ], { name: "keyName", cols: ["keyName", "value", "notes"] });
   def("feeBank", "feeSettings", "Bank account", "Bank Account Details", [
     F("keyName", "Bank name", "text", { req: true }), F("value", "Account name & number", "text", { req: true, full: true }),
     F("notes", "Notes", "area")
@@ -7043,6 +7072,13 @@ const OPS_VIEWS = (() => {
           v[f.k] = x === "" ? null : Number(x);
         } else v[f.k] = x;
       });
+      if (e.key === "gradingSystem") {
+        const lo = v.minScore, hi = v.maxScore == null ? 100 : v.maxScore;
+        need(lo != null && lo <= 100, "Enter a minimum score between 0 and 100.");
+        need(hi <= 100 && lo <= hi, "The maximum score must be between the minimum score and 100.");
+        const ov = list(e.key).find(r => !r.deleted && r.id !== (rec && rec.id) && Number(r.minScore) <= hi && lo <= (r.maxScore == null || r.maxScore === "" ? 100 : Number(r.maxScore)));
+        need(!ov, "This score range overlaps grade " + (ov && ov.grade) + ". Grade ranges must not overlap.");
+      }
       if (e.col === "subjects" || e.col === "schoolClasses") {
         const clash = list(e.key).find(r => !r.deleted && r.id !== (rec && rec.id) && String(r.name || "").trim().toLowerCase() === String(v.name || "").trim().toLowerCase());
         need(!clash, (e.col === "subjects" ? "This subject" : "This class") + " already exists. Use the existing one instead of creating a duplicate.");
@@ -7054,7 +7090,12 @@ const OPS_VIEWS = (() => {
       else batch.set(ref, { ...v, schoolId: school.id, createdAt: serverTimestamp(), createdBy: currentOwner.uid, ...stamp() });
       batch.set(doc(collection(db, "auditLogs")), opsLog(e.col + (rec ? ".updated" : ".created"), (rec ? "Edited " : "Added ") + e.one.toLowerCase(), e, ref.id, name, school));
       await batch.commit();
-      closeDialog(); toast(e.one + (rec ? " saved." : " added.")); redraw();
+      closeDialog(); toast(e.one + (rec ? " saved." : " added."));
+      if (e.key === "feeStructure" && String(v.status || "active").toLowerCase() === "active") {
+        try { const r = await nfbGenerateFeeAccountsForSchool(school.id, true); toast("Fee applied: " + r.created + " student account(s) created, " + r.toppedUp + " updated. Parents can see it now."); }
+        catch (feeErr) { toast("Fee saved, but could not be applied to students: " + explain(feeErr), "error"); }
+      }
+      redraw();
       return null;
     });
   }
@@ -10500,7 +10541,9 @@ async function nfbSyncParentSchoolData(schoolId){
    return { ...record, studentId: student.id,
      parentUid: record.parentUid || student.parentUid || student.guardianUid || '' };
  };
- for (const name of linkedCollections) fetched[name] = (fetched[name] || []).filter(record=>name!=="feePayments" || record.approved===true || ["approved","paid"].includes(String(record.status||"").toLowerCase())).map(record=>{
+ const parentResultOnly=['caMarks','examMarks','reportCards','resultSheets','broadsheets','transcripts'];
+ const isPublishedResult=record=>record.published===true||['published','issued','final'].includes(String(record.status||'').toLowerCase());
+ for (const name of linkedCollections) fetched[name] = (fetched[name] || []).filter(record=>(name!=="feePayments" || record.approved===true || ["approved","paid"].includes(String(record.status||"").toLowerCase())) && (!parentResultOnly.includes(name) || isPublishedResult(record))).map(record=>{
    const linked=linkLegacyStudent(record);
    // Legacy activity may store SP0001 rather than the Firebase Auth UID.
    return linked.parentUid ? {...linked,parentUid:normalizeParentUid(linked.parentUid)} : linked;
