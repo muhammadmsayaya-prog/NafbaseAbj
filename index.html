@@ -685,7 +685,7 @@ dialog::backdrop{background:#000a}
 /* ---------- Add to Home screen ---------- */
 (() => {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js?v=20261211-startup-repair", { updateViaCache: "none" }).then(reg => {
+    navigator.serviceWorker.register("sw.js?v=20261213-session-panel", { updateViaCache: "none" }).then(reg => {
       try { reg.update(); } catch (e) {}
       if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
     }).catch(() => {});
@@ -1113,7 +1113,7 @@ const SCHOOL_MENU = [
     { id: "subjects-teachers", label: "Assign to Teachers", collection: "subjectTeachers", fields: [F("className","Class"),F("subjectName","Subject"),F("teacherName","Teacher"),F("session","Session"),F("status","Status")] }
   ]},
   { group: "Academic", items: [
-    { id: "academic-sessions", label: "Academic Sessions", kind: "academic", tab: "sessions", collection: "academicSessions", fields: [F("name","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
+    { id: "academic-sessions", label: "Academic Sessions", kind: "sessionpanel", tab: "sessions", collection: "academicSessions", fields: [F("name","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
     { id: "academic-terms", label: "Academic Terms", kind: "academic", tab: "terms", collection: "academicTerms", fields: [F("name","Term"),F("session","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
     { id: "academic-history", label: "Session History", kind: "academic", tab: "history" },
     { id: "academic-calendar", label: "Academic Calendar", collection: "academicCalendar", fields: [F("title","Title"),F("date","Date","date"),F("endDate","End date","date"),F("category","Category"),F("notes","Notes","textarea")] },
@@ -1148,11 +1148,14 @@ const SCHOOL_MENU = [
     { id: "rc-certificates", label: "Certificates", collection: "certificates", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("ctype","Type"),F("date","Date issued","date"),F("serialNo","Serial no."),F("status","Status")] },
     { id: "rc-transcripts", label: "Academic Records", collection: "transcripts", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("sessionsCovered","Sessions"),F("date","Date issued","date"),F("notes","Notes","textarea")] }
   ]},
-  { group: "Fees & Finance", items: [
+  { group: "Fees & Payment Management", items: [
     { id: "fee-categories", label: "Fee Categories", collection: "feeCategories", fields: [F("name","Name"),F("description","Description","textarea"),F("status","Status")] },
-    { id: "fee-structure", label: "Set School Fees", collection: "feeStructure", fields: [F("className","Class"),F("category","Category"),F("term","Term"),F("session","Session"),F("amount","Amount","number"),F("status","Status")] },
+    { id: "fee-bank", label: "Bank Account Details", collection: "feeSettings", fields: [F("keyName","Bank / Setting name"),F("value","Account name & number"),F("notes","Notes","textarea")] },
+    { id: "fee-structure", label: "Set / Publish Fees by Class", collection: "feeStructure", fields: [F("category","Title / Description of fee"),F("amount","Amount (₦)","number"),F("className","Class"),F("sections","Sections (optional, comma separated; empty = all)"),F("session","Session"),F("term","Term","select:first=First Term|second=Second Term|third=Third Term"),F("note","Extra note","textarea"),F("status","Active (published to students)","select:active=Active|inactive=Inactive")] },
+    { id: "fee-announce", label: "Legacy Payment Announcement", collection: "notices", filter: "fees", fields: [F("title","Title"),F("category","Category","select:fees=Fees"),F("audience","Audience","select:everyone=Everyone|parents=Parents|students=Students|staff=Staff"),F("date","Date","date"),F("status","Status","select:draft=Draft|published=Published|archived=Archived"),F("message","Message","textarea")] },
+    { id: "fee-verify", label: "Verify Receipts (Pending)", collection: "feePayments", filter: "pending", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("session","Session"),F("term","Term"),F("amount","Amount","number"),F("date","Date","date"),F("method","Method"),F("transactionRef","Reference"),F("status","Status")] },
     { id: "fee-accounts", label: "Student Fee Records", collection: "feeAccounts", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("className","Class"),F("session","Academic session"),F("term","Term"),F("totalDue","Total due","number"),F("totalPaid","Total paid","number"),F("status","Status")] },
-    { id: "fee-payments", label: "Payment Records", collection: "feePayments", fields: [F("studentName","Student"),F("studentId","Student ID"),F("admissionNo","Admission no."),F("session","Session"),F("term","Term"),F("amount","Amount","number"),F("date","Date","date"),F("method","Method"),F("receiptNo","Receipt no."),F("notes","Notes","textarea")] },
+    { id: "fee-payments", label: "All Payments", collection: "feePayments", fields: [F("studentName","Student"),F("studentId","Student ID"),F("admissionNo","Admission no."),F("session","Session"),F("term","Term"),F("amount","Amount","number"),F("date","Date","date"),F("method","Method"),F("receiptNo","Receipt no."),F("notes","Notes","textarea")] },
     { id: "fee-outstanding", label: "Outstanding Payments", collection: "feeAccounts", fields: [F("studentName","Student"),F("className","Class"),F("totalDue","Total due","number"),F("totalPaid","Total paid","number"),F("status","Status")], filter: "outstanding" },
     { id: "fee-expenses", label: "Expenses", collection: "schoolExpenses", fields: [F("title","Title"),F("category","Category"),F("session","Academic session"),F("term","Term"),F("amount","Amount","number"),F("date","Date","date"),F("paidTo","Paid to")] },
     { id: "fee-reports", label: "Financial Reports", collection: "financeReports", fields: [F("title","Title"),F("period","Period"),F("summary","Summary","textarea"),F("date","Date","date")] }
@@ -1311,7 +1314,7 @@ const ROLE_GROUPS = {
   vice_principal: { except: ["Settings", "Users & Permissions"] },
   teacher: { only: ["Dashboard", "Students", "Classes & Arms", "Subjects", "Timetable", "Attendance", "Examinations", "Results", "CBT & Practice", "E-Learning", "Discipline & Welfare", "Communication", "My Account"] },
   form_master: { only: ["Dashboard", "Students", "Parents", "Classes & Arms", "Attendance", "Examinations", "Results", "Report Cards & Certificates", "Discipline & Welfare", "Communication", "My Account"] },
-  accountant: { only: ["Dashboard", "Fees & Finance", "Reports", "My Account"] },
+  accountant: { only: ["Dashboard", "Fees & Payment Management", "Reports", "My Account"] },
   librarian: { only: ["Dashboard", "Library", "My Account"] },
   parent: { only: ["Dashboard", "Parent Dashboard", "My Account"] }
 };
@@ -1880,7 +1883,7 @@ const ROLE_WRITE = {
   vice_principal: { except: NOT_FOR_PRINCIPAL },
   teacher: ["studentAttendance", "attendanceReports", "caMarks", "examMarks", "cbtQuestions", "cbtExams", "cbtPractice", "elearningAssignments", "learningMaterials", "learningProgress", "behaviour", "warnings", "parentMessages", "noticeBoard", "staffOutbox"],
   form_master: ["studentAttendance", "attendanceReports", "behaviour", "warnings", "welfare", "parentMessages", "marksVerification", "reportCards", "resultSheets", "broadsheets", "classLists", "staffOutbox"],
-  accountant: ["feeCategories", "feeStructure", "feeAccounts", "feePayments", "schoolExpenses", "financeReports", "feeSettings", "savedReports"],
+  accountant: ["notices", "feeCategories", "feeStructure", "feeAccounts", "feePayments", "schoolExpenses", "financeReports", "feeSettings", "savedReports"],
   librarian: ["libraryBooks", "libraryMembers", "bookIssues", "libraryReports"]
 };
 function schoolCanWriteCollection(name) {
@@ -2017,6 +2020,8 @@ async function openSchoolWorkspace(id, pushHistory) {
     if (item.filter === "teaching") rows = rows.filter(r => r.category === "teaching");
     if (item.filter === "non_teaching") rows = rows.filter(r => r.category === "non_teaching");
     if (item.filter === "outstanding") rows = rows.filter(r => r.status === "outstanding" || r.status === "partial");
+    if (item.filter === "fees") rows = rows.filter(r => r.category === "fees");
+    if (item.filter === "pending") rows = rows.filter(r => !r.deleted && !(r.approved === true || ["approved","paid"].includes(String(r.status||"").toLowerCase())));
     renderSchoolDataModule(item, rows);
   } catch (error) {
     host.replaceChildren(el("div", { class: "school-alert", text: "Could not load this section: " + (error.message || "Check your internet connection and school permissions.") }));
@@ -2242,6 +2247,8 @@ async function renderParentSection(section) {
       ["Linked children", kids.length, "👨‍👩‍👧"],
       ["Current session", academicState.sessionName || school.currentSession || school.academicSession || "Not set", "📆"],
       ["Current term", academicState.termName || school.currentTerm || "Not set", "🗓"],
+      ...(academicState.termCloses ? [["Term closes", academicState.termCloses, "📕"]] : []),
+      ...(academicState.nextTermBegins ? [["Next term begins", academicState.nextTermBegins, "📗"]] : []),
       ["Parent account", a.status || "Active", "👤"]
     ].forEach(([label,value,icon]) => content.append(el("div", { class: "parent-stat-card" },
       el("span", { text: icon }), el("small", { text: label }), el("strong", { text: String(value) }))));
@@ -3296,6 +3303,16 @@ function renderSchoolDataModule(item, rows) {
   ${canWrite && (deletedCount || nkShowDel) ? `<label class="school-muted" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="schoolShowDeleted" ${nkShowDel ? "checked" : ""}> Show deleted records (${deletedCount})</label>` : ""}
   <div id="schoolRecordFormHost"></div>
   ${visible.length?`<div class="school-table-wrap"><table class="school-table"><thead><tr>${item.fields.map(f=>`<th>${schoolEscape(f[1])}</th>`).join("")}${canWrite?'<th>Action</th>':''}</tr></thead><tbody>${visible.map(r=>`<tr${r.deleted ? ' style="opacity:.6"' : ""}>${columns.map(k => cell(r, k)).join("")}${canWrite ? actions(r) : ""}</tr>`).join("")}</tbody></table></div>`:'<div class="school-empty">No records yet. Use Add New to create the first one for this school.</div>'}</div>`;
+  if (["fee-bank","fee-structure","fee-verify","fee-payments","fee-announce"].includes(item.id)) {
+    const bar = document.createElement("div");
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px";
+    [["fee-bank","Bank Account Details"],["fee-structure","Set / Publish Fees by Class"],["fee-verify","Verify Receipts (Pending)"],["fee-payments","All Payments"],["fee-announce","Legacy Payment Announcement"]].forEach(([id,label]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.className = "school-btn" + (id === item.id ? "" : " secondary");
+      b.onclick = () => openSchoolWorkspace(id); bar.append(b);
+    });
+    const panel = host.querySelector(".school-panel"); if (panel) panel.prepend(bar);
+  }
   if (item.id === "fee-reports" || item.collection === "financeReports") {
     renderFeeFinanceInsights(host).catch(e => toast(e.message || "Financial reports could not load.", "error"));
   }
@@ -3441,7 +3458,7 @@ async function nfbVerifySchoolFeePayment(schoolId, payment) {
 function showSchoolRecordForm(item, existing = null) {
   const host = $("schoolRecordFormHost");
   const fields = item.fields.map(([key, label, type]) =>
-    `<div class="school-field"><label for="schoolField_${key}">${schoolEscape(label)}</label>${type === "textarea" ? `<textarea id="schoolField_${key}" name="${key}"></textarea>` : `<input id="schoolField_${key}" name="${key}" type="${type || "text"}">`}</div>`
+    `<div class="school-field"><label for="schoolField_${key}">${schoolEscape(label)}</label>${String(type||"").startsWith("select:") ? `<select id="schoolField_${key}" name="${key}"><option value="">— select —</option>${type.slice(7).split("|").map(o=>{const [v,t]=o.split("=");return `<option value="${schoolEscape(v)}">${schoolEscape(t||v)}</option>`}).join("")}</select>` : type === "textarea" ? `<textarea id="schoolField_${key}" name="${key}"></textarea>` : `<input id="schoolField_${key}" name="${key}" type="${type || "text"}">`}</div>`
   ).join("");
   host.innerHTML = `<form id="schoolRecordForm" class="school-panel" style="background:#f8fbf9"><h3>${existing ? "Edit" : "Add"} ${schoolEscape(item.label)}</h3><div class="school-form-grid" style="margin-top:13px">${fields}</div><div class="school-form-actions"><button type="button" class="school-btn secondary" id="schoolCancelRecord">Cancel</button><button type="submit" class="school-btn">Save Record</button></div></form>`;
   if (existing) {
@@ -3725,8 +3742,8 @@ const MENU = [
 
   group("academic", "Session & Terms", "calendar",
     "Academic sessions, terms and the current session/term. Choose a school at the top of each page.", [
-    L("Academic Sessions", "nk-academic", { tab: "sessions", hint: "Create sessions and set the current session." }),
-    L("Terms", "nk-academic", { tab: "terms", hint: "First, second and third terms and the current term." }),
+    L("Academic Sessions", "nk-academic", { tab: "sessions", hint: "Add sessions with their terms, set the current session, and save term dates." }),
+    L("Terms", "nk-academic", { tab: "terms", hint: "Edit the terms of each session and choose the current term." }),
     L("Session History", "nk-academic", { tab: "history", hint: "Every session with its terms and student counts." }),
     L("Academic Calendar", "ops", { ent: "academicCalendar", hint: "Important academic dates for the school." })
   ], "Sessions and terms."),
@@ -3807,14 +3824,12 @@ const MENU = [
   ], "Support and help contacts."),
 
   group("fees", "Fees & Payment Management", "card",
-    "School fees, payments and platform subscription payments.", [
-    L("All Platform Payments", "payments", { hint: "Every recorded platform subscription payment." }),
-    L("Successful Payments", "payments", { filter: "successful", hint: "Confirmed successful payments." }),
-    L("Pending Payments", "payments", { filter: "pending", hint: "Payments waiting for verification." }),
-    L("Record Subscription Payment", "payments", { record: true, hint: "Record a payment received from a school." }),
-    L("Fee Structure", "ops", { ent: "feeStructure", hint: "Fee structure of the selected school." }),
-    L("Fee Payments", "ops", { ent: "feePayments", hint: "Fee payments recorded for students." }),
-    L("School Expenses", "ops", { ent: "schoolExpenses", hint: "Expenses of the selected school." })
+    "Bank details, class fees, receipt verification, payments and payment announcements of the selected school.", [
+    L("Bank Account Details", "ops", { ent: "feeBank", hint: "Bank accounts the school wants parents to pay into." }),
+    L("Set / Publish Fee by Class", "ops", { ent: "feeStructure", hint: "Create and publish fees by class, section, session and term." }),
+    L("Verifying Receipt (Pending)", "ops", { ent: "feePayments", filter: "pending", hint: "Payment receipts sent in and waiting for verification." }),
+    L("All Payments", "ops", { ent: "feePayments", hint: "Every payment recorded for this school." }),
+    L("Legacy Payment Announcement", "ops", { ent: "feeAnnouncements", filter: "fees", hint: "Payment and fee announcements shown to parents." })
   ], "Fees and payments."),
 
   group("settings", "Settings", "sliders",
@@ -6845,8 +6860,18 @@ const OPS_VIEWS = (() => {
   def("feeStructure", "feeStructure", "Fee structure", "Fee Structure", [
     F("className", "Class", "text", { req: true }), F("category", "Fee category", "text", { req: true }),
     F("term", "Term", "select", { opts: TERMS }), F("session", "Session"),
-    F("amount", "Amount", "number", { money: true, req: true }), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
+    F("amount", "Amount", "number", { money: true, req: true }), F("sections", "Sections (optional; empty = all)"),
+    F("note", "Extra note", "area"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
   ], { name: "className", cols: ["className", "category", "term", "amount", "status"] });
+  def("feeBank", "feeSettings", "Bank account", "Bank Account Details", [
+    F("keyName", "Bank name", "text", { req: true }), F("value", "Account name & number", "text", { req: true, full: true }),
+    F("notes", "Notes", "area")
+  ], { name: "keyName", cols: ["keyName", "value", "notes"] });
+  def("feeAnnouncements", "notices", "Payment announcement", "Legacy Payment Announcements", [
+    F("title", "Title", "text", { req: true, full: true }), F("category", "Category", "select", { opts: O(["fees"]), req: true }),
+    F("audience", "Audience", "select", { opts: O(["everyone", "parents", "students", "staff"]) }), F("date", "Date", "date"),
+    F("status", "Status", "select", { opts: O(["draft", "published", "archived"]) }), F("message", "Message", "area", { req: true })
+  ], { name: "title", sort: "date", cols: ["title", "audience", "date", "status"] });
   def("feeAccounts", "feeAccounts", "Fee account", "Student Fee Accounts", [
     F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
     F("session", "Session"), F("term", "Term", "select", { opts: TERMS }),
@@ -7102,7 +7127,7 @@ const OPS_VIEWS = (() => {
         r.examType === preset || r.btype === preset || (preset === "overdue" && (r.status === "overdue" || (r.status === "issued" && r.dueDate && r.dueDate < today()))) ||
         (preset === "outstanding" && (r.status === "outstanding" || r.status === "partial")) ||
         (preset === "leaving" && r.ctype === "leaving") ||
-        (preset === "pending" && (r.status === "pending" || r.status === "under_review")) ||
+        (preset === "pending" && (r.status === "pending" || r.status === "under_review" || r.status === "submitted")) ||
         (preset === "teaching" && r.category === "teaching") ||
         (preset === "non_teaching" && r.category === "non_teaching")
       );
@@ -7126,6 +7151,13 @@ const OPS_VIEWS = (() => {
       table.replaceChildren(tableOf([...e.cols.map(k => colLabel(e, k)), "Actions"], rows.map(r => {
         const a = el("div", { class: "row-actions" }, smallBtn("View", () => openDetails(e, school, r)));
         if (e.stock) a.append(smallBtn("Stock in", () => stockMove(e, school, r, "in")), smallBtn("Stock out", () => stockMove(e, school, r, "out")), smallBtn("History", () => stockHistory(school, r)));
+        if (e.key === "feePayments" && !(r.approved === true || ["approved", "paid"].includes(String(r.status || "").toLowerCase()))) {
+          a.append(smallBtn("Verify & Issue Receipt", async () => {
+            if (!await confirmDialog("Verify payment?", "Verify this payment, update the student's fee balance and issue an official receipt number?", "Verify")) return;
+            try { await nfbVerifySchoolFeePayment(school.id, r); toast("Payment verified and receipt issued."); listView(holder, school, item, renderToken); }
+            catch (err) { toast(explain(err), "error"); }
+          }, "solid"));
+        }
         a.append(smallBtn("Edit", () => openEditor(e, school, r)), smallBtn("Delete", () => removeRecord(e, school, r), "danger"));
         return [...e.cols.map(k => cellNode(e, r, k)), a];
       })));
@@ -9123,6 +9155,128 @@ async function nkAcademicSetTerm(ctx, term, session, terms) {
   // nkRun refreshes the Parent RTDB mirror after this Firestore transaction.
   // Avoid a duplicate full-school sync after the successful term update.
 }
+
+/* ---------- Simple Academic Sessions + Current Session & Term panel ---------- */
+async function nkSessionPanel(ctx, host) {
+  host.replaceChildren(nkLoading("Loading academic sessions..."));
+  const [sessions, terms] = await Promise.all([nkRead(ctx, "academicSessions"), nkRead(ctx, "academicTerms")]);
+  let pointer = {};
+  try { const ps = await getDoc(nkPointer(ctx)); pointer = ps.exists() ? ps.data() : {}; } catch (e) { pointer = {}; }
+  const liveS = sessions.filter(nkLive), liveT = terms.filter(nkLive);
+  const termsOf = s => liveT.filter(t => nkTermIn(t, s)).sort(nkByOrder);
+  const curS = liveS.find(s => nkStat(s) === "current") || null;
+  const curT = curS ? (termsOf(curS).find(t => nkStat(t) === "current") || null) : null;
+  const reload = () => nkSessionPanel(ctx, host);
+  const guard = fn => async () => { try { await fn(); } catch (e) { toast((e && e.message) || "Action failed.", "error"); } };
+  const btn = (text, fn, cls) => el("button", { type: "button", class: "btn-sm " + (cls || ""), text, onclick: guard(fn), style: cls === "danger" ? "background:#d9534f;color:#fff" : "" });
+  const field = (label, node) => el("div", { class: "school-field", style: "margin-bottom:12px" }, el("label", { text: label, style: "display:block;font-weight:600;margin-bottom:4px" }), node);
+  const input = (val, ph, type) => { const i = el("input", { type: type || "text", placeholder: ph || "", style: "width:100%;padding:11px;border:1px solid #cfdad2;border-radius:8px" }); i.value = val || ""; return i; };
+  const parseTerms = txt => { const names = txt.split(",").map(x => x.trim()).filter(Boolean); if (!names.length) throw new Error("Enter at least one term name."); if (new Set(names.map(nkLc)).size !== names.length) throw new Error("Term names must not repeat."); return names; };
+
+  const setCurrent = async s => { await nkAcademicSetSession(ctx, s, sessions, terms); toast("Current session is now " + s.name + "."); reload(); };
+  const editTerms = async s => {
+    nkNeed(ctx, "records.manage", "edit terms");
+    const kids = termsOf(s);
+    const v = await nkFormDialog("Edit terms · " + s.name, "Separate term names with commas, in order. Records already saved under a term keep working.",
+      [{ k: "terms", label: "Terms", node: nkInput("terms", kids.map(t => t.name).join(", "), {}) }], "Save terms", x => { parseTerms(x.terms); });
+    if (!v) return;
+    const names = parseTerms(v.terms);
+    const dropped = kids.slice(names.length);
+    if (dropped.some(t => nkStat(t) === "current")) throw new Error("The current term cannot be removed. Make another term current first.");
+    const meta = { action: "session.terms", label: "Edited terms of academic session", type: "academicSessions", id: s.id, name: s.name };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db), st = nkStamp(ctx), base = { schoolId: ctx.schoolId, deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, ...st };
+      names.forEach((n, i) => {
+        const ex = kids[i];
+        if (ex) { if (ex.name !== n) b.update(nkDoc(ctx, "academicTerms", ex.id), { name: n, order: i + 1, ...st }); }
+        else b.set(doc(nkCol(ctx, "academicTerms")), { ...base, sessionId: s.id, session: s.name, name: n, order: i + 1, startDate: "", endDate: "", status: "planned" });
+      });
+      dropped.forEach(t => b.update(nkDoc(ctx, "academicTerms", t.id), { ...nkSoftFlags(ctx), deletedWithSession: true, ...st }));
+      nkLogInto(b, ctx, meta); await b.commit();
+    });
+    toast("Terms updated."); reload();
+  };
+  const removeSession = async s => {
+    nkNeed(ctx, "records.delete", "remove academic sessions");
+    if (nkStat(s) === "current") throw new Error("This is the current session. Make another session current first.");
+    const block = await nkBlockers(ctx, "academicSessions", s); if (block) throw new Error(block);
+    const kids = termsOf(s);
+    if (!(await nkAsk("Remove session?", nkIdentity(s.name, [kids.length + " term(s) go with it. Both are hidden and can be restored from Show deleted or the Recycle Bin."]), "Remove (recoverable)", true))) return;
+    const meta = { action: "session.delete.soft", label: "Deleted academic session (recoverable)", type: "academicSessions", id: s.id, name: s.name };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db);
+      b.update(nkDoc(ctx, "academicSessions", s.id), { ...nkSoftFlags(ctx), ...nkStamp(ctx) });
+      kids.forEach(t => b.update(nkDoc(ctx, "academicTerms", t.id), { ...nkSoftFlags(ctx), deletedWithSession: true, ...nkStamp(ctx) }));
+      nkLogInto(b, ctx, meta); await b.commit();
+    });
+    toast("Session removed. It can be restored."); reload();
+  };
+
+  // ---- sessions table ----
+  const tbl = el("table", { class: "school-table" }, el("thead", null, el("tr", null, ...["Session", "Terms", "Status", ""].map(x => el("th", { text: x })))));
+  const body = el("tbody");
+  liveS.slice().sort((a, b) => String(b.name).localeCompare(String(a.name))).forEach(s => {
+    const isCur = nkStat(s) === "current";
+    body.append(el("tr", null, el("td", { text: s.name }), el("td", { text: termsOf(s).map(t => t.name).join(", ") || "—" }),
+      el("td", null, el("strong", { text: isCur ? "Current" : (nkStat(s) === "closed" ? "Closed" : "") })),
+      el("td", { style: "display:flex;gap:6px;flex-wrap:wrap" }, isCur ? "" : btn("Set as current", () => setCurrent(s), "danger"), btn("Edit terms", () => editTerms(s), "danger"), isCur ? "" : btn("Remove", () => removeSession(s), "danger"))));
+  });
+  if (!liveS.length) body.append(el("tr", null, el("td", { colspan: "4", text: "No sessions yet. Add the first one below." })));
+  tbl.append(body);
+
+  // ---- add session ----
+  const nameIn = input("", "New session, e.g. 2026/2027"), termsIn = input("First Term, Second Term, Third Term");
+  const addBtn = el("button", { type: "button", class: "btn-sm solid", text: "Add session", style: "padding:12px 18px;font-weight:700", onclick: guard(async () => {
+    nkNeed(ctx, "records.manage", "create academic sessions");
+    const name = nameIn.value.trim(), m = /^(\d{4})\/(\d{4})$/.exec(name);
+    if (!m || Number(m[2]) !== Number(m[1]) + 1) throw new Error("Enter the session as two consecutive years, for example 2026/2027.");
+    if (sessions.some(s => nkLc(s.name) === nkLc(name))) throw new Error("A session named " + name + " already exists.");
+    const names = parseTerms(termsIn.value);
+    const sRef = doc(nkCol(ctx, "academicSessions")), made = [], meta = { action: "session.create", label: "Created academic session", type: "academicSessions", id: sRef.id, name };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db), st = nkStamp(ctx), base = { schoolId: ctx.schoolId, deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, ...st };
+      b.set(sRef, { ...base, name, startDate: "", endDate: "", status: "planned" });
+      names.forEach((n, i) => { const tRef = doc(nkCol(ctx, "academicTerms")); made.push({ id: tRef.id, name: n, order: i + 1, sessionId: sRef.id, session: name, status: "planned" }); b.set(tRef, { ...base, sessionId: sRef.id, session: name, name: n, order: i + 1, startDate: "", endDate: "", status: "planned" }); });
+      nkLogInto(b, ctx, meta); await b.commit();
+    });
+    if (!curS) await nkAcademicSetSession(ctx, { id: sRef.id, name }, sessions, [...terms, ...made]);
+    toast("Session " + name + " added."); reload();
+  }) });
+
+  // ---- current session & term ----
+  const sSel = el("select", { style: "width:100%;padding:11px;border:1px solid #cfdad2;border-radius:8px;font-weight:600" });
+  liveS.forEach(s => sSel.append(el("option", { value: s.id, text: s.name })));
+  if (curS) sSel.value = curS.id;
+  const tSel2 = el("select", { style: "width:100%;padding:11px;border:1px solid #cfdad2;border-radius:8px;font-weight:600" });
+  const fillTerms = () => { const s = liveS.find(x => x.id === sSel.value); tSel2.replaceChildren(); (s ? termsOf(s) : []).forEach(t => tSel2.append(el("option", { value: t.id, text: t.name }))); if (curT && s && curS && s.id === curS.id) tSel2.value = curT.id; };
+  sSel.onchange = fillTerms; fillTerms();
+  const closes = input(pointer.termCloses || "", "", "date"), nextBegins = input(pointer.nextTermBegins || "", "", "date");
+  const save = el("button", { type: "button", class: "btn-sm solid", text: "Save changes", style: "padding:12px 18px;font-weight:700", onclick: guard(async () => {
+    nkNeed(ctx, "records.manage", "change the current session and term");
+    const s = liveS.find(x => x.id === sSel.value); if (!s) throw new Error("Select a session first.");
+    const t = termsOf(s).find(x => x.id === tSel2.value); if (!t) throw new Error("Select a term first.");
+    if (closes.value && nextBegins.value && nextBegins.value < closes.value) throw new Error("The next term cannot begin before this term closes.");
+    if (!curS || curS.id !== s.id) await nkAcademicSetSession(ctx, s, sessions, terms);
+    const freshT = (await nkRead(ctx, "academicTerms")).filter(nkLive);
+    if (!curT || curT.id !== t.id || !curS || curS.id !== s.id) await nkAcademicSetTerm(ctx, freshT.find(x => x.id === t.id) || t, s, freshT);
+    const meta = { action: "term.dates", label: "Saved term closing and next term dates", type: "academicState", id: "current", name: s.name + " · " + t.name };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db);
+      b.set(nkPointer(ctx), { schoolId: ctx.schoolId, termCloses: closes.value || "", nextTermBegins: nextBegins.value || "", ...nkStamp(ctx) }, { merge: true });
+      nkLogInto(b, ctx, meta); await b.commit();
+    });
+    toast("Current session and term saved."); reload();
+  }) });
+
+  host.replaceChildren(
+    el("div", { class: "school-panel" }, el("h3", { text: "ACADEMIC SESSIONS" }),
+      el("p", { class: "school-muted", text: "Add the sessions the school uses and the terms of each. \"Set as current\" updates the active session and term below." }),
+      el("div", { class: "school-table-wrap" }, tbl), el("div", { style: "height:12px" }), field("", nameIn), field("", termsIn), addBtn),
+    el("div", { class: "school-panel", style: "margin-top:16px" }, el("h3", { text: "CURRENT SESSION & TERM" }),
+      field("Active session (e.g. 2026/2027)", sSel), field("Active term", tSel2), field("Term closes", closes), field("Next term begins", nextBegins), save)
+  );
+}
+
 async function nkAcademicModule(ctx, host, o) {
   host.replaceChildren(nkLoading("Loading academic sessions..."));
   const [sessions, terms, students] = await Promise.all([nkRead(ctx, "academicSessions"), nkRead(ctx, "academicTerms"), nkRead(ctx, "students").catch(() => [])]);
@@ -9549,6 +9703,7 @@ async function nkSchoolKind(item) {
   if (item.kind === "arms") return nkArmsModule(ctx, inner);
   if (item.kind === "classsubjects") return nkClassSubjectsModule(ctx, inner);
   if (item.kind === "subjects") return nkSubjectsManageModule(ctx, inner);
+  if (item.kind === "sessionpanel") return nkSessionPanel(ctx, inner);
   if (item.kind === "academic") return nkAcademicModule(ctx, inner, { tab: item.tab });
 }
 
@@ -10171,7 +10326,15 @@ Object.assign(EXTRA, {
   "nk-starter": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkStarterModule(ctx, holder)),
   "nk-arms": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkArmsModule(ctx, holder)),
   "nk-classsubjects": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkClassSubjectsModule(ctx, holder)),
-  "nk-academic": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkAcademicModule(ctx, holder, { tab: item.tab }))
+  "nk-academic": (item, token) => nkOwnerShell(item, token, async (ctx, school, holder) => {
+    if (item.tab === "history") {
+      const top = el("div"), rest = el("div", { style: "margin-top:16px" });
+      holder.replaceChildren(top, rest);
+      await nkSessionPanel(ctx, top);
+      return nkAcademicModule(ctx, rest, { tab: "history" });
+    }
+    return nkSessionPanel(ctx, holder);
+  })
 });
 Object.assign(EXTRA, {
   "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin,
@@ -10300,6 +10463,11 @@ async function nfbSyncParentSchoolData(schoolId){
      if(st){parentChildren[uid][st.id]=parentSafeStudent(st);}
    });
  });
+ // Linked Children must never depend on the activity collections below: publish the child links first.
+ for(const [cuid,kids] of Object.entries(parentChildren)){
+   await set(nfbPath('schools',schoolId,'parentPortal','parents',cuid,'children'),kids);
+ }
+ const deniedNames=new Set();
  const linkedCollections=['caMarks','examMarks','reportCards','resultSheets','broadsheets','studentAttendance','attendanceReports','feeAccounts','feePayments','elearningSubmissions','cbtAttempts','parentMessages','studentDocuments','certificates','transcripts','graduatedStudents','studentPromotions','studentTransfers'];
  const sharedCollections=['feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
  const fetched={};
@@ -10308,6 +10476,7 @@ async function nfbSyncParentSchoolData(schoolId){
      const snap=await getDocs(collection(nfbDb,'schools',schoolId,name));
      fetched[name]=snap.docs.map(d=>({id:d.id,...d.data()}));
    } catch(error) {
+     if(['feeAccounts','feePayments','feeStructure'].includes(name)){ deniedNames.add(name); fetched[name]=[]; continue; }
      // Fail closed: never replace a valid Parent mirror with empty data just
      // because one Firestore collection read was denied or temporarily failed.
      throw new Error('Parent sync stopped while reading "'+name+'". No Parent mirror was updated. Check Firestore read permission and retry. '+(error?.message||''));
@@ -10397,8 +10566,8 @@ async function nfbSyncParentSchoolData(schoolId){
    data.notifications={};
    platformNotes.filter(n=>!n.deleted&&['announcement','general','all_schools','all','parents','parent','all_parents','everyone','guardians'].includes(String(n.audience||'').toLowerCase()))
      .forEach(n=>data.notifications[n.id]=n);
-   await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'data'),data);
-   await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'shared'),shared);
+   for(const [cn,cv] of Object.entries(data)){ if(deniedNames.has(cn))continue; await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'data',cn),cv); }
+   for(const [cn,cv] of Object.entries(shared)){ if(deniedNames.has(cn))continue; await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'shared',cn),cv); }
    await set(nfbPath('schools',schoolId,'parentPortal','parents',uid,'meta','academicState'),academicState||{});
  }
  return {parents:Object.keys(parentChildren).length,students:students.length};
