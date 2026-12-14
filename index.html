@@ -3836,7 +3836,8 @@ const MENU = [
     L("Send Notification", "compose", { hint: "Compose and send a platform message or notification." }),
     L("Notification History", "notices", { hint: "History of platform messages." }),
     L("Parent Messages", "ops", { ent: "parentMessages", hint: "Messages between school and parents." }),
-    L("Staff Messages", "ops", { ent: "staffMessages", hint: "Internal staff messages." })
+    L("Staff Messages", "ops", { ent: "staffMessages", hint: "Messages from the school to teachers and staff." }),
+    L("Staff Inbox", "ops", { ent: "staffOutbox", hint: "Messages teachers and staff sent to the school." })
   ], "Messaging."),
 
   group("support", "Support", "shield",
@@ -6954,6 +6955,37 @@ const OPS_VIEWS = (() => {
     F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no."), F("graduationYear", "Graduation year"),
     F("finalClass", "Final class"), F("phone", "Phone"), F("email", "Email"), F("notes", "Notes", "area")
   ], { name: "fullName", cols: ["fullName", "admissionNo", "graduationYear", "finalClass", "phone"] });
+
+  def("staffMessages", "staffMessages", "Staff message", "Messages to Teachers & Staff", [
+    F("title", "Title", "text", { req: true, full: true }), F("toRole", "To", "select", { opts: O(["all", "teacher", "form_master", "accountant", "librarian"]) }),
+    F("date", "Date", "date"), F("status", "Status", "select", { opts: O(["sent", "draft"]) }), F("message", "Message", "area", { req: true })
+  ], { name: "title", cols: ["title", "toRole", "date", "status"] });
+  def("staffOutbox", "staffOutbox", "Staff message", "Staff Inbox (from Teachers & Staff)", [
+    F("fromName", "From"), F("fromRole", "Role"), F("title", "Subject", "text", { full: true }), F("toRole", "To"), F("date", "Date", "date"),
+    F("status", "Status", "select", { opts: O(["sent", "read", "replied"]) }), F("message", "Message", "area")
+  ], { name: "title", cols: ["fromName", "fromRole", "title", "date", "status"] });
+  def("parentMessages", "parentMessages", "Parent message", "Parent Messages", [
+    F("studentName", "Student"), F("title", "Subject", "text", { full: true }), F("date", "Date", "date"),
+    F("status", "Status", "select", { opts: O(["sent", "read", "replied"]) }), F("message", "Message", "area", { req: true })
+  ], { name: "title", cols: ["studentName", "title", "date", "status"] });
+  def("noticeBoard", "noticeBoard", "Notice", "School Notice Board", [
+    F("title", "Title", "text", { req: true, full: true }), F("audience", "Audience", "select", { opts: O(["everyone", "parents", "students", "staff"]) }),
+    F("date", "Date", "date"), F("status", "Status", "select", { opts: O(["draft", "published", "archived"]) }), F("message", "Message", "area", { req: true })
+  ], { name: "title", cols: ["title", "audience", "date", "status"] });
+  def("attendanceReports", "attendanceReports", "Attendance report", "Attendance Reports", [
+    F("className", "Class"), F("session", "Session"), F("term", "Term"), F("date", "Date", "date"),
+    F("present", "Present", "number"), F("absent", "Absent", "number"), F("notes", "Notes", "area")
+  ], { name: "className", cols: ["className", "date", "present", "absent"] });
+  def("timetablePeriods", "timetablePeriods", "Period", "Timetable Periods", [
+    F("name", "Period name", "text", { req: true }), F("startTime", "Starts (e.g. 08:00)"), F("endTime", "Ends (e.g. 08:40)"), F("order", "Order", "number"), F("notes", "Notes", "area")
+  ], { name: "name", cols: ["name", "startTime", "endTime", "order"] });
+  def("schoolInfo", "schoolInfo", "Info item", "School Info", [F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true, full: true }), F("notes", "Notes", "area")], { name: "keyName", cols: ["keyName", "value", "notes"] });
+  def("schoolBranding", "schoolBranding", "Branding item", "School Branding", [F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true, full: true }), F("notes", "Notes", "area")], { name: "keyName", cols: ["keyName", "value", "notes"] });
+  def("schoolBranches", "schoolBranches", "Branch", "School Branches", [F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true, full: true }), F("notes", "Notes", "area")], { name: "keyName", cols: ["keyName", "value", "notes"] });
+  def("schoolSettings", "schoolSettings", "Setting", "School Settings", [F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true, full: true }), F("notes", "Notes", "area")], { name: "keyName", cols: ["keyName", "value", "notes"] });
+  def("promotionSettings", "promotionSettings", "Setting", "Promotion Settings", [F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true, full: true }), F("notes", "Notes", "area")], { name: "keyName", cols: ["keyName", "value", "notes"] });
+  // aliases so menu items that use a collection name resolve to the entity defined with a short key
+  Object.values(E).forEach(en => { if (!E[en.col]) E[en.col] = en; });
 
   const MODS = {
     transport: { label: "Transport", ents: ["vehicles", "drivers", "routes", "registrations", "tfees", "assignments", "tattendance"] },
@@ -10419,7 +10451,7 @@ buildOverview();
 <script type="module">
 import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import {getFirestore,collection,getDocs,doc,getDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {getFirestore,collection,getDocs,doc,getDoc,writeBatch,arrayUnion,serverTimestamp as nfbServerTs} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {getDatabase,ref,onValue,set,push,get} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 
 const nfbApp=getApp(), nfbAuth=getAuth(nfbApp), nfbDb=getFirestore(nfbApp), nfbRtdb=getDatabase(nfbApp);
@@ -10616,6 +10648,47 @@ async function nfbSyncParentSchoolData(schoolId){
  return {parents:Object.keys(parentChildren).length,students:students.length};
 }
 window.NAFBASEParentSyncSchool=nfbSyncParentSchoolData;
+/* Audits and repairs every Parent <-> Admin link of one school, then refreshes the Parent mirror.
+   1. Student.parentUid  <->  Parent account studentIds (both directions, never overwriting a link that belongs to someone else)
+   2. Parent account -> Realtime Database membership (role, active, accountUid, studentIds) under the parent's sign-in UID
+   3. Reports parents without a login and students linked to an account that does not exist. */
+async function nfbRepairParentLinks(schoolId){
+ const rd=async n=>(await getDocs(collection(nfbDb,'schools',schoolId,n))).docs.map(d=>({id:d.id,...d.data()}));
+ const [users,gates,students]=await Promise.all([rd('users'),rd('accountGate'),rd('students')]);
+ const members=(await get(nfbPath('schoolMembers',schoolId))).val()||{};
+ const parents=users.filter(u=>u.role==='parent'&&!u.deleted);
+ const parentIds=new Set(parents.map(p=>String(p.id)));
+ const gateByUid=new Map(gates.map(g=>[String(g.uid||g.id),g]));
+ const live=students.filter(s=>!s.deleted);
+ const report={parents:parents.length,membershipsWritten:0,linksFixed:0,noLogin:[],conflicts:[],dangling:[]};
+ let batch=writeBatch(nfbDb),ops=0;
+ const flush=async()=>{if(ops){await batch.commit();batch=writeBatch(nfbDb);ops=0;}};
+ const me=nfbAuth.currentUser?nfbAuth.currentUser.uid:'';
+ for(const p of parents){
+   const pid=String(p.id),declared=(Array.isArray(p.studentIds)?p.studentIds:[]).map(String);
+   const owned=new Set(live.filter(s=>String(s.parentUid||s.guardianUid||'')===pid).map(s=>s.id));
+   for(const sid of declared){
+     const st=live.find(s=>s.id===sid);
+     if(!st)continue;
+     if(!(st.parentUid||st.guardianUid)){batch.update(doc(nfbDb,'schools',schoolId,'students',sid),{parentUid:pid,updatedAt:nfbServerTs(),updatedBy:me});owned.add(sid);report.linksFixed++;ops++;}
+   }
+   const missing=[...owned].filter(id=>!declared.includes(id));
+   if(missing.length){batch.update(doc(nfbDb,'schools',schoolId,'users',pid),{studentIds:arrayUnion(...missing),updatedAt:nfbServerTs(),updatedBy:me});report.linksFixed+=missing.length;ops++;}
+   if(ops>=400)await flush();
+   const g=gateByUid.get(pid),authUid=g&&g.authUid?String(g.authUid):'';
+   if(!authUid){report.noLogin.push(pid);continue;}
+   const existing=members[authUid];
+   if(existing&&existing.role&&existing.role!=='parent'){report.conflicts.push(pid+' ('+existing.role+')');continue;}
+   await set(ref(nfbRtdb,'schoolMembers/'+schoolId+'/'+authUid),{role:'parent',active:String(p.status||'active')==='active',accountUid:pid,studentIds:[...owned],updatedAt:Date.now()});
+   report.membershipsWritten++;
+ }
+ await flush();
+ live.forEach(s=>{const k=String(s.parentUid||s.guardianUid||'');if(k&&!parentIds.has(k)&&!members[k])report.dangling.push((s.admissionNo||s.fullName||s.id)+' → '+k);});
+ report.sync=await nfbSyncParentSchoolData(schoolId);
+ return report;
+}
+window.NAFBASERepairParentLinks=nfbRepairParentLinks;
+
 
 
 function nfbApplyMenu(){
@@ -10646,6 +10719,15 @@ function nfbShowLiveContent(){
    p.style.margin='6px 0';card.append(h,p,sm);box.append(card);
  });
 }
+let nfbParentThreadValue={};
+function nfbRenderParentThread(){
+ const t=document.getElementById('nfbParentThread');if(!t)return;t.replaceChildren();
+ const rows=Object.values(nfbParentThreadValue||{}).filter(Boolean).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,20);
+ if(!rows.length)return;
+ const head=document.createElement('strong');head.textContent='Conversation with the school';t.append(head);
+ rows.forEach(r=>{const p=document.createElement('p');p.style.cssText='margin:6px 0;padding:8px;border-radius:8px;background:'+(r.type==='reply'?'#e8f4ec':'#f3f4f1');
+   p.textContent=(r.type==='reply'?'School: ':'You: ')+(r.body||'')+'  ('+new Date(r.createdAt||0).toLocaleString()+')';t.append(p);});
+}
 function nfbEnsureParentRequestBox(schoolId,uid){
  const host=document.getElementById('schoolWorkspace');
  if(!host||!window.__nfbParentSessionActive)return;
@@ -10667,9 +10749,12 @@ function nfbEnsureParentRequestBox(schoolId,uid){
      box.querySelector('#nfbParentRequestText').value='';status.textContent='Sent to school.';
    }catch(e){status.textContent='Could not send: '+e.message;}
  };
+ if(!box.querySelector('#nfbParentThread')){const t=document.createElement('div');t.id='nfbParentThread';t.style.marginTop='10px';box.append(t);}
+ nfbRenderParentThread();
 }
 function nfbStartParentRealtime(schoolId,uid){
  nfbParentUnsubs.forEach(fn=>fn());nfbParentUnsubs=[];
+ nfbParentUnsubs.push(onValue(nfbPath('schools',schoolId,'parentPortal','inbox',uid),snap=>{nfbParentThreadValue=snap.val()||{};nfbRenderParentThread();},()=>{}));
  nfbParentUnsubs.push(onValue(nfbPath('schools',schoolId,'parentPortal','menu'),snap=>{
    nfbMenuState=snap.val()||{};nfbApplyMenu();nfbEnsureParentRequestBox(schoolId,uid);
  }));
@@ -10694,15 +10779,25 @@ function nfbStartParentRealtime(schoolId,uid){
    nfbEnsureParentRequestBox(schoolId,uid);
  }
 }
-function nfbRenderInbox(host,value){
+function nfbRenderInbox(host,value,sid){
  host.replaceChildren();let count=0;
  Object.entries(value||{}).forEach(([uid,entries])=>Object.entries(entries||{}).forEach(([id,item])=>{
    if(!item)return;count++;
    const row=document.createElement('article');row.className='nfb-live-card';
    const title=document.createElement('strong'),body=document.createElement('p'),meta=document.createElement('small');
-   title.textContent=(item.type==='fee_reference'?'Payment reference':'Parent message')+' · '+uid;
+   title.textContent=(item.type==='reply'?'School reply':item.type==='fee_reference'?'Payment reference':'Parent message')+' · '+uid;
    body.textContent=item.body||'';meta.textContent=new Date(item.createdAt||0).toLocaleString()+' · '+(item.status||'new');
-   row.append(title,body,meta);host.append(row);
+   row.append(title,body,meta);
+   if(sid&&item.type!=='reply'){
+     const input=document.createElement('input'),send=document.createElement('button'),note=document.createElement('small');
+     input.placeholder='Reply to this parent';input.style.cssText='width:100%;margin-top:6px;padding:8px';send.type='button';send.textContent='Send reply';
+     send.onclick=async()=>{const text=input.value.trim();if(!text){note.textContent='Type a reply first.';return;}
+       send.disabled=true;
+       try{await set(push(nfbPath('schools',sid,'parentPortal','inbox',uid)),{type:'reply',body:text,createdAt:Date.now(),senderUid:nfbAuth.currentUser.uid,status:'new',inReplyTo:id});input.value='';note.textContent='Reply sent. The parent will see it in Communication.';}
+       catch(e){note.textContent='Could not send: '+(e&&e.message||e);}finally{send.disabled=false;}};
+     row.append(input,send,note);
+   }
+   host.append(row);
  }));
  if(!count)host.textContent='No parent requests yet.';
 }
@@ -10729,7 +10824,8 @@ window.NAFBASERenderParentPortalAdmin=async function(host,item,token){
  const inboxBlock=document.createElement('section');inboxBlock.className='nfb-admin-control-block';
  const inboxTitle=document.createElement('h3');inboxTitle.textContent='Parent messages and fee references';
  const inbox=document.createElement('div');inbox.textContent='Select a school to load parent requests.';
- noticeBlock.append(noticeTitle,titleInput,bodyInput,publish,syncBtn);
+ const repairBtn=document.createElement('button');repairBtn.type='button';repairBtn.textContent='Repair Parent ↔ Admin links';repairBtn.style.marginLeft='8px';
+ noticeBlock.append(noticeTitle,titleInput,bodyInput,publish,syncBtn,repairBtn);
  liveBlock.append(liveTitle,liveList);inboxBlock.append(inboxTitle,inbox);
  wrap.append(intro,schoolSelect,controls,noticeBlock,liveBlock,inboxBlock,status);host.append(wrap);
 
@@ -10778,10 +10874,23 @@ window.NAFBASERenderParentPortalAdmin=async function(host,item,token){
        row.append(h,p,sm);liveList.append(row);
      });
    },err=>status.textContent='Could not load announcements: '+err.message));
-   nfbAdminUnsubs.push(onValue(nfbPath('schools',sid,'parentPortal','inbox'),snap=>nfbRenderInbox(inbox,snap.val()||{}),
+   nfbAdminUnsubs.push(onValue(nfbPath('schools',sid,'parentPortal','inbox'),snap=>nfbRenderInbox(inbox,snap.val()||{},sid),
      err=>{inbox.textContent='Unable to read parent requests: '+err.message;}));
  };
  schoolSelect.onchange=()=>loadSchool(schoolSelect.value);
+ repairBtn.onclick=async()=>{
+   if(!currentSchool){status.textContent='Choose a school first.';return;}
+   repairBtn.disabled=true;status.textContent='Checking every Parent link, membership and student link...';
+   try{
+     const r=await nfbRepairParentLinks(currentSchool);
+     const bits=[`${r.parents} parent account(s) checked`,`${r.membershipsWritten} membership(s) repaired`,`${r.linksFixed} student link(s) reconciled`,`${r.sync.parents} parent mirror(s) refreshed`];
+     if(r.noLogin.length)bits.push('No login yet (use Reset login): '+r.noLogin.join(', '));
+     if(r.conflicts.length)bits.push('Login belongs to another role: '+r.conflicts.join(', '));
+     if(r.dangling.length)bits.push('Students linked to a missing account: '+r.dangling.slice(0,10).join('; '));
+     status.textContent='Repair complete. '+bits.join(' · ');
+   }catch(e){status.textContent='Repair failed: '+(e&&e.message||e);}
+   finally{repairBtn.disabled=false;}
+ };
  syncBtn.onclick=async()=>{
    if(!currentSchool){status.textContent='Choose a school first.';return;}
    syncBtn.disabled=true;status.textContent='Syncing existing parent-linked records into Realtime Database...';
