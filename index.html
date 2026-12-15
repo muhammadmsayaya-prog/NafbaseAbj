@@ -1440,61 +1440,92 @@ async function tClasses(host) {
   host.replaceChildren(...(panels.length ? panels : [tNote("No class has been assigned to you yet. Ask the Head Role or the Platform Owner to assign your classes and subjects.")]));
 }
 
-/* ---- Marks ---- */
+/* ---- Marks: session/term, class & subject, load students, CA (30) + Exam (70) + automatic total, draft / submit / correct when returned ---- */
 async function tMarks(host) {
   const me = await tLoadMe(), ac = await tAcademic();
   if (T.isFM()) { host.replaceChildren(tPanel("Marks", null, tNote("Marks are entered by subject teachers. As Form Master you can see all marks of your class under Reports and My Results."))); return; }
   const pairs = me.assignments.flatMap(c => (c.subjectIds || []).map((sid, i) => ({ classId: c.classId, className: c.className, subjectId: sid, subjectName: (c.subjectNames || [])[i] || sid })));
   if (!pairs.length) { host.replaceChildren(tPanel("Marks", null, tNote("You have no class and subject assigned yet."))); return; }
-  if (!ac.termId) { host.replaceChildren(tPanel("Marks", null, tNote("The school has not set the current session and term yet. Ask the Head Role to set it under Academic.", true))); return; }
+  let sessions = [], terms = [];
+  try { sessions = tRows(await getDocs(T.col("academicSessions"))).filter(r => !r.deleted); terms = tRows(await getDocs(T.col("academicTerms"))).filter(r => !r.deleted); } catch (e) { /* falls back to the current period */ }
+  if (!ac.termId && !terms.length) { host.replaceChildren(tPanel("Marks", null, tNote("The school has not set the current session and term yet. Ask the Head Role to set it under Academic.", true))); return; }
+  const CA_MAX = 30, EXAM_MAX = 70;
+  const style = "padding:9px;border:1px solid #cfdad2;border-radius:8px";
+  const sessSel = el("select", { style }), termSel = el("select", { style });
+  const sessList = sessions.length ? sessions : [{ id: ac.sessionId, name: ac.sessionName }];
+  sessList.forEach(s => sessSel.append(el("option", { value: s.id, text: s.name })));
+  if (ac.sessionId) sessSel.value = ac.sessionId;
+  const fillTerms = () => {
+    termSel.replaceChildren();
+    const list = (terms.length ? terms.filter(t => t.sessionId === sessSel.value) : [{ id: ac.termId, name: ac.termName }]).sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+    list.forEach(t => termSel.append(el("option", { value: t.id, text: t.name })));
+    if (ac.termId && list.some(t => t.id === ac.termId) && sessSel.value === ac.sessionId) termSel.value = ac.termId;
+  };
+  fillTerms();
   const pairSel = tSel(pairs.map(p => [p.classId + "|" + p.subjectId, p.className + " · " + p.subjectName]));
-  const typeSel = tSel([["CA 1", "CA 1"], ["CA 2", "CA 2"], ["CA 3", "CA 3"], ["Test", "Test"], ["Exam", "Exam"]]);
-  const maxIn = tInput({ type: "number", min: "1", value: 20, style: "width:90px;padding:9px;border:1px solid #cfdad2;border-radius:8px" });
   const area = el("div"), msg = el("div");
-  typeSel.addEventListener("change", () => { maxIn.value = typeSel.value === "Exam" ? 60 : 20; draw(); });
-  pairSel.addEventListener("change", draw);
-  maxIn.addEventListener("change", () => { /* kept as typed */ });
+  const isLocked = r => !!r && (r.approved === true || r.published === true || ["approved", "verified", "published", "issued", "ready", "final"].includes(String(r.status || "").toLowerCase()));
+  const statusOf = (a, b) => { const l = [a, b].filter(Boolean); if (!l.length) return "Not entered"; if (l.some(isLocked)) return l.every(r => r.published === true || String(r.status || "").toLowerCase() === "published") ? "Published" : "Approved"; if (l.some(r => String(r.status || "").toLowerCase() === "returned")) return "Returned – correct and resubmit"; return l.every(r => String(r.status || "").toLowerCase() === "submitted") ? "Submitted" : "Draft"; };
+  sessSel.addEventListener("change", () => { fillTerms(); area.replaceChildren(tNote("Press Load students.")); });
+  termSel.addEventListener("change", () => area.replaceChildren(tNote("Press Load students.")));
+  pairSel.addEventListener("change", () => area.replaceChildren(tNote("Press Load students.")));
   async function draw() {
     area.replaceChildren(tNote("Loading students...")); msg.replaceChildren();
-    const p = pairs.find(x => x.classId + "|" + x.subjectId === pairSel.value), type = typeSel.value, colName = type === "Exam" ? "examMarks" : "caMarks";
+    const p = pairs.find(x => x.classId + "|" + x.subjectId === pairSel.value);
+    const sess = sessList.find(s => s.id === sessSel.value) || { id: ac.sessionId, name: ac.sessionName };
+    const term = (terms.find(t => t.id === termSel.value)) || { id: ac.termId, name: ac.termName };
     try {
       const students = await tStudents(p.classId);
-      const mine = tRows(await getDocs(query(T.col(colName), where("createdBy", "==", T.auth()))));
-      const have = new Map(mine.filter(r => !r.deleted && r.classId === p.classId && r.subjectId === p.subjectId && r.markType === type && r.termId === ac.termId).map(r => [r.studentId, r]));
-      if (have.size) { const first = [...have.values()][0]; if (first.maxScore) maxIn.value = first.maxScore; }
-      const inputs = new Map();
-      const rows = students.map((s, i) => { const inp = tInput({ type: "number", min: "0", step: "0.5", value: have.has(s.id) ? have.get(s.id).score : "", style: "width:90px;padding:7px;border:1px solid #cfdad2;border-radius:8px" }); inputs.set(s.id, inp); return [i + 1, s.fullName, s.admissionNo, inp]; });
-      const save = tBtn("Save marks", async () => {
-        const max = Number(maxIn.value);
+      const mine = async col => tRows(await getDocs(query(T.col(col), where("createdBy", "==", T.auth())))).filter(r => !r.deleted && r.classId === p.classId && r.subjectId === p.subjectId && r.termId === term.id);
+      const caHave = new Map((await mine("caMarks")).filter(r => r.markType === "CA").map(r => [r.studentId, r]));
+      const exHave = new Map((await mine("examMarks")).filter(r => r.markType === "Exam").map(r => [r.studentId, r]));
+      const inStyle = "width:80px;padding:7px;border:1px solid #cfdad2;border-radius:8px";
+      const rowsState = students.map((s, i) => {
+        const ca = caHave.get(s.id), ex = exHave.get(s.id), locked = isLocked(ca) || isLocked(ex);
+        const caIn = tInput({ type: "number", min: "0", max: String(CA_MAX), step: "0.5", value: ca ? ca.score : "", style: inStyle }), exIn = tInput({ type: "number", min: "0", max: String(EXAM_MAX), step: "0.5", value: ex ? ex.score : "", style: inStyle });
+        if (locked) { caIn.disabled = true; exIn.disabled = true; }
+        const total = el("strong", { text: "—" });
+        const calc = () => { const a = caIn.value.trim(), b = exIn.value.trim(); total.textContent = a === "" && b === "" ? "—" : String((Number(a) || 0) + (Number(b) || 0)); };
+        caIn.addEventListener("input", calc); exIn.addEventListener("input", calc); calc();
+        return { s, ca, ex, locked, caIn, exIn, cells: [i + 1, s.fullName, s.admissionNo, caIn, exIn, total, statusOf(ca, ex)] };
+      });
+      const commit = async submit => {
         try {
-          if (!(max > 0)) throw new Error("Enter the maximum score first.");
           const b = writeBatch(db); let n = 0;
-          for (const s of students) {
-            const raw = inputs.get(s.id).value.trim(); if (raw === "") continue;
-            const score = Number(raw);
-            if (!(score >= 0) || score > max) throw new Error("Score for " + s.fullName + " must be between 0 and " + max + ".");
-            const idKey = [ac.sessionId, ac.termId, type.replace(/\s/g, ""), p.classId, p.subjectId, s.id].join("_");
-            const old = have.get(s.id);
-            if (old && (old.approved === true || old.published === true || ["approved", "verified", "published", "issued", "ready"].includes(String(old.status || "").toLowerCase())))
-              throw new Error("Marks for " + s.fullName + " are already approved/published and locked. Ask the Platform Owner to return them for correction first.");
-            b.set(doc(T.col(colName), old ? old.id : idKey), {
-              schoolId: T.sid(), studentId: s.id, studentName: s.fullName, admissionNo: s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
-              markType: type, caType: type, score, maxScore: max, session: ac.sessionName || "", sessionId: ac.sessionId || "", term: ac.termName || "", termId: ac.termId,
-              status: "submitted", approved: false, published: false, approvedAt: null, publishedAt: null, submittedAt: serverTimestamp(),
-              teacherCode: T.code(), teacherName: schoolSession.access.fullName || "", createdBy: T.auth(), updatedAt: serverTimestamp(), ...(old ? {} : { createdAt: serverTimestamp() })
-            }, { merge: true });
+          for (const r of rowsState) {
+            if (r.locked) continue;
+            const caRaw = r.caIn.value.trim(), exRaw = r.exIn.value.trim();
+            if (caRaw === "" && exRaw === "") continue;
+            if (submit && (caRaw === "" || exRaw === "")) throw new Error("Enter both CA and Exam for " + r.s.fullName + " before submitting.");
+            const parts = [["caMarks", "CA", caRaw, CA_MAX, r.ca], ["examMarks", "Exam", exRaw, EXAM_MAX, r.ex]];
+            for (const [col, type, raw, max, old] of parts) {
+              if (raw === "") continue;
+              const score = Number(raw);
+              if (!(score >= 0) || score > max) throw new Error(type + " score for " + r.s.fullName + " must be between 0 and " + max + ".");
+              const idKey = [sess.id, term.id, type, p.classId, p.subjectId, r.s.id].join("_");
+              b.set(doc(T.col(col), old ? old.id : idKey), {
+                schoolId: T.sid(), studentId: r.s.id, studentName: r.s.fullName, admissionNo: r.s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
+                markType: type, caType: type, score, maxScore: max, session: sess.name || "", sessionId: sess.id || "", term: term.name || "", termId: term.id,
+                status: submit ? "submitted" : "draft", approved: false, published: false, approvedAt: null, publishedAt: null, ...(submit ? { submittedAt: serverTimestamp() } : {}),
+                teacherCode: T.code(), teacherName: schoolSession.access.fullName || "", createdBy: T.auth(), updatedAt: serverTimestamp(), ...(old ? {} : { createdAt: serverTimestamp() })
+              }, { merge: true });
+            }
             n++;
           }
-          if (!n) throw new Error("Enter at least one score.");
-          await b.commit(); await tAudit("marks.save", "Saved " + type + " marks: " + p.className + " " + p.subjectName); msg.replaceChildren(el("div", { class: "nk-msg ok", text: n + " score(s) saved." })); toast("Marks saved."); draw();
+          if (!n) throw new Error("Enter at least one score (nothing editable to save).");
+          await b.commit(); await tAudit(submit ? "marks.submit" : "marks.draft", (submit ? "Submitted " : "Saved draft ") + p.className + " " + p.subjectName + " " + term.name);
+          toast(submit ? "Marks submitted for review." : "Draft saved."); draw();
+          msg.replaceChildren(el("div", { class: "nk-msg ok", text: n + " student(s) " + (submit ? "submitted to the Platform Owner for review." : "saved as draft.") }));
         } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
-      });
-      area.replaceChildren(tTable(["#", "Student", "Adm. no.", "Score"], rows, "No students in this class yet."), el("div", { style: "margin-top:12px" }, students.length ? save : null));
+      };
+      area.replaceChildren(tNote("CA maximum " + CA_MAX + " · Exam maximum " + EXAM_MAX + " · Total /" + (CA_MAX + EXAM_MAX) + " is calculated automatically. Approved or published rows are locked; returned rows can be corrected and resubmitted."),
+        tTable(["#", "Student", "Adm. no.", "CA (" + CA_MAX + ")", "Exam (" + EXAM_MAX + ")", "Total", "Status"], rowsState.map(r => r.cells), "No students in this class yet."),
+        el("div", { style: "margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" }, students.length ? [tBtn("Save draft", () => commit(false), true), tBtn("Submit for review", () => commit(true))] : null));
     } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
   }
-  host.replaceChildren(tPanel("Enter marks", (ac.sessionName || "") + " · " + (ac.termName || ""),
-    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px" }, pairSel, typeSel, el("span", { class: "school-muted", text: "Max:" }), maxIn), area, msg));
-  draw();
+  host.replaceChildren(tPanel("Marks Entry", (ac.sessionName || "") + " · " + (ac.termName || "") + " (current)",
+    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px" }, sessSel, termSel, pairSel, tBtn("Load students", draw, true)), area, msg));
+  area.replaceChildren(tNote("Choose session, term, class and subject, then press Load students."));
 }
 
 /* ---- Results, student result sheets and class broadsheet (calculated view) ---- */
@@ -2315,6 +2346,25 @@ async function renderParentSection(section) {
       {label:"Total",value:r=>r.totalScore},{label:"Out of",value:r=>r.totalMaxScore},{label:"Average",value:r=>r.average==null?"—":r.average+"%"},
       {label:"Grade",value:r=>r.grade},{label:"Position",value:r=>r.position}
     ], academicHistory, "Published academic history will appear here as the school completes and publishes results for each session and term."), "Only official Result Sheets published by the Platform Owner are included."));
+    // Published marks grouped by session / term / subject: CA + Exam = Total, with the school's grade scale. Drafts and unpublished marks are never shown.
+    {
+      let gradeRules = [];
+      try { gradeRules = (await parentReadShared("gradingSystem", child)).filter(g => !g.deleted && String(g.status || "active").toLowerCase() !== "inactive"); } catch (e) { gradeRules = []; }
+      const gradeOf = pct => { const g = gradeRules.find(r => pct >= Number(r.minScore) && (r.maxScore == null || r.maxScore === "" || pct <= Number(r.maxScore)));
+        return g ? String(g.grade) : pct >= 70 ? "A" : pct >= 60 ? "B" : pct >= 50 ? "C" : pct >= 45 ? "D" : pct >= 40 ? "E" : "F"; };
+      const groups = new Map();
+      [...publishedCA.map(r => ({ r, kind: "ca" })), ...publishedExams.map(r => ({ r, kind: "exam" }))].forEach(({ r, kind }) => {
+        const key = [r.session, r.term, r.subjectId || r.subjectName].join("|");
+        const g = groups.get(key) || { session: r.session, term: r.term, subjectName: r.subjectName, ca: 0, exam: 0, max: 0 };
+        g[kind] += Number(r.score) || 0; g.max += Number(r.maxScore) || 0; groups.set(key, g);
+      });
+      const subjectRows = [...groups.values()].map(g => ({ ...g, total: g.ca + g.exam, grade: g.max > 0 ? gradeOf(Math.round(((g.ca + g.exam) / g.max) * 1000) / 10) : "" }))
+        .sort((a, b) => String(b.session).localeCompare(String(a.session)) || String(b.term).localeCompare(String(a.term)) || String(a.subjectName).localeCompare(String(b.subjectName)));
+      root.append(parentPanel("Published results by subject", parentTable([
+        { label: "Session", value: r => r.session }, { label: "Term", value: r => r.term }, { label: "Subject", value: r => r.subjectName },
+        { label: "CA", value: r => r.ca }, { label: "Exam", value: r => r.exam }, { label: "Total", value: r => r.total + " / " + r.max }, { label: "Grade", value: r => r.grade }
+      ], subjectRows, "Results will appear here as soon as the Platform Owner publishes them."), "Only published results of your linked children are shown."));
+    }
     root.append(parentPanel("Continuous assessment", parentTable([
       {label:"Subject",value:r=>r.subjectName},{label:"Assessment",value:r=>r.caType},{label:"Score",value:r=>r.score},
       {label:"Maximum",value:r=>r.maxScore},{label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session}
@@ -9924,6 +9974,14 @@ async function nkResultsReviewModule(ctx, host) {
     const ca = (loaded.ca || []).filter(recordMatchesSelection), exam = (loaded.exam || []).filter(recordMatchesSelection);
     const targets = [...ca.map(record => ({ collection: "caMarks", record })), ...exam.map(record => ({ collection: "examMarks", record }))];
     if (!targets.length) throw new Error("No marks found for the selected session, term and class.");
+    if (action === "approve") {
+      const notSubmitted = targets.filter(x => ["draft", "returned", ""].includes(String(x.record.status || "").toLowerCase()));
+      if (notSubmitted.length) throw new Error("Approval stopped: " + notSubmitted.length + " mark record(s) are still drafts or returned for correction. Teachers must submit them for review first.");
+    }
+    if (action === "recalc") {
+      const notPublished = targets.filter(x => !(x.record.published === true || String(x.record.status || "").toLowerCase() === "published"));
+      if (notPublished.length) throw new Error("Recalculate applies to published results only. " + notPublished.length + " record(s) are not published yet.");
+    }
     if (action === "publish") {
       const notApproved = targets.filter(x => !["approved", "verified", "published"].includes(String(x.record.status || "").toLowerCase()) && x.record.published !== true);
       if (notApproved.length) throw new Error("Publishing stopped: " + notApproved.length + " mark record(s) are not approved yet. Approve the marks first, then publish.");
@@ -9932,10 +9990,11 @@ async function nkResultsReviewModule(ctx, host) {
       approve: { status: "approved", approved: true, published: false },
       return: { status: "returned", approved: false, published: false },
       publish: { status: "published", approved: true, published: true },
+      recalc: { status: "published", approved: true, published: true },
       reopen: { status: "draft", approved: false, published: false }
     };
     const patch = patchFor[action];
-    const labels = { approve: "Approved marks", return: "Returned marks for correction", publish: "Published results", reopen: "Reopened marks for correction" };
+    const labels = { approve: "Approved marks", return: "Returned marks for correction", publish: "Published results", recalc: "Recalculated and re-sent published results", reopen: "Reopened marks for correction" };
     const { sName, tName, cName } = selectionNames();
     const meta = { action: "results." + action, label: labels[action] + " · " + sName + " · " + tName + " · " + cName,
       type: "examMarks", name: cName + " (" + targets.length + " mark record(s))" };
@@ -9943,7 +10002,7 @@ async function nkResultsReviewModule(ctx, host) {
       const b = writeBatch(db), stamp = nkStamp(ctx);
       targets.forEach(({ collection, record }) => {
         const data = { ...patch, ...stamp };
-        if (action === "publish") data.publishedAt = serverTimestamp();
+        if (action === "publish" || action === "recalc") data.publishedAt = serverTimestamp();
         if (action === "approve") data.approvedAt = serverTimestamp();
         if (action === "return") data.returnedAt = serverTimestamp();
         if (action === "reopen") data.reopenedAt = serverTimestamp();
@@ -10086,6 +10145,7 @@ async function nkResultsReviewModule(ctx, host) {
       nkBtn("Approve marks", act(async () => { if (await nkAsk("Approve marks?", "Approve all CA and examination marks for the selected session, term and class?", "Approve", false)) await applyMarkStatus("approve"); }), "sec"),
       nkBtn("Return marks for correction", act(async () => { if (await nkAsk("Return marks?", "The selected marks will be returned to the school for correction.", "Return", true)) await applyMarkStatus("return"); }), "sec"),
       nkBtn("Publish approved results", act(async () => { if (await nkAsk("Publish approved results?", "Only approved marks will be published to Parent Dashboards.", "Publish", false)) await applyMarkStatus("publish"); })),
+      nkBtn("Recalculate & resend", act(async () => { if (await nkAsk("Recalculate published results?", "Totals and grades are recalculated and the published results are sent again to the linked Parent Dashboards.", "Recalculate", false)) await applyMarkStatus("recalc"); }), "sec"),
       nkBtn("Reopen marks", act(async () => { if (await nkAsk("Reopen marks?", "The selected marks will return to draft for correction.", "Reopen", true)) await applyMarkStatus("reopen"); }), "sec")
     ),
     el("h4", { style: "margin:18px 0 8px", text: "CA & Examination Marks" }), tableHost,
@@ -10542,7 +10602,7 @@ async function nfbSyncParentSchoolData(schoolId){
  }
  const deniedNames=new Set();
  const linkedCollections=['caMarks','examMarks','reportCards','resultSheets','broadsheets','studentAttendance','attendanceReports','feeAccounts','feePayments','elearningSubmissions','cbtAttempts','parentMessages','studentDocuments','certificates','transcripts','graduatedStudents','studentPromotions','studentTransfers'];
- const sharedCollections=['feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
+ const sharedCollections=['gradingSystem','feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
  const fetched={};
  for(const name of [...linkedCollections,...sharedCollections]){
    try{
