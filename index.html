@@ -722,7 +722,7 @@ dialog::backdrop{background:#000a}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch, where, deleteDoc, runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore, doc, getDoc, setDoc as _setDoc, updateDoc as _updateDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch as _writeBatch, where, deleteDoc as _deleteDoc, runTransaction as _runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { getDatabase, ref as rtdbRef, set as rtdbSet, get as rtdbGet } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -737,7 +737,32 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Offline persistence: data is served from the phone's IndexedDB cache and synced in the background.
+let db;
+try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (persistError) { db = getFirestore(app); }
+// Short-lived in-memory read cache. Every write clears it when it finishes, so lists never stay stale after a save.
+const __schoolCache = new Map(), __schoolInflight = new Map(); let __cacheEpoch = 0;
+const schoolCacheClear = () => { __schoolCache.clear(); __schoolInflight.clear(); __cacheEpoch++; };
+window.NAFBASEClearReadCache = schoolCacheClear;
+const setDoc = (...a) => _setDoc(...a).finally(schoolCacheClear);
+const updateDoc = (...a) => _updateDoc(...a).finally(schoolCacheClear);
+const deleteDoc = (...a) => _deleteDoc(...a).finally(schoolCacheClear);
+const runTransaction = (...a) => _runTransaction(...a).finally(schoolCacheClear);
+const writeBatch = d => { const b = _writeBatch(d); const c = b.commit.bind(b); b.commit = () => c().finally(schoolCacheClear); return b; };
+const schoolPageSizes = {};
+// Optimistic UI: apply a saved record to cached lists immediately (the network write finishes in the background).
+function schoolCachePatch(name, id, fields) {
+  const sid = schoolSession && schoolSession.school && schoolSession.school.id; if (!sid) return;
+  const prefix = sid + "|" + name + "|";
+  __schoolCache.forEach((entry, key) => {
+    if (!key.startsWith(prefix)) return;
+    const i = entry.rows.findIndex(r => r.id === id);
+    if (i >= 0) entry.rows[i] = { ...entry.rows[i], ...fields, id };
+    else entry.rows.unshift({ ...fields, id });
+    entry.t = Date.now();
+  });
+}
 const parentMembershipDb = getDatabase(app);
 // School login uses Firebase Auth only (no Cloud Functions).
 // Optional: deleteSchoolPermanently is handled client-side by the Platform Owner where rules allow.
@@ -2003,14 +2028,35 @@ function schoolGoBack() {
   openSchoolWorkspace("overview", false);
   $("schoolPortal").classList.remove("menu-open");
 }
-async function schoolReadCollection(name) {
+async function schoolReadCollection(name, pageSize = 0) {
   const sid = schoolSession.school.id;
-  const snap = await getDocs(collection(db, "schools", sid, name));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => {
-    const av = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
-    const bv = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
-    return bv - av;
-  });
+  const key = sid + "|" + name + "|" + pageSize;
+  const hit = __schoolCache.get(key);
+  if (hit && Date.now() - hit.t < 30000) return hit.rows.slice();
+  if (__schoolInflight.has(key)) return (await __schoolInflight.get(key)).slice();
+  const epoch = __cacheEpoch;
+  const job = (async () => {
+    const base = collection(db, "schools", sid, name);
+    let ordered = false, snap;
+    if (pageSize) {
+      const field = name === "auditLogs" || name === "activityLogs" ? (name === "auditLogs" ? "at" : "createdAt") : "";
+      if (field) { try { snap = await getDocs(query(base, orderBy(field, "desc"), limit(pageSize))); ordered = true; } catch (e) { snap = null; } }
+      if (!snap) snap = await getDocs(query(base, limit(pageSize)));
+    } else snap = await getDocs(base);
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!ordered) rows.sort((a, b) => {
+      const av = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+      const bv = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+      return bv - av;
+    });
+    return rows;
+  })();
+  __schoolInflight.set(key, job);
+  try {
+    const rows = await job;
+    if (epoch === __cacheEpoch) __schoolCache.set(key, { rows, t: Date.now() });
+    return rows.slice();
+  } finally { __schoolInflight.delete(key); }
 }
 function schoolEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2049,13 +2095,23 @@ async function openSchoolWorkspace(id, pushHistory) {
       host.replaceChildren(el("div", { class: "school-empty", text: "This section is not available." }));
       return;
     }
-    let rows = await schoolReadCollection(item.collection);
+    const pageSize = ["auditLogs", "activityLogs", "students"].includes(item.collection) ? (schoolPageSizes[item.collection] || 30) : 0;
+    let rows = await schoolReadCollection(item.collection, pageSize);
+    const fetchedCount = rows.length;
     if (item.filter === "teaching") rows = rows.filter(r => r.category === "teaching");
     if (item.filter === "non_teaching") rows = rows.filter(r => r.category === "non_teaching");
     if (item.filter === "outstanding") rows = rows.filter(r => r.status === "outstanding" || r.status === "partial");
     if (item.filter === "fees") rows = rows.filter(r => r.category === "fees");
     if (item.filter === "pending") rows = rows.filter(r => !r.deleted && !(r.approved === true || ["approved","paid"].includes(String(r.status||"").toLowerCase())));
     renderSchoolDataModule(item, rows);
+    if (pageSize && fetchedCount >= pageSize) {
+      const panel = host.querySelector(".school-panel");
+      if (panel) {
+        const more = el("button", { type: "button", class: "school-btn secondary", text: "Show 30 more", style: "margin-top:12px" });
+        more.onclick = () => { schoolPageSizes[item.collection] = pageSize + 30; openSchoolWorkspace(item.id); };
+        panel.append(more);
+      }
+    }
   } catch (error) {
     host.replaceChildren(el("div", { class: "school-alert", text: "Could not load this section: " + (error.message || "Check your internet connection and school permissions.") }));
   }
@@ -2626,16 +2682,23 @@ async function renderSchoolOverview() {
   const s = schoolSession.school;
   const access = schoolSession.access || {};
   const cols = ["students","staff","schoolClasses","admissionApplications","feePayments","notices","events","libraryBooks"];
+  const countOf = async (n, extra = []) => {
+    const base = collection(db, "schools", s.id, n);
+    const [all, gone] = await Promise.all([getCountFromServer(query(base, ...extra)), getCountFromServer(query(base, ...extra, where("deleted", "==", true)))]);
+    return all.data().count - gone.data().count;
+  };
   const counts = await Promise.all(cols.map(async n => {
-    try { return [n, (await schoolReadCollection(n)).filter(r => !r.deleted).length]; } catch { return [n, 0]; }
+    try { return [n, await countOf(n)]; }
+    catch { try { return [n, (await schoolReadCollection(n)).filter(r => !r.deleted).length]; } catch { return [n, 0]; } }
   }));
   const map = Object.fromEntries(counts);
-  try { const us = (await schoolReadCollection("users")).filter(r => !r.deleted); map.staff = us.filter(u => u.role !== "parent").length; map.parents = us.filter(u => u.role === "parent").length; } catch (e) { map.parents = 0; }
+  try { const [total, parentsOnly] = await Promise.all([countOf("users"), countOf("users", [where("role", "==", "parent")])]); map.parents = parentsOnly; map.staff = total - parentsOnly; }
+  catch (e) { try { const us = (await schoolReadCollection("users")).filter(r => !r.deleted); map.staff = us.filter(u => u.role !== "parent").length; map.parents = us.filter(u => u.role === "parent").length; } catch (e2) { map.parents = 0; } }
   const writable = schoolCanWrite();
   const quick = SCHOOL_WORKSPACES.filter(x => x.collection && !x.readonly).slice(0, 12);
   let recent = [];
   try {
-    recent = (await schoolReadCollection("auditLogs")).slice(0, 8);
+    recent = (await schoolReadCollection("auditLogs", 8)).slice(0, 8);
   } catch { recent = []; }
   // Current academic session/term (activated by the school) — shown automatically, no manual pick required.
   let sessionName = "Not set", termName = "";
@@ -3608,18 +3671,24 @@ function showSchoolRecordForm(item, existing = null) {
       const ref = existing
         ? doc(db, "schools", schoolSession.school.id, item.collection, existing.id)
         : doc(collection(db, "schools", schoolSession.school.id, item.collection));
-      await setDoc(ref, {
+      const optimistic = !["reportCards", "feeStructure", "feeAccounts", "feePayments", "schoolExpenses", "schoolIncome", "resultSheets", "broadsheets", "caMarks", "examMarks", "students", "users"].includes(item.collection);
+      const writePromise = setDoc(ref, {
         ...data,
         schoolId: schoolSession.school.id,
         ...(existing
           ? { updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid }
           : { createdAt: serverTimestamp(), createdBy: auth.currentUser.uid })
       }, { merge: !!existing });
-      await setDoc(doc(collection(db, "schools", schoolSession.school.id, "auditLogs")), {
+      const logPromise = setDoc(doc(collection(db, "schools", schoolSession.school.id, "auditLogs")), {
         action: existing ? "record.update" : "record.create",
         label: (existing ? "Updated " : "Added ") + item.label + " record",
         byUid: auth.currentUser.uid, byEmail: auth.currentUser.email || "", schoolId: schoolSession.school.id, at: serverTimestamp()
       });
+      if (optimistic) {
+        // Show the change at once; the network write continues in the background and any failure is reported and rolled back.
+        schoolCachePatch(item.collection, ref.id, { ...data, schoolId: schoolSession.school.id, deleted: false });
+        Promise.all([writePromise, logPromise]).catch(err => { schoolCacheClear(); toast("Not saved: " + (err && err.message || err), "error"); openSchoolWorkspace(item.id); });
+      } else { await writePromise; await logPromise; }
       if (item.collection === "reportCards") {
         // Sync report-card changes (including withdrawals/drafts) to Parent RTDB.
         if (typeof window.NAFBASEParentSyncSchool !== "function") {
