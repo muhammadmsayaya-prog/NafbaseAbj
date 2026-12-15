@@ -723,7 +723,6 @@ dialog::backdrop{background:#000a}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, reload, sendPasswordResetEmail, sendEmailVerification, updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore, doc, getDoc, setDoc as _setDoc, updateDoc as _updateDoc, serverTimestamp, collection, getDocs, query, orderBy, limit, writeBatch as _writeBatch, where, deleteDoc as _deleteDoc, runTransaction as _runTransaction, arrayUnion, arrayRemove, deleteField, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-import { getDatabase, ref as rtdbRef, set as rtdbSet, get as rtdbGet } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAxFj9PsUHzh3-Fwxphy6TSbYnGGQ7UFHY",
@@ -763,7 +762,6 @@ function schoolCachePatch(name, id, fields) {
     entry.t = Date.now();
   });
 }
-const parentMembershipDb = getDatabase(app);
 // School login uses Firebase Auth only (no Cloud Functions).
 // Optional: deleteSchoolPermanently is handled client-side by the Platform Owner where rules allow.
 
@@ -2323,17 +2321,11 @@ async function renderParentSection(section) {
   let kids = [];
   try { kids = await loadParentChildren(); }
   catch (error) {
-    let hint = "";
-    try {
-      const m = String(parentBaseRTDBPath()).match(/schools\/([^/]+)\/parentPortal\/parents\/([^/]+)/);
-      if (m) {
-        const mem = await parentRTDBRead(`schoolMembers/${m[1]}/${m[2]}`);
-        hint = !mem ? " — Your parent account is not activated on the school database yet. Ask the school to press \"Repair Parent ↔ Admin links\" in Parent Portal, then sign in again."
-          : mem.active !== true ? " — Your parent account is inactive. Please contact the school."
-          : " — Your account is active, but the school has not sent your children's data yet. Ask the school to press Sync in Parent Portal.";
-      }
-    } catch (e) { /* hint only */ }
-    host.replaceChildren(el("div", { class: "school-empty", text: "Could not load this section from Realtime Database: " + (error?.message || error) + hint }));
+    const failText = String((error && (error.code || "")) + " " + (error && error.message || ""));
+    const hint = /permission|denied/i.test(failText)
+      ? " — Your parent account is not active for this school, or you are signed in on another school. Please contact the school."
+      : " — If this keeps happening, ask the school to press \"Repair Parent ↔ Admin links\" in Parent Portal.";
+    host.replaceChildren(el("div", { class: "school-empty", text: "Could not load this section: " + (error?.message || error) + hint }));
     return;
   }
   const child = parentCurrentChild(), a = schoolSession.access || {}, school = schoolSession.school || {};
@@ -8062,7 +8054,7 @@ async function nkSyncLogin(ctx, uid, force) {
       updatedAt: Date.now()
     };
     if (role === "parent") membership.studentIds = Array.isArray(acc && acc.studentIds) ? acc.studentIds : [];
-    await rtdbSet(rtdbRef(parentMembershipDb, "schoolMembers/" + ctx.schoolId + "/" + provisionedAuthUid), membership);
+    // Parent access now comes from the Firestore login record (userLookup); no separate membership record is needed.
     if (role === "parent" && typeof window.NAFBASEParentSyncSchool === "function") {
       try { await window.NAFBASEParentSyncSchool(ctx.schoolId); }
       catch (syncError) {
@@ -8112,14 +8104,7 @@ async function nkHealLogins(ctx, accounts) {
       if (!g && a.deleted) continue;
       const want = a.deleted ? "deleted" : a.status;
       const expectedMemberRole = ({ head: "headteacher", school_admin: "school_admin", admin: "admin" })[a.role] || a.role;
-      let membershipReady = false;
-      if (g && g.authUid) {
-        try {
-          const memberSnap = await rtdbGet(rtdbRef(parentMembershipDb, "schoolMembers/" + ctx.schoolId + "/" + g.authUid));
-          const member = memberSnap.exists() ? memberSnap.val() : null;
-          membershipReady = !!(member && member.role === expectedMemberRole && member.active === (want === "active"));
-        } catch (e) { membershipReady = false; }
-      }
+      const membershipReady = !!(g && g.authUid);
       if (g && g.authEmail && g.secret && g.schoolId === ctx.schoolId && g.role === a.role && g.status === want && membershipReady) continue;
       const r = await nkSyncRetry(ctx, a.uid, false, 2);
       if (r.ok) { fixed++; await nkLogLogin(ctx, "account.login.repair", "Repaired login record", a.uid, a.fullName, "success"); }
@@ -10590,10 +10575,9 @@ buildOverview();
 <script type="module">
 import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import {getFirestore,collection,getDocs,doc,getDoc,writeBatch,arrayUnion,serverTimestamp as nfbServerTs} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {getDatabase,ref,onValue,set,push,get} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+import {getFirestore,collection,getDocs,doc,getDoc,setDoc,onSnapshot,query,where,writeBatch,arrayUnion,serverTimestamp as nfbServerTs} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-const nfbApp=getApp(), nfbAuth=getAuth(nfbApp), nfbDb=getFirestore(nfbApp), nfbRtdb=getDatabase(nfbApp);
+const nfbApp=getApp(), nfbAuth=getAuth(nfbApp), nfbDb=getFirestore(nfbApp), nfbRtdb=null;
 const nfbBootstrapOwnerEmail='mmsayaya03@gmail.com';
 const nfbMenu=[
  ['overview','Dashboard Overview'],['children','My Children'],['performance','Academic Performance'],
@@ -10611,13 +10595,100 @@ const nfbItemIds={
 let nfbUser=null,nfbIsSuperAdmin=false,nfbParentUnsubs=[],nfbAdminUnsubs=[];
 let nfbMenuState={},nfbContentState={};
 
+
+/* ---------- Parent Portal storage on Cloud Firestore (the Realtime Database is no longer used) ----------
+   The code below keeps the old path-style calls (ref/get/set/push/onValue) but stores everything in Firestore:
+     parentPortal/{menu|settings}        school-wide menu switches
+     parentContent/{id}                  notices published to parents
+     parentInbox/{id}                    parent -> school messages and school replies (parentUid field)
+     parentMirror/{uid}__{kind}__{name}  per-parent copy of linked children, results, fees... (json field) */
+const ref=(_db,p)=>({parts:String(p).split('/').filter(Boolean)});
+function nfbResolve(parts){
+ const [root,sid,pp,kind,a,b,c]=parts;
+ if(root!=='schools'||pp!=='parentPortal'||!sid||!kind)throw new Error('Unsupported parent portal path: '+parts.join('/'));
+ const base=['schools',sid];
+ if(kind==='menu'||kind==='settings')return a?{t:'field',path:[...base,'parentPortal',kind],key:a,sid}:{t:'doc',path:[...base,'parentPortal',kind],sid};
+ if(kind==='content')return a?{t:'doc',path:[...base,'parentContent',a],sid,type:'content'}:{t:'coll',coll:[...base,'parentContent'],shape:'byId',sid};
+ if(kind==='inbox'){
+   if(!a)return {t:'coll',coll:[...base,'parentInbox'],shape:'byParent',sid};
+   if(!b)return {t:'query',coll:[...base,'parentInbox'],uid:a,sid};
+   return {t:'doc',path:[...base,'parentInbox',b],sid,type:'inbox',uid:a};
+ }
+ if(kind==='parents'){
+   const uid=a;if(!uid)throw new Error('Parent uid missing');
+   const mc=[...base,'parentMirror'];
+   if(!b)return {t:'mirrorAll',coll:mc,uid,sid};
+   if(b==='children')return {t:'doc',path:[...mc,uid+'__children'],sid,type:'mirror',uid,mkind:'children',name:''};
+   if(!c&&(b==='data'||b==='shared'||b==='meta'))return {t:'mirrorKind',coll:mc,uid,mkind:b,sid};
+   return {t:'doc',path:[...mc,uid+'__'+b+'__'+c],sid,type:'mirror',uid,mkind:b,name:c};
+ }
+ throw new Error('Unsupported parent portal path: '+parts.join('/'));
+}
+const __jsonOf=d=>{try{return JSON.parse(d.json||'{}');}catch(e){return {};}};
+function __assemble(m,snap){
+ if(m.t==='doc'&&m.type==='mirror')return snap.exists()?__jsonOf(snap.data()):null;
+ if(m.t==='doc'||m.t==='field'){const v=snap.exists()?snap.data():null;return m.t==='field'?(v?v[m.key]:null):v;}
+ if(m.t==='coll'&&m.shape==='byId'){const o={};snap.docs.forEach(d=>o[d.id]=d.data());return o;}
+ if(m.t==='coll'&&m.shape==='byParent'){const o={};snap.docs.forEach(d=>{const x=d.data();(o[x.parentUid]=o[x.parentUid]||{})[d.id]=x;});return o;}
+ if(m.t==='query'){const o={};snap.docs.forEach(d=>o[d.id]=d.data());return o;}
+ if(m.t==='mirrorKind'){const o={};snap.docs.forEach(d=>{const x=d.data();if(x.kind===m.mkind)o[x.name]=__jsonOf(x);});return o;}
+ if(m.t==='mirrorAll'){const o={children:{},data:{},shared:{},meta:{}};snap.docs.forEach(d=>{const x=d.data();if(x.kind==='children')o.children=__jsonOf(x);else if(o[x.kind])o[x.kind][x.name]=__jsonOf(x);});return o;}
+ return null;
+}
+const __target=m=>{
+ if(m.t==='doc'||m.t==='field')return doc(nfbDb,...m.path);
+ if(m.t==='coll')return collection(nfbDb,...m.coll);
+ if(m.t==='query')return query(collection(nfbDb,...m.coll),where('parentUid','==',m.uid));
+ return query(collection(nfbDb,...m.coll),where('parentUid','==',m.uid));
+};
+const __snapLike=v=>({val:()=>v,exists:()=>v!=null&&(typeof v!=='object'||Object.keys(v).length>0)});
+async function get(r){
+ const m=nfbResolve(r.parts),t=__target(m),snap=(m.t==='doc'||m.t==='field')?await getDoc(t):await getDocs(t);
+ return __snapLike(__assemble(m,snap));
+}
+function onValue(r,cb,errCb){
+ const m=nfbResolve(r.parts);
+ return onSnapshot(__target(m),snap=>cb(__snapLike(__assemble(m,snap))),err=>{if(errCb)errCb(err);else console.warn('Parent portal listener:',err&&err.message);});
+}
+function push(r){
+ const m=nfbResolve(r.parts);
+ const id=doc(collection(nfbDb,...(m.t==='query'?m.coll:m.t==='coll'?m.coll:['schools',m.sid,'parentContent']))).id;
+ return {parts:[...r.parts,id],key:id};
+}
+// Keep each mirror document well under Firestore's 1 MB limit: drop inline images and trim the oldest rows if needed.
+function __pack(value){
+ const clean=v=>{
+   if(Array.isArray(v))return v.map(clean);
+   if(v&&typeof v==='object'){const o={};Object.keys(v).forEach(k=>{const x=v[k];if(typeof x==='string'&&x.length>20000)return;o[k]=clean(x);});return o;}
+   return v;
+ };
+ let c=clean(value??{}),s=JSON.stringify(c);
+ if(s.length>900000&&c&&typeof c==='object'&&!Array.isArray(c)){
+   const keys=Object.keys(c);
+   while(s.length>900000&&keys.length){delete c[keys.shift()];s=JSON.stringify(c);}
+ }
+ return s;
+}
+async function set(r,value){
+ const m=nfbResolve(r.parts);
+ if(m.t==='field')return setDoc(doc(nfbDb,...m.path),{[m.key]:value},{merge:true});
+ if(m.t==='doc'&&m.type==='mirror')return setDoc(doc(nfbDb,...m.path),{schoolId:m.sid,parentUid:m.uid,kind:m.mkind,name:m.name,json:__pack(value),updatedAt:Date.now()});
+ if(m.t==='doc'&&m.type==='content')return setDoc(doc(nfbDb,...m.path),{...value,schoolId:m.sid});
+ if(m.t==='doc'&&m.type==='inbox')return setDoc(doc(nfbDb,...m.path),{...value,schoolId:m.sid,parentUid:m.uid});
+ if(m.t==='doc')return setDoc(doc(nfbDb,...m.path),{...(value||{}),schoolId:m.sid});
+ throw new Error('Cannot write to '+r.parts.join('/'));
+}
 const nfbPath=(...p)=>ref(nfbRtdb,p.join('/'));
 window.NAFBASEParentRTDB={
  read:async path=>{const snap=await get(nfbPath(...String(path).split('/').filter(Boolean)));return snap.exists()?snap.val():{};}
 };
 async function nfbSyncParentSchoolData(schoolId){
- const membersSnap=await get(nfbPath('schoolMembers',schoolId));
- const members=membersSnap.val()||{};
+ // Active Parent accounts come from Firestore: users (role parent) + accountGate (Firebase sign-in UID).
+ const [uSnap0,gSnap0]=await Promise.all([getDocs(collection(nfbDb,'schools',schoolId,'users')),getDocs(collection(nfbDb,'schools',schoolId,'accountGate'))]);
+ const gateByUid0=new Map(gSnap0.docs.map(d=>[String(d.data().uid||d.id),d.data()]));
+ const members={};
+ uSnap0.docs.forEach(d=>{const u=d.data();if(u.role!=='parent'||u.deleted)return;const key=String(u.uid||d.id),g=gateByUid0.get(key),authUid=g&&g.authUid?String(g.authUid):'';
+   if(!authUid)return;members[authUid]={role:'parent',active:String(u.status||'active')==='active',accountUid:key,studentIds:Array.isArray(u.studentIds)?u.studentIds:[]};});
  let studentsSnap;
  try {
    studentsSnap=await getDocs(collection(nfbDb,'schools',schoolId,'students'));
@@ -10794,7 +10865,7 @@ window.NAFBASEParentSyncSchool=nfbSyncParentSchoolData;
 async function nfbRepairParentLinks(schoolId){
  const rd=async n=>(await getDocs(collection(nfbDb,'schools',schoolId,n))).docs.map(d=>({id:d.id,...d.data()}));
  const [users,gates,students]=await Promise.all([rd('users'),rd('accountGate'),rd('students')]);
- const members=(await get(nfbPath('schoolMembers',schoolId))).val()||{};
+ const members={};
  const parents=users.filter(u=>u.role==='parent'&&!u.deleted);
  const parentIds=new Set(parents.map(p=>String(p.id)));
  const gateByUid=new Map(gates.map(g=>[String(g.uid||g.id),g]));
@@ -10816,9 +10887,6 @@ async function nfbRepairParentLinks(schoolId){
    if(ops>=400)await flush();
    const g=gateByUid.get(pid),authUid=g&&g.authUid?String(g.authUid):'';
    if(!authUid){report.noLogin.push(pid);continue;}
-   const existing=members[authUid];
-   if(existing&&existing.role&&existing.role!=='parent'){report.conflicts.push(pid+' ('+existing.role+')');continue;}
-   await set(ref(nfbRtdb,'schoolMembers/'+schoolId+'/'+authUid),{role:'parent',active:String(p.status||'active')==='active',accountUid:pid,studentIds:[...owned],updatedAt:Date.now()});
    report.membershipsWritten++;
  }
  await flush();
@@ -11073,8 +11141,6 @@ onAuthStateChanged(nfbAuth,async user=>{
    if(!lookup.exists())return;
    const a=lookup.data();
    if(a.role!=='parent'||a.status!=='active'||!a.schoolId)return;
-   const member=await get(nfbPath('schoolMembers',a.schoolId,user.uid));
-   if(!member.exists()||member.val().active!==true||member.val().role!=='parent')return;
    window.__nfbParentSessionActive=true;
    nfbStartParentRealtime(a.schoolId,user.uid);
  }catch(e){console.warn('NAFBASE Parent Portal realtime setup:',e.message);}
