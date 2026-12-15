@@ -2267,7 +2267,17 @@ async function renderParentSection(section) {
   let kids = [];
   try { kids = await loadParentChildren(); }
   catch (error) {
-    host.replaceChildren(el("div", { class: "school-empty", text: "Could not load this section from Realtime Database: " + (error?.message || error) }));
+    let hint = "";
+    try {
+      const m = String(parentBaseRTDBPath()).match(/schools\/([^/]+)\/parentPortal\/parents\/([^/]+)/);
+      if (m) {
+        const mem = await parentRTDBRead(`schoolMembers/${m[1]}/${m[2]}`);
+        hint = !mem ? " — Your parent account is not activated on the school database yet. Ask the school to press \"Repair Parent ↔ Admin links\" in Parent Portal, then sign in again."
+          : mem.active !== true ? " — Your parent account is inactive. Please contact the school."
+          : " — Your account is active, but the school has not sent your children's data yet. Ask the school to press Sync in Parent Portal.";
+      }
+    } catch (e) { /* hint only */ }
+    host.replaceChildren(el("div", { class: "school-empty", text: "Could not load this section from Realtime Database: " + (error?.message || error) + hint }));
     return;
   }
   const child = parentCurrentChild(), a = schoolSession.access || {}, school = schoolSession.school || {};
