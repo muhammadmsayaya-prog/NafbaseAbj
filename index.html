@@ -1173,7 +1173,7 @@ const SCHOOL_MENU = [
   ]},
   { group: "Fees & Payment Management", items: [
     { id: "fee-categories", label: "Fee Categories", collection: "feeCategories", fields: [F("name","Name"),F("description","Description","textarea"),F("status","Status")] },
-    { id: "fee-bank", label: "Bank Account Details", collection: "feeSettings", fields: [F("keyName","Bank / Setting name"),F("value","Account name & number"),F("notes","Notes","textarea")] },
+    { id: "fee-bank", label: "Bank Account Details", collection: "feeSettings", fields: [F("bankName","Bank name"),F("accountName","Account name"),F("accountNumber","Account number"),F("notes","Notes (optional)","textarea")] },
     { id: "fee-structure", label: "Set / Publish Fees by Class", collection: "feeStructure", fields: [F("category","Title / Description of fee"),F("amount","Amount (₦)","number"),F("className","Class"),F("sections","Sections (optional, comma separated; empty = all)"),F("session","Session"),F("term","Term","select:first=First Term|second=Second Term|third=Third Term"),F("note","Extra note","textarea"),F("status","Active (published to students)","select:active=Active|inactive=Inactive")] },
     { id: "fee-announce", label: "Legacy Payment Announcement", collection: "notices", filter: "fees", fields: [F("title","Title"),F("category","Category","select:fees=Fees"),F("audience","Audience","select:everyone=Everyone|parents=Parents|students=Students|staff=Staff"),F("date","Date","date"),F("status","Status","select:draft=Draft|published=Published|archived=Archived"),F("message","Message","textarea")] },
     { id: "fee-verify", label: "Verify Receipts (Pending)", collection: "feePayments", filter: "pending", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("session","Session"),F("term","Term"),F("amount","Amount","number"),F("date","Date","date"),F("method","Method"),F("transactionRef","Reference"),F("status","Status")] },
@@ -2523,6 +2523,83 @@ async function renderParentSection(section) {
     [["Total due",parentMoney(due)],["Total paid",parentMoney(paid)],["Outstanding",parentMoney(Math.max(0,due-paid))]].forEach(([k,v])=>stats.append(el("div",{class:"parent-stat-card"},el("small",{text:k}),el("strong",{text:v}))));
     const root=el("div",{class:"parent-stack"});
     root.append(parentPanel("Fee summary",stats));
+    // ---- School bank details (one-click copy) ----
+    {
+      let banks = [];
+      try { banks = (await parentReadShared("feeSettings", child)).filter(r => !r.deleted).map(r => ({ bank: r.bankName || r.keyName || "", name: r.accountName || "", number: r.accountNumber || r.value || "", notes: r.notes || "" })).filter(r => r.bank || r.number); } catch (e) { banks = []; }
+      const copyText = async (text, btn) => {
+        try { await navigator.clipboard.writeText(text); }
+        catch (e) { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); try { document.execCommand("copy"); } catch (_) { /* ignore */ } t.remove(); }
+        const old = btn.textContent; btn.textContent = "Copied ✓"; setTimeout(() => { btn.textContent = old; }, 1600);
+      };
+      const bankBox = el("div", { class: "parent-stack" });
+      banks.forEach(b => {
+        const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df" });
+        [["Bank Name", b.bank], ["Account Name", b.name], ["Account Number", b.number]].forEach(([label, value]) => {
+          if (!value) return;
+          const btn = el("button", { type: "button", class: "school-btn secondary", text: "Copy", style: "padding:6px 12px" });
+          btn.onclick = () => copyText(value, btn);
+          card.append(el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef3ef" },
+            el("div", null, el("small", { class: "school-muted", text: label }), el("div", null, el("strong", { text: value }))), btn));
+        });
+        if (b.notes) card.append(el("p", { class: "school-muted", text: b.notes }));
+        bankBox.append(card);
+      });
+      root.append(parentPanel("School bank account for fee payment", banks.length ? bankBox : el("div", { class: "school-empty", text: "The school has not published its bank account details yet." }), "Transfer to this account, then upload your proof of payment below."));
+    }
+    // ---- Proof of payment upload (image or PDF) ----
+    {
+      const form = el("div", { class: "parent-stack" }), msg = el("div");
+      const field = (label, node) => el("div", { style: "margin-bottom:12px" }, el("label", { text: label, style: "display:block;font-weight:600;margin-bottom:4px" }), node);
+      const box = "width:100%;padding:11px;border:1px solid #cfdad2;border-radius:8px";
+      const live = accounts.filter(x => !x.deleted);
+      const acctSel = el("select", { style: box });
+      live.forEach(x => acctSel.append(el("option", { value: x.id, text: (x.session || "") + " · " + (x.term || "") + " · Due " + parentMoney(x.totalDue) + " · Paid " + parentMoney(x.totalPaid) })));
+      const amount = el("input", { type: "number", min: "1", step: "0.01", placeholder: "Amount paid (₦)", style: box });
+      const date = el("input", { type: "date", style: box }); date.value = new Date().toISOString().slice(0, 10);
+      const method = el("select", { style: box }); ["Bank transfer", "Cash deposit", "POS", "Mobile money", "Other"].forEach(m => method.append(el("option", { value: m, text: m })));
+      const reference = el("input", { type: "text", placeholder: "Transaction / teller reference", style: box });
+      const note = el("textarea", { placeholder: "Note (optional)", style: box + ";min-height:60px" });
+      const file = el("input", { type: "file", accept: "image/*,application/pdf", style: box });
+      const send = el("button", { type: "button", class: "school-btn", text: "Submit proof of payment" });
+      send.onclick = async () => {
+        msg.replaceChildren();
+        const say = (t, bad) => msg.replaceChildren(el("div", { class: bad ? "school-empty" : "school-note", text: t, style: bad ? "color:#a33" : "color:#1c6b3a" }));
+        try {
+          if (!child) throw new Error("Select a child first.");
+          const acct = live.find(x => x.id === acctSel.value);
+          if (!acct) throw new Error("No fee account exists for this child yet. Please wait for the school to publish the fees.");
+          if (!acct.financialPeriodId) throw new Error("This fee account is not linked to a financial period yet. Please contact the school.");
+          const money = Number(amount.value);
+          if (!(money > 0)) throw new Error("Enter the amount you paid.");
+          if (!date.value) throw new Error("Choose the payment date.");
+          const f = file.files && file.files[0];
+          if (!f) throw new Error("Choose the receipt image or PDF.");
+          let dataUrl, type;
+          if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+            if (f.size > 500000) throw new Error("The PDF is larger than 500 KB. Please send a smaller PDF or a photo of the receipt.");
+            dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("Could not read the PDF.")); r.readAsDataURL(f); });
+            type = "application/pdf";
+          } else if ((f.type || "").startsWith("image/")) { dataUrl = await nfbCompressReceiptImage(f); type = "image/jpeg"; }
+          else throw new Error("Only images or PDF files can be uploaded.");
+          send.disabled = true; send.textContent = "Submitting...";
+          await setDoc(doc(collection(db, "schools", schoolSession.school.id, "feePayments")), {
+            schoolId: schoolSession.school.id, financialPeriodId: acct.financialPeriodId, financialPeriodKey: acct.financialPeriodKey || "",
+            studentId: child.id, studentName: child.fullName || "", admissionNo: child.admissionNo || "", className: child.className || "",
+            parentUid: schoolSession.access.uid, session: acct.session || "", term: acct.term || "", amount: money, date: date.value, method: method.value,
+            transactionRef: reference.value.trim(), notes: note.value.trim(), receiptImageDataUrl: dataUrl, receiptImageName: f.name, receiptImageType: type,
+            receiptImageStorage: "firestore-inline", status: "submitted", approved: false, verified: false, published: false,
+            createdBy: auth.currentUser.uid, createdByRole: "parent", createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deleted: false
+          });
+          amount.value = ""; reference.value = ""; note.value = ""; file.value = "";
+          say("Your proof of payment was sent to the school. It will appear in your payment history once the school verifies it.");
+        } catch (e) { say((e && e.message) || "Could not submit the receipt.", true); }
+        finally { send.disabled = false; send.textContent = "Submit proof of payment"; }
+      };
+      form.append(field("Fee account", acctSel), field("Amount paid (₦)", amount), field("Payment date", date), field("Payment method", method),
+        field("Reference", reference), field("Note", note), field("Receipt (image or PDF)", file), send, msg);
+      root.append(parentPanel("Upload proof of payment", live.length ? form : el("div", { class: "school-empty", text: "No fee account has been created for this child yet." }), "Images are compressed automatically. PDF files must be under 500 KB."));
+    }
     root.append(parentPanel("Fee structure",parentTable([
       {label:"Category",value:r=>r.category},{label:"Term",value:r=>r.term},{label:"Session",value:r=>r.session},{label:"Amount",value:r=>parentMoney(r.amount)}
     ],structures,"No fee structure has been published for this class.")));
@@ -2732,6 +2809,15 @@ async function renderSchoolOverview() {
 let nkShowDel = false;
 // Receipt images are compressed in the browser and stored directly in the
 // Firestore payment document. This works without Firebase Storage or Storage Rules.
+function nfbOpenDataUrl(dataUrl) {
+  try {
+    const [head, body] = String(dataUrl).split(",");
+    const type = (head.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+    const bin = atob(body), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    window.open(URL.createObjectURL(new Blob([bytes], { type })), "_blank");
+  } catch (e) { toast("Could not open this file.", "error"); }
+}
 async function nfbCompressReceiptImage(file, maxChars = 360000) {
   let bitmap;
   try { bitmap = await createImageBitmap(file); }
@@ -2790,7 +2876,7 @@ async function renderAccountantFeeDesk(host, rows) {
     table.append(el("tbody",null,...history.map(r=>el("tr",null,
       el("td",{text:r.date||"—"}),el("td",{text:r.studentName||"—"}),el("td",{text:money(Number(r.amount||0))}),
       el("td",{text:r.approved===true?"Verified":String(r.status||"submitted").toUpperCase()}),
-      el("td",null,(r.receiptImageDataUrl||r.receiptImageUrl)?el("a",{href:r.receiptImageDataUrl||r.receiptImageUrl,target:"_blank",rel:"noopener noreferrer",text:"View image"}):"No image")
+      el("td",null,(r.receiptImageDataUrl||r.receiptImageUrl)?el("a",{href:r.receiptImageUrl||"#",target:"_blank",rel:"noopener noreferrer",text:/pdf/i.test(String(r.receiptImageType||""))?"View PDF":"View image",onclick:ev=>{if(r.receiptImageDataUrl){ev.preventDefault();nfbOpenDataUrl(r.receiptImageDataUrl);}}}):"No image")
     )))); list.append(table);
   } else list.append(el("div",{class:"school-empty",text:"No payment submissions have been recorded yet."}));
   panel.append(el("h3",{style:"margin-top:20px",text:"Recent Payment Submissions"}),list);
@@ -7015,9 +7101,9 @@ const OPS_VIEWS = (() => {
     F("keyName", "Setting", "text", { req: true }), F("value", "Value", "text", { req: true }), F("notes", "Notes", "area")
   ], { name: "keyName", cols: ["keyName", "value", "notes"] });
   def("feeBank", "feeSettings", "Bank account", "Bank Account Details", [
-    F("keyName", "Bank name", "text", { req: true }), F("value", "Account name & number", "text", { req: true, full: true }),
-    F("notes", "Notes", "area")
-  ], { name: "keyName", cols: ["keyName", "value", "notes"] });
+    F("bankName", "Bank name", "text", { req: true }), F("accountName", "Account name", "text", { req: true }),
+    F("accountNumber", "Account number", "text", { req: true }), F("notes", "Notes (optional)", "area")
+  ], { name: "bankName", cols: ["bankName", "accountName", "accountNumber", "notes"] });
   def("feeAnnouncements", "notices", "Payment announcement", "Legacy Payment Announcements", [
     F("title", "Title", "text", { req: true, full: true }), F("category", "Category", "select", { opts: O(["fees"]), req: true }),
     F("audience", "Audience", "select", { opts: O(["everyone", "parents", "students", "staff"]) }), F("date", "Date", "date"),
@@ -7825,7 +7911,7 @@ async function nkRun(ctx, meta, fn) {
         await window.NAFBASEParentSyncSchool(ctx.schoolId);
       } catch (syncError) {
         console.error("School activity saved, but Parent RTDB mirror refresh failed:", syncError);
-        toast("Saved successfully, but Parent Dashboard sync failed. Check Realtime Database Rules and school membership.", "error");
+        toast("Saved successfully, but the Parent Dashboard sync failed. Press \"Repair Parent ↔ Admin links\" in Parent Portal.", "error");
       }
     }
     return result;
@@ -9308,7 +9394,8 @@ async function nkAcademicSetSession(ctx, session, sessions, terms) {
   nkNeed(ctx, "records.manage", "change the current session");
   const meta = { action: "session.current", label: "Set current academic session", type: "academicSessions", id: session.id, name: session.name };
   const mine = terms.filter(t => nkLive(t) && nkTermIn(t, session)).sort(nkByOrder);
-  const pick = mine.find(t => nkStat(t) === "current") || mine.find(t => nkStat(t) !== "closed") || null;
+  // Any session can be made current at any time (also an older one): its current term, else its first open term, else its first term.
+  const pick = mine.find(t => nkStat(t) === "current") || mine.find(t => nkStat(t) !== "closed") || mine[0] || null;
   await nkRun(ctx, meta, async () => {
     const b = writeBatch(db), st = nkStamp(ctx);
     sessions.filter(s => nkLive(s) && s.id !== session.id && nkStat(s) === "current").forEach(s => b.update(nkDoc(ctx, "academicSessions", s.id), { status: "closed", closedAt: serverTimestamp(), ...st }));
@@ -10752,14 +10839,14 @@ async function nfbSyncParentSchoolData(schoolId){
  }
  const deniedNames=new Set();
  const linkedCollections=['caMarks','examMarks','reportCards','resultSheets','broadsheets','studentAttendance','attendanceReports','feeAccounts','feePayments','elearningSubmissions','cbtAttempts','parentMessages','studentDocuments','certificates','transcripts','graduatedStudents','studentPromotions','studentTransfers'];
- const sharedCollections=['gradingSystem','feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
+ const sharedCollections=['gradingSystem','feeSettings','feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
  const fetched={};
  for(const name of [...linkedCollections,...sharedCollections]){
    try{
      const snap=await getDocs(collection(nfbDb,'schools',schoolId,name));
      fetched[name]=snap.docs.map(d=>({id:d.id,...d.data()}));
    } catch(error) {
-     if(['feeAccounts','feePayments','feeStructure'].includes(name)){ deniedNames.add(name); fetched[name]=[]; continue; }
+     if(['feeAccounts','feePayments','feeStructure','feeSettings'].includes(name)){ deniedNames.add(name); fetched[name]=[]; continue; }
      // Fail closed: never replace a valid Parent mirror with empty data just
      // because one Firestore collection read was denied or temporarily failed.
      throw new Error('Parent sync stopped while reading "'+name+'". No Parent mirror was updated. Check Firestore read permission and retry. '+(error?.message||''));
