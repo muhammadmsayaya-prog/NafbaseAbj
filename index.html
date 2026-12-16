@@ -1137,8 +1137,8 @@ const SCHOOL_MENU = [
   ]},
   { group: "Academic", items: [
     { id: "academic-sessions", label: "Academic Sessions", kind: "sessionpanel", tab: "sessions", collection: "academicSessions", fields: [F("name","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
-    { id: "academic-terms", label: "Academic Terms", kind: "academic", tab: "terms", collection: "academicTerms", fields: [F("name","Term"),F("session","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
-    { id: "academic-history", label: "Session History", kind: "academic", tab: "history" },
+    { id: "academic-terms", label: "Academic Terms", kind: "sessionpanel", tab: "terms", collection: "academicTerms", fields: [F("name","Term"),F("session","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
+    { id: "academic-history", label: "Session History", kind: "sessionpanel", tab: "history" },
     { id: "academic-calendar", label: "Academic Calendar", collection: "academicCalendar", fields: [F("title","Title"),F("date","Date","date"),F("endDate","End date","date"),F("category","Category"),F("notes","Notes","textarea")] },
     { id: "academic-promotion", label: "Promotion Settings", collection: "promotionSettings", fields: [F("fromClass","From class"),F("toClass","To class"),F("minAverage","Min average","number"),F("session","Session"),F("notes","Notes","textarea")] }
   ]},
@@ -1525,7 +1525,7 @@ async function tMarks(host) {
               if (raw === "") continue;
               const score = Number(raw);
               if (!(score >= 0) || score > max) throw new Error(type + " score for " + r.s.fullName + " must be between 0 and " + max + ".");
-              const idKey = [sess.id, term.id, type, p.classId, p.subjectId, r.s.id].join("_");
+              const idKey = [sess.id, term.id, type, p.classId, p.subjectId, r.s.id, T.auth()].join("_");
               b.set(doc(T.col(col), old ? old.id : idKey), {
                 schoolId: T.sid(), studentId: r.s.id, studentName: r.s.fullName, admissionNo: r.s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
                 markType: type, caType: type, score, maxScore: max, session: sess.name || "", sessionId: sess.id || "", term: term.name || "", termId: term.id,
@@ -9528,18 +9528,25 @@ async function nkSessionPanel(ctx, host) {
   const save = el("button", { type: "button", class: "btn-sm solid", text: "Save changes", style: "padding:12px 18px;font-weight:700", onclick: guard(async () => {
     nkNeed(ctx, "records.manage", "change the current session and term");
     const s = liveS.find(x => x.id === sSel.value); if (!s) throw new Error("Select a session first.");
-    const t = termsOf(s).find(x => x.id === tSel2.value); if (!t) throw new Error("Select a term first.");
+    const kids = termsOf(s);
+    if (!kids.length) throw new Error("This session has no terms yet. Press Edit terms on it first, then save again.");
+    const t = kids.find(x => x.id === tSel2.value); if (!t) throw new Error("Select a term first.");
     if (closes.value && nextBegins.value && nextBegins.value < closes.value) throw new Error("The next term cannot begin before this term closes.");
-    if (!curS || curS.id !== s.id) await nkAcademicSetSession(ctx, s, sessions, terms);
-    const freshT = (await nkRead(ctx, "academicTerms")).filter(nkLive);
-    if (!curT || curT.id !== t.id || !curS || curS.id !== s.id) await nkAcademicSetTerm(ctx, freshT.find(x => x.id === t.id) || t, s, freshT);
-    const meta = { action: "term.dates", label: "Saved term closing and next term dates", type: "academicState", id: "current", name: s.name + " · " + t.name };
+    const meta = { action: "session.current", label: "Set current session and term", type: "academicState", id: "current", name: s.name + " · " + t.name };
     await nkRun(ctx, meta, async () => {
-      const b = writeBatch(db);
-      b.set(nkPointer(ctx), { schoolId: ctx.schoolId, termCloses: closes.value || "", nextTermBegins: nextBegins.value || "", ...nkStamp(ctx) }, { merge: true });
+      const b = writeBatch(db), st = nkStamp(ctx);
+      liveS.forEach(x => {
+        if (x.id === s.id) b.update(nkDoc(ctx, "academicSessions", x.id), { status: "current", closedAt: deleteField(), ...st });
+        else if (nkStat(x) === "current") b.update(nkDoc(ctx, "academicSessions", x.id), { status: "closed", closedAt: serverTimestamp(), ...st });
+      });
+      liveT.forEach(x => {
+        if (x.id === t.id) b.update(nkDoc(ctx, "academicTerms", x.id), { status: "current", sessionId: s.id, session: s.name, ...st });
+        else if (nkStat(x) === "current") b.update(nkDoc(ctx, "academicTerms", x.id), { status: nkTermIn(x, s) ? "planned" : "closed", ...st });
+      });
+      b.set(nkPointer(ctx), { schoolId: ctx.schoolId, sessionId: s.id, sessionName: s.name, termId: t.id, termName: t.name || "", termCloses: closes.value || "", nextTermBegins: nextBegins.value || "", ...st });
       nkLogInto(b, ctx, meta); await b.commit();
     });
-    toast("Current session and term saved."); reload();
+    toast("Saved. " + s.name + " · " + t.name + " is now the current session and term for the school, teachers, staff and parents."); reload();
   }) });
 
   host.replaceChildren(
@@ -9978,7 +9985,7 @@ async function nkSchoolKind(item) {
   if (item.kind === "classsubjects") return nkClassSubjectsModule(ctx, inner);
   if (item.kind === "subjects") return nkSubjectsManageModule(ctx, inner);
   if (item.kind === "sessionpanel") return nkSessionPanel(ctx, inner);
-  if (item.kind === "academic") return nkAcademicModule(ctx, inner, { tab: item.tab });
+  if (item.kind === "academic") return nkSessionPanel(ctx, inner);
 }
 
 /* =====================================================================
@@ -10610,15 +10617,7 @@ Object.assign(EXTRA, {
   "nk-starter": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkStarterModule(ctx, holder)),
   "nk-arms": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkArmsModule(ctx, holder)),
   "nk-classsubjects": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkClassSubjectsModule(ctx, holder)),
-  "nk-academic": (item, token) => nkOwnerShell(item, token, async (ctx, school, holder) => {
-    if (item.tab === "history") {
-      const top = el("div"), rest = el("div", { style: "margin-top:16px" });
-      holder.replaceChildren(top, rest);
-      await nkSessionPanel(ctx, top);
-      return nkAcademicModule(ctx, rest, { tab: "history" });
-    }
-    return nkSessionPanel(ctx, holder);
-  })
+  "nk-academic": (item, token) => nkOwnerShell(item, token, (ctx, school, holder) => nkSessionPanel(ctx, holder))
 });
 Object.assign(EXTRA, {
   "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin,
