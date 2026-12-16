@@ -1875,7 +1875,19 @@ async function tProfile(host) {
   const phone = tInput({ value: me.phone || "", placeholder: "Phone number", type: "tel", style: st });
   const email = tInput({ value: me.email || "", placeholder: "Email (optional)", type: "email", style: st });
   const msg = el("div");
-  const save = tBtn("Save my details", async () => {
+  const whatsapp = tInput({ value: me.whatsapp || "", placeholder: "WhatsApp number", type: "tel", style: st });
+  const address = tInput({ value: me.address || "", placeholder: "Residential address", style: st });
+  const stateIn = tInput({ value: me.state || "", placeholder: "State", style: st });
+  const lga = tInput({ value: me.lga || "", placeholder: "Local Government Area (LGA)", style: st });
+  let photoData = me.photoDataUrl || "";
+  const photoImg = el("img", { alt: "Profile picture", style: "width:90px;height:90px;border-radius:50%;object-fit:cover;background:#eef3ef" });
+  if (photoData) photoImg.src = photoData;
+  const photoFile = tInput({ type: "file", accept: "image/*", style: st });
+  photoFile.addEventListener("change", async () => {
+    try { if (photoFile.files[0]) { photoData = await nfbCompressReceiptImage(photoFile.files[0], 90000); photoImg.src = photoData; } }
+    catch (e) { msg.replaceChildren(tNote(explain(e), true)); }
+  });
+  const save = tBtn("Submit Changes", async () => {
     try {
       const fn = fullName.value.trim(), g = gender.value, ph = phone.value.trim(), em = email.value.trim().toLowerCase();
       if (fn.length < 2) throw new Error("Enter your full name.");
@@ -1884,6 +1896,7 @@ async function tProfile(host) {
       const ref = doc(db, "schools", T.sid(), "users", T.code());
       await updateDoc(ref, {
         fullName: fn, gender: g, phone: ph || "", email: em || "",
+        whatsapp: whatsapp.value.trim(), address: address.value.trim(), state: stateIn.value.trim(), lga: lga.value.trim(), photoDataUrl: photoData || "",
         updatedAt: serverTimestamp(), updatedBy: T.auth()
       });
       schoolSession.me = null;
@@ -1900,6 +1913,11 @@ async function tProfile(host) {
       el("label", null, el("small", { text: "Gender" }), gender),
       el("label", null, el("small", { text: "Phone" }), phone),
       el("label", null, el("small", { text: "Email" }), email),
+      el("label", null, el("small", { text: "WhatsApp number" }), whatsapp),
+      el("label", null, el("small", { text: "Residential address" }), address),
+      el("label", null, el("small", { text: "State" }), stateIn),
+      el("label", null, el("small", { text: "Local Government Area (LGA)" }), lga),
+      el("div", null, el("small", { text: "Profile picture" }), el("div", null, photoImg), photoFile),
       msg, save
     )
   ));
@@ -2367,7 +2385,38 @@ async function renderParentSection(section) {
      ["Academic session",child?.session],["Gender",child?.gender],["Date of birth",child?.dateOfBirth],["Class teacher",child?.classTeacherName],
      ["Subjects",Array.isArray(child?.subjects) ? child.subjects.join(", ") : child?.subjectNames]].forEach(([k,v]) =>
       info.append(el("div", { class: "parent-info-item" }, el("small", { text: k }), el("strong", { text: v || "Not provided by school" }))));
-    parentSectionShell(section, parentPanel("Student profile", info, "Only children linked to your parent UID are shown."));
+    const content=el("div",{class:"parent-stack"});
+    content.append(parentPanel("Student profile", info, "Only children linked to your parent UID are shown."));
+    if (child) {
+      const box="width:100%;padding:10px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box";
+      const mk=(ph,val,type)=>{const i=el("input",{type:type||"text",placeholder:ph,style:box});i.value=val||"";return i;};
+      const sName=mk("Full name",child.fullName),sDob=mk("Date of birth",child.dateOfBirth,"date"),sAddr=mk("Residential address",child.address),sNat=mk("Nationality",child.nationality);
+      const sGender=el("select",{style:box});["","Male","Female"].forEach(g=>sGender.append(el("option",{value:g,text:g||"— Select —"})));sGender.value=child.gender||"";
+      let photo=child.photoDataUrl||"";
+      const img=el("img",{alt:"Student picture",style:"width:90px;height:90px;border-radius:50%;object-fit:cover;background:#eef3ef"});if(photo)img.src=photo;
+      const pf=el("input",{type:"file",accept:"image/*",style:box}),msg=el("div");
+      pf.addEventListener("change",async()=>{try{if(pf.files[0]){photo=await nfbCompressReceiptImage(pf.files[0],90000);img.src=photo;}}catch(e){msg.replaceChildren(el("div",{class:"school-empty",text:(e&&e.message)||"Could not read the picture."}));}});
+      const lab=(t,n)=>el("label",{style:"display:block;margin-bottom:10px"},el("small",{text:t}),n);
+      const ro=el("div",{class:"parent-info-grid"});
+      [["Student ID",child.id],["Registered school",school.name],["Current class",child.className],["Academic session",child.session],["Student status",child.status||"active"]].forEach(([k,v])=>
+        ro.append(el("div",{class:"parent-info-item"},el("small",{text:k}),el("strong",{text:v||"Not provided by school"}))));
+      const submit=el("button",{type:"button",class:"school-btn",text:"Submit Changes"});
+      submit.onclick=async()=>{
+        try{
+          const fn=sName.value.trim();if(fn.length<2)throw new Error("Enter the student's full name.");
+          const data={fullName:fn,gender:sGender.value,dateOfBirth:sDob.value,address:sAddr.value.trim(),nationality:sNat.value.trim(),photoDataUrl:photo||""};
+          submit.disabled=true;submit.textContent="Submitting...";
+          await updateDoc(doc(db,"schools",schoolSession.school.id,"students",child.id),{...data,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid});
+          Object.assign(child,data);
+          msg.replaceChildren(el("div",{class:"school-note",text:"The student's profile was updated.",style:"color:#1c6b3a"}));toast("Student profile updated.");
+        }catch(e){msg.replaceChildren(el("div",{class:"school-empty",text:(e&&e.message)||"Could not update the student profile.",style:"color:#a33"}));toast((e&&e.message)||"Could not update the student profile.","error");}
+        finally{submit.disabled=false;submit.textContent="Submit Changes";}
+      };
+      content.append(parentPanel("Fixed information",ro,"Set by the school; cannot be edited."));
+      content.append(parentPanel("Edit student profile",el("div",null,lab("Full name",sName),lab("Gender",sGender),lab("Date of birth",sDob),lab("Residential address",sAddr),lab("Nationality",sNat),
+        el("div",{style:"margin-bottom:10px"},el("small",{text:"Profile picture"}),el("div",null,img),pf),msg,submit),"You can update only children linked to your own sponsor account."));
+    }
+    parentSectionShell(section, content);
     return;
   }
   if (section === "performance") {
@@ -2732,13 +2781,36 @@ async function renderParentSection(section) {
     parentSectionShell(section,root); return;
   }
   if (section === "account") {
-    const info=el("div",{class:"parent-info-grid"});
-    [["Full name",a.fullName || a.displayName],["UID",a.uid],["Email",schoolSession.user?.email || a.email],
-     ["Phone",a.phone],["Relationship",a.relationship],["Address",a.address],["Account status",a.status],
-     ["School",school.name],["Linked children",String(kids.length)]].forEach(([k,v])=>
-      info.append(el("div",{class:"parent-info-item"},el("small",{text:k}),el("strong",{text:v||"Not provided"}))));
     const root=el("div",{class:"parent-stack"});
-    root.append(parentPanel("Parent account details",info, "For corrections to your personal details or linked children, contact the school administrator."));
+    const fmtDate=v=>v&&v.toDate?v.toDate().toLocaleDateString():(v&&v.seconds?new Date(v.seconds*1000).toLocaleDateString():(v||""));
+    const info=el("div",{class:"parent-info-grid"});
+    [["Sponsor ID",a.uid],["Registered school",school.name],["Account status",a.status],["Registration date",fmtDate(a.createdAt)],["Linked children",String(kids.length)]].forEach(([k,v])=>
+      info.append(el("div",{class:"parent-info-item"},el("small",{text:k}),el("strong",{text:v||"Not available"}))));
+    root.append(parentPanel("Account information",info,"These details are set by the school and cannot be edited."));
+    const box="width:100%;padding:10px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box";
+    const mk=(ph,val,type)=>{const i=el("input",{type:type||"text",placeholder:ph,style:box});i.value=val||"";return i;};
+    const fName=mk("Full name",a.fullName||a.displayName),fPhone=mk("Phone number",a.phone,"tel"),fWa=mk("WhatsApp number",a.whatsapp,"tel"),
+      fMail=mk("Email address",a.email||schoolSession.user?.email,"email"),fAddr=mk("Residential address",a.address),fState=mk("State",a.state),
+      fLga=mk("Local Government Area (LGA)",a.lga),fJob=mk("Occupation (optional)",a.occupation);
+    let photo=a.photoDataUrl||"";
+    const img=el("img",{alt:"Profile picture",style:"width:90px;height:90px;border-radius:50%;object-fit:cover;background:#eef3ef"});if(photo)img.src=photo;
+    const pf=el("input",{type:"file",accept:"image/*",style:box}),msg=el("div");
+    pf.addEventListener("change",async()=>{try{if(pf.files[0]){photo=await nfbCompressReceiptImage(pf.files[0],90000);img.src=photo;}}catch(e){msg.replaceChildren(el("div",{class:"school-empty",text:(e&&e.message)||"Could not read the picture."}));}});
+    const lab=(t,n)=>el("label",{style:"display:block;margin-bottom:10px"},el("small",{text:t}),n);
+    const submit=el("button",{type:"button",class:"school-btn",text:"Submit Changes"});
+    submit.onclick=async()=>{
+      try{
+        const fn=fName.value.trim();if(fn.length<2)throw new Error("Enter your full name.");
+        const data={fullName:fn,phone:fPhone.value.trim(),whatsapp:fWa.value.trim(),email:fMail.value.trim().toLowerCase(),address:fAddr.value.trim(),state:fState.value.trim(),lga:fLga.value.trim(),occupation:fJob.value.trim(),photoDataUrl:photo||""};
+        submit.disabled=true;submit.textContent="Submitting...";
+        await updateDoc(doc(db,"schools",schoolSession.school.id,"users",a.uid),{...data,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid});
+        Object.assign(a,data);
+        msg.replaceChildren(el("div",{class:"school-note",text:"Your profile was updated.",style:"color:#1c6b3a"}));toast("Profile updated.");
+      }catch(e){msg.replaceChildren(el("div",{class:"school-empty",text:(e&&e.message)||"Could not update your profile.",style:"color:#a33"}));toast((e&&e.message)||"Could not update your profile.","error");}
+      finally{submit.disabled=false;submit.textContent="Submit Changes";}
+    };
+    root.append(parentPanel("My profile",el("div",null,lab("Full name",fName),lab("Phone number",fPhone),lab("WhatsApp number",fWa),lab("Email address",fMail),lab("Residential address",fAddr),
+      lab("State",fState),lab("Local Government Area (LGA)",fLga),lab("Occupation (optional)",fJob),el("div",{style:"margin-bottom:10px"},el("small",{text:"Profile picture"}),el("div",null,img),pf),msg,submit)));
     const logout=el("button",{class:"school-btn danger",type:"button",text:"Logout"});
     logout.onclick=()=>$("schoolLogoutBtn").click();
     root.append(parentPanel("Secure session",el("div",{class:"parent-actions"},logout)));
@@ -10809,7 +10881,11 @@ async function nfbSyncParentSchoolData(schoolId){
    session:st.session||st.sessionName||'',
    gender:st.gender||'',
    dateOfBirth:st.dateOfBirth||st.dob||'',
-   classTeacherName:st.classTeacherName||''
+   classTeacherName:st.classTeacherName||'',
+   address:st.address||'',
+   nationality:st.nationality||'',
+   photoDataUrl:st.photoDataUrl||'',
+   status:st.status||'active'
  });
  students.forEach(st=>{
    const linkedKeys=[st.parentUid,st.guardianUid].map(v=>String(v||'')).filter(Boolean);
