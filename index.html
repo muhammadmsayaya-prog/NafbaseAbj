@@ -685,7 +685,7 @@ dialog::backdrop{background:#000a}
 /* ---------- Add to Home screen ---------- */
 (() => {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js?v=20261213-session-panel", { updateViaCache: "none" }).then(reg => {
+    navigator.serviceWorker.register("sw.js?v=20261216-clean", { updateViaCache: "none" }).then(reg => {
       try { reg.update(); } catch (e) {}
       if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
     }).catch(() => {});
@@ -2165,7 +2165,7 @@ function parentCurrentChild() {
 }
 async function parentRTDBRead(path) {
   if (!window.NAFBASEParentRTDB || typeof window.NAFBASEParentRTDB.read !== "function") {
-    throw new Error("Parent Realtime Database connection is not ready.");
+    throw new Error("The Parent Portal connection is not ready.");
   }
   return window.NAFBASEParentRTDB.read(path);
 }
@@ -3770,7 +3770,7 @@ function showSchoolRecordForm(item, existing = null) {
       if (item.collection === "reportCards") {
         // Sync report-card changes (including withdrawals/drafts) to Parent RTDB.
         if (typeof window.NAFBASEParentSyncSchool !== "function") {
-          throw new Error("Report card was saved, but Parent Realtime Database sync is not available. Reload the portal and sync again.");
+          throw new Error("Report card was saved, but Parent Portal sync is not available. Reload the portal and sync again.");
         }
         await window.NAFBASEParentSyncSchool(schoolSession.school.id);
       }
@@ -7897,7 +7897,7 @@ async function nkRun(ctx, meta, fn) {
     // parent-visible school activity is saved, refresh its RTDB mirror so
     // Parent/Sponsor dashboards receive the same published data.
     const parentMirrorCollections = new Set([
-      "students", "student", "schoolMembers", "academicSessions", "academicTerms", "academicState",
+      "students", "student", "academicSessions", "academicTerms", "academicState",
       "caMarks", "examMarks", "reportCards", "resultSheets", "broadsheets", "transcripts",
       "studentAttendance", "attendanceReports", "feeAccounts", "feePayments", "feeStructure",
       "elearningAssignments", "elearningSubmissions", "learningMaterials", "cbtPractice",
@@ -7910,7 +7910,7 @@ async function nkRun(ctx, meta, fn) {
       try {
         await window.NAFBASEParentSyncSchool(ctx.schoolId);
       } catch (syncError) {
-        console.error("School activity saved, but Parent RTDB mirror refresh failed:", syncError);
+        console.error("School activity saved, but Parent Portal mirror refresh failed:", syncError);
         toast("Saved successfully, but the Parent Dashboard sync failed. Press \"Repair Parent ↔ Admin links\" in Parent Portal.", "error");
       }
     }
@@ -10783,7 +10783,7 @@ async function nfbSyncParentSchoolData(schoolId){
    throw new Error('Parent sync stopped: cannot read the school student records. Check the staff Firestore permission for schools/{schoolId}/students. '+(error?.message||''));
  }
  const students=studentsSnap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.deleted);
- // Only active Parent accounts in schoolMembers are eligible for a Parent mirror.
+ // Only active Parent accounts (users + accountGate) are eligible for a Parent mirror.
  // A stale parentUid on a student record must never create or receive a Parent account.
  const activeParentEntries=Object.entries(members)
    .filter(([,m])=>m&&m.role==='parent'&&m.active===true);
@@ -10947,7 +10947,7 @@ async function nfbSyncParentSchoolData(schoolId){
 window.NAFBASEParentSyncSchool=nfbSyncParentSchoolData;
 /* Audits and repairs every Parent <-> Admin link of one school, then refreshes the Parent mirror.
    1. Student.parentUid  <->  Parent account studentIds (both directions, never overwriting a link that belongs to someone else)
-   2. Parent account -> Realtime Database membership (role, active, accountUid, studentIds) under the parent's sign-in UID
+   2. Parent account -> sign-in record check (login UID present)
    3. Reports parents without a login and students linked to an account that does not exist. */
 async function nfbRepairParentLinks(schoolId){
  const rd=async n=>(await getDocs(collection(nfbDb,'schools',schoolId,n))).docs.map(d=>({id:d.id,...d.data()}));
@@ -11101,7 +11101,7 @@ window.NAFBASERenderParentPortalAdmin=async function(host,item,token){
  host.replaceChildren();
  const wrap=document.createElement('div');
  const intro=document.createElement('p');intro.className='empty';
- intro.textContent='Choose a school. Each Parent Dashboard command is listed on its own row. Changes are saved in Firebase Realtime Database and take effect immediately.';
+ intro.textContent='Choose a school. Each Parent Dashboard command is listed on its own row. Changes are saved in the Cloud Firestore database and take effect immediately.';
  const schoolSelect=document.createElement('select');schoolSelect.setAttribute('aria-label','Select school');
  schoolSelect.innerHTML='<option value="">Loading schools...</option>';
  const status=document.createElement('p');status.dataset.nfbStatus='';status.setAttribute('role','status');
@@ -11111,7 +11111,7 @@ window.NAFBASERenderParentPortalAdmin=async function(host,item,token){
  const titleInput=document.createElement('input');titleInput.placeholder='Announcement title';
  const bodyInput=document.createElement('textarea');bodyInput.placeholder='Write announcement for parents';bodyInput.rows=4;
  const publish=document.createElement('button');publish.type='button';publish.textContent='Publish announcement';
- const syncBtn=document.createElement('button');syncBtn.type='button';syncBtn.textContent='Sync existing parent data to Realtime Database';
+ const syncBtn=document.createElement('button');syncBtn.type='button';syncBtn.textContent='Sync existing parent data to Parent Portal';
  const liveBlock=document.createElement('section');liveBlock.className='nfb-admin-control-block';
  const liveTitle=document.createElement('h3');liveTitle.textContent='Published real-time parent announcements';
  const liveList=document.createElement('div');
@@ -11187,7 +11187,7 @@ window.NAFBASERenderParentPortalAdmin=async function(host,item,token){
  };
  syncBtn.onclick=async()=>{
    if(!currentSchool){status.textContent='Choose a school first.';return;}
-   syncBtn.disabled=true;status.textContent='Syncing existing parent-linked records into Realtime Database...';
+   syncBtn.disabled=true;status.textContent='Syncing existing parent-linked records into the Parent Portal...';
    try{const result=await nfbSyncParentSchoolData(currentSchool);status.textContent=`Sync complete: ${result.parents} parent accounts, ${result.students} students. Parent dashboards now read this data from Realtime Database.`;}
    catch(e){status.textContent='Sync failed: '+e.message;}
    finally{syncBtn.disabled=false;}
