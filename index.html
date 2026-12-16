@@ -961,6 +961,52 @@ async function rejectSession(text) {
   pendingNotice = text;
   await signOut(auth);
 }
+/* ---------- 24-hour purge of deleted records (runs while the Platform Owner is signed in) ---------- */
+const NK_PURGE_AFTER = 24 * 60 * 60 * 1000;
+const NK_PURGE_COLS = "academicCalendar academicSessions academicState academicTerms activityLogs admissionApplications admissionEnquiries admissionHistory alumni alumniActivities attendanceReports behaviour bookIssues broadsheets buildings caMarks cases cbtAttempts cbtExams cbtPractice cbtQuestions certificates classArms classLists classSubjects classTeachers classTimetables competitions counselling elearningAssignments elearningSubmissions events examMarks examSetup examTimetables excursions feeAccounts feeCategories feePayments feeReceiptCounters feeSettings feeStructure financeAdjustmentRequests financeReconciliations financeReports financialAdjustmentLedger financialClosings financialPeriods gradingSystem graduatedStudents inventory learningMaterials learningProgress libraryBooks libraryMembers libraryReports maintenance marksVerification memberProfiles noticeBoard notices parentMessages promotionSettings reportCards resultSettings resultSheets resultStats savedFinancialReports savedReports schoolBranches schoolBranding schoolClasses schoolDocuments schoolExpenses schoolIncome schoolInfo schoolSections schoolSettings sports staffAttendance staffBankDetails staffDocuments staffIdCards staffMessages staffOutbox staffRecords stock stockMovements studentAttendance studentDocuments studentIdCards studentPromotions studentSuspensions studentTransfers students subjectTeachers subjects teacherAssignments teacherTimetables timetablePeriods transcripts transportDrivers transportFees transportRegistrations transportRoutes transportVehicles users warnings welfare".split(" ");
+let nkPurgeBusy = false;
+async function nkPurgeExpired() {
+  const user = auth.currentUser;
+  if (!user || nkPurgeBusy) return;
+  nkPurgeBusy = true;
+  try {
+    let owner = user.emailVerified && String(user.email || "").toLowerCase() === "mmsayaya03@gmail.com";
+    if (!owner) {
+      const a = await getDoc(doc(db, "platformAdmins", user.uid)).catch(() => null);
+      const d = a && a.exists() ? a.data() : null;
+      owner = !!d && ["super_admin", "platform_admin"].includes(d.role) && (d.active === true || d.status === "active");
+    }
+    if (!owner) return;
+    const expired = r => r.deletedAt && r.deletedAt.toMillis && Date.now() - r.deletedAt.toMillis() >= NK_PURGE_AFTER;
+    const remove = ref => deleteDoc(ref).then(() => true, e => { console.warn("Purge skipped", ref.path, e.code || e); return false; });
+    for (const school of (await getDocs(collection(db, "schools"))).docs) {
+      const sid = school.id;
+      let removed = 0;
+      for (const name of [...NK_PURGE_COLS, "deletedRecords"]) {
+        try {
+          const col = collection(db, "schools", sid, name);
+          const snap = await getDocs(name === "deletedRecords" ? col : query(col, where("deleted", "==", true)));
+          for (const d of snap.docs) {
+            if (!expired(d.data()) || !(await remove(d.ref))) continue;
+            removed++;
+            if (name !== "users") continue;
+            const gRef = doc(db, "schools", sid, "accountGate", d.id);
+            const g = await getDoc(gRef).catch(() => null);
+            if (g && g.exists()) {
+              if (g.data().authEmail) await remove(doc(db, "userLookup", g.data().authEmail));
+              await remove(gRef);
+            }
+          }
+        } catch (e) { console.warn("Purge could not read", sid, name, e.code || e); }
+      }
+      if (removed && typeof window.NAFBASEParentSyncSchool === "function") await window.NAFBASEParentSyncSchool(sid).catch(e => console.warn(e));
+    }
+  } catch (e) { console.warn("Purge failed", e); }
+  finally { nkPurgeBusy = false; }
+}
+onAuthStateChanged(auth, u => { if (u) setTimeout(nkPurgeExpired, 5000); });
+setInterval(nkPurgeExpired, 60 * 60 * 1000);
+
 onAuthStateChanged(auth, async user => {
   if (!user) {
     if (pendingNotice) { showPage(loginPage); showMessage($("loginMessage"), pendingNotice, "error"); pendingNotice = ""; }
@@ -8416,10 +8462,10 @@ async function nkDeleteAccountFlow(ctx, acc, accounts, after) {
     if (!(await nkAsk("Delete parent account", node, "Move students & delete", true))) return;
     reassignTo = others.find(a => a.uid === sel.value);
   } else {
-    const node = nkIdentity(who, [label, "The account will be removed from normal lists. You can restore it later and the UID is kept."]);
+    const node = nkIdentity(who, [label, "The account will be removed from normal lists. You can restore it within 24 hours; after that it is permanently purged. The UID is never reused."]);
     if (!(await nkAsk("Delete account?", node, "Delete (recoverable)", true))) return;
   }
-  await nkSoftDeleteAccount(ctx, acc, reassignTo); toast("Account deleted. It can be restored from the deleted list."); after();
+  await nkSoftDeleteAccount(ctx, acc, reassignTo); toast("Account deleted. It can be restored within 24 hours."); after();
 }
 async function nkPermanentAccountFlow(ctx, acc, after) {
   if (!acc.deleted) throw new Error("Delete the account first, then delete it permanently.");
@@ -10083,7 +10129,7 @@ async function nkResultsReviewModule(ctx, host) {
   const termsOf = sid => liveT.filter(t => t.sessionId === sid || t.session === ((liveS.find(s => s.id === sid) || {}).name));
   const curT = curS ? (termsOf(curS.id).find(t => String(t.status || "").toLowerCase() === "current") || termsOf(curS.id)[0]) : null;
   let sessionId = curS ? curS.id : "", termId = curT ? curT.id : "";
-  let classId = liveC[0] ? liveC[0].id : "", className = liveC[0] ? (liveC[0].name || "") : "";
+  let classId = "", className = ""; // "" = All classes
   let loaded = { ca: caMarks, exam: examMarks, reports: reportCards, sheets: resultSheets, broadsheets };
   const msg = el("div"), tableHost = el("div"), reportHost = el("div"), outputHost = el("div"), banner = el("div", { class: "nk-banner" });
   // Refresh the Parent RTDB mirror when the Platform Owner opens Results Review.
@@ -10135,7 +10181,7 @@ async function nkResultsReviewModule(ctx, host) {
     banner.replaceChildren(
       el("div", null, el("small", { text: "Session" }), el("strong", { text: sName || "Not selected" })),
       el("div", null, el("small", { text: "Term" }), el("strong", { text: tName || "Not selected" })),
-      el("div", null, el("small", { text: "Class" }), el("strong", { text: cName || "Not selected" })),
+      el("div", null, el("small", { text: "Class" }), el("strong", { text: cName || "All classes" })),
       el("div", null, el("small", { text: "Marks" }), el("strong", { text: String(ca.length + exam.length) })),
       el("div", null, el("small", { text: "Report cards" }), el("strong", { text: String(reports.length) })),
       el("div", null, el("small", { text: "Result sheets" }), el("strong", { text: String(sheets.length) })),
@@ -10148,7 +10194,7 @@ async function nkResultsReviewModule(ctx, host) {
       statusBadge(markStatus(m))
     ] }));
     addMarkRows(ca, "CA"); addMarkRows(exam, "Exam");
-    if (!sessionId || !termId || !classId) tableHost.replaceChildren(el("div", { class: "nk-msg", text: "Select session, term and class, then press View records." }));
+    if (!sessionId || !termId) tableHost.replaceChildren(el("div", { class: "nk-msg", text: "Select session, term and class, then press View records." }));
     else tableHost.replaceChildren(
       el("p", { class: "nk-note", text: "Marks review for " + (sName || "—") + " · " + (tName || "—") + " · " + (cName || "—") + "." }),
       nkTable(["Student", "Subject", "Type", "Score", "Status"], rows, "No CA or examination marks found for this selection.")
@@ -10297,24 +10343,26 @@ async function nkResultsReviewModule(ctx, host) {
   };
   async function applyReportStatus(action) {
     nkMsg(msg, "");
-    if (!sessionId || !termId || !classId) throw new Error("Select session, term and class first.");
-    const targets = (loaded.reports || []).filter(recordMatchesSelection);
-    if (!targets.length) throw new Error("No report cards found for the selected session, term and class.");
-    if (action === "approve") {
-      const notSubmitted = targets.filter(r => !["submitted", "ready", "approved"].includes(String(r.status || "").toLowerCase()) && r.approved !== true);
-      if (notSubmitted.length) throw new Error("Approval stopped: " + notSubmitted.length + " report card(s) are still draft. The school must submit them for review first.");
-    }
+    if (!sessionId || !termId) throw new Error("Select session and term first.");
+    // Skip report cards whose student has been deleted or purged.
+    const adm = x => String(x.admissionNo || x.admissionNumber || "").trim().toLowerCase();
+    const orphaned = r => {
+      const same = st => (r.studentId && String(st.id) === String(r.studentId)) || (adm(r) && adm(st) === adm(r));
+      if (students.filter(nkLive).some(same)) return false;
+      return !!r.studentId || students.some(st => st.deleted && same(st));
+    };
+    let targets = (loaded.reports || []).filter(recordMatchesSelection).filter(r => !orphaned(r));
+    // Approving must not withdraw report cards that are already published.
+    if (action === "approve") targets = targets.filter(r => reportStatus(r) !== "published");
+    if (!targets.length) throw new Error("No eligible report cards found for this selection.");
     if (action === "publish") {
       const notApproved = targets.filter(r => !["ready", "approved", "issued", "published"].includes(String(r.status || "").toLowerCase()) && r.approved !== true && r.published !== true);
       if (notApproved.length) throw new Error("Publishing stopped: " + notApproved.length + " report card(s) are still draft or unapproved. Approve the report cards first.");
     }
-    for (const report of targets.filter(r => r.generated === true && r.resultSheetId)) {
+    for (const report of targets.filter(r => action === "publish" && r.generated === true && r.resultSheetId)) {
       const sourceSheet = (loaded.sheets || []).find(sheet => String(sheet.id) === String(report.resultSheetId));
       if (!sourceSheet) throw new Error("The generated Report Card for " + (report.studentName || "a student") + " has no matching Result Sheet in this review. Reload records and verify the linked Result Sheet.");
       const sourceStatus = String(sourceSheet.status || "").toLowerCase();
-      if (action === "approve" && !(sourceSheet.approved === true || ["approved","published","issued"].includes(sourceStatus))) {
-        throw new Error("Approve the linked Result Sheet for " + (report.studentName || "this student") + " before approving the Report Card.");
-      }
       if (action === "publish" && !(sourceSheet.published === true || ["published","issued"].includes(sourceStatus))) {
         throw new Error("Publish the linked Result Sheet for " + (report.studentName || "this student") + " before publishing the Report Card.");
       }
@@ -10325,11 +10373,12 @@ async function nkResultsReviewModule(ctx, host) {
       : { status: "draft", approved: false, published: false };
     const label = action === "approve" ? "Approved report cards" : action === "publish" ? "Published report cards" : "Returned report cards for correction";
     const { sName, tName, cName } = selectionNames();
-    const meta = { action: "reportCards." + action, label: label + " · " + sName + " · " + tName + " · " + cName,
-      type: "reportCards", name: cName + " (" + targets.length + " report card(s))" };
+    const meta = { action: "reportCards." + action, label: label + " · " + sName + " · " + tName + " · " + (cName || "All classes"),
+      type: "reportCards", name: (cName || "All classes") + " (" + targets.length + " report card(s))" };
     await nkRun(ctx, meta, async () => {
-      const b = writeBatch(db), stamp = nkStamp(ctx);
-      linked.forEach(({ report, student }) => {
+      const stamp = nkStamp(ctx);
+      let b = writeBatch(db), n = 0;
+      for (const { report, student } of linked) {
         const data = { ...patch, studentId: student.id,
           studentName: report.studentName || student.fullName || student.studentName || student.name || "",
           admissionNo: report.admissionNo || student.admissionNo || student.admissionNumber || "",
@@ -10342,7 +10391,8 @@ async function nkResultsReviewModule(ctx, host) {
         if (action === "publish") data.publishedAt = serverTimestamp();
         if (action === "return") data.returnedAt = serverTimestamp();
         b.update(nkDoc(ctx, "reportCards", report.id), data);
-      });
+        if (++n % 400 === 0) { await b.commit(); b = writeBatch(db); }
+      }
       nkLogInto(b, ctx, meta); await b.commit();
     });
     toast(label + " (" + targets.length + " record(s)).");
@@ -10350,7 +10400,7 @@ async function nkResultsReviewModule(ctx, host) {
   }
   const act = fn => async () => { try { await fn(); } catch (error) { nkMsg(msg, explain(error)); toast(explain(error), "error"); } };
   const sessSel = nkSelect("rs", liveS.map(x => [x.id, x.name + (String(x.status).toLowerCase() === "current" ? " (current)" : "")]), sessionId);
-  const termSel = nkSelect("rt", [], termId), classSel = nkSelect("rc", liveC.map(x => [x.id, x.name || x.id]), classId);
+  const termSel = nkSelect("rt", [], termId), classSel = nkSelect("rc", [["", "All classes"], ...liveC.map(x => [x.id, x.name || x.id])], classId);
   function fillTerms() {
     const list = sessionId ? termsOf(sessionId) : [];
     termSel.replaceChildren();
@@ -10380,7 +10430,7 @@ async function nkResultsReviewModule(ctx, host) {
     ),
     el("h4", { style: "margin:18px 0 8px", text: "CA & Examination Marks" }), tableHost,
     el("div", { class: "nk-bar", style: "margin-top:16px" },
-      nkBtn("Approve report cards", act(async () => { if (await nkAsk("Approve report cards?", "Approve the linked report cards for the selected session, term and class?", "Approve", false)) await applyReportStatus("approve"); }), "sec"),
+      nkBtn("Approve report cards", act(async () => { if (await nkAsk("Approve report cards?", "Approve the report cards for the selected session, term and class selection?", "Approve", false)) await applyReportStatus("approve"); }), "sec"),
       nkBtn("Publish approved report cards", act(async () => { if (await nkAsk("Publish report cards?", "Only approved report cards with a verified student link will be issued to Parents.", "Publish", false)) await applyReportStatus("publish"); })),
       nkBtn("Return report cards", act(async () => { if (await nkAsk("Return report cards?", "Return the selected report cards to draft for correction.", "Return", true)) await applyReportStatus("return"); }), "sec")
     ),
