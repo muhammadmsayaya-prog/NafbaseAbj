@@ -744,11 +744,57 @@ catch (persistError) { db = getFirestore(app); }
 const __schoolCache = new Map(), __schoolInflight = new Map(); let __cacheEpoch = 0;
 const schoolCacheClear = () => { __schoolCache.clear(); __schoolInflight.clear(); __cacheEpoch++; };
 window.NAFBASEClearReadCache = schoolCacheClear;
-const setDoc = (...a) => _setDoc(...a).finally(schoolCacheClear);
-const updateDoc = (...a) => _updateDoc(...a).finally(schoolCacheClear);
-const deleteDoc = (...a) => _deleteDoc(...a).finally(schoolCacheClear);
-const runTransaction = (...a) => _runTransaction(...a).finally(schoolCacheClear);
-const writeBatch = d => { const b = _writeBatch(d); const c = b.commit.bind(b); b.commit = () => c().finally(schoolCacheClear); return b; };
+// ---- Parent mirror auto-sync: any change an administrator saves to data a Parent can see refreshes the Parent Portal by itself ----
+const NFB_PARENT_SYNC_COLLECTIONS = new Set(["students", "users", "academicSessions", "academicTerms", "academicState", "schoolClasses", "classArms", "subjects", "classSubjects", "teacherAssignments",
+  "caMarks", "examMarks", "reportCards", "resultSheets", "broadsheets", "studentAttendance", "attendanceReports", "feeAccounts", "feePayments", "elearningSubmissions", "cbtAttempts", "parentMessages",
+  "studentDocuments", "certificates", "transcripts", "graduatedStudents", "studentPromotions", "studentTransfers", "gradingSystem", "affectiveDomain", "feeSettings", "feeStructure",
+  "elearningAssignments", "learningMaterials", "cbtPractice", "cbtExams", "classTimetables", "examTimetables", "academicCalendar", "notices", "noticeBoard"]);
+const __parentSyncPending = new Map(); let __parentSyncTimer = null; const __loginSynced = new Set();
+const __syncRoles = ["head", "school_proprietor", "headteacher", "school_admin", "admin"];
+function nfbCanSyncParents(sid) {
+  if (typeof currentOwner !== "undefined" && currentOwner) return true;
+  const a = schoolSession && schoolSession.access;
+  return !!(a && schoolSession.school && schoolSession.school.id === sid && __syncRoles.includes(a.role));
+}
+function nfbNoteWrite(ref) {
+  try {
+    const m = String((ref && ref.path) || "").match(/^schools\/([^/]+)\/([^/]+)\//);
+    if (!m || !NFB_PARENT_SYNC_COLLECTIONS.has(m[2])) return;
+    const set = __parentSyncPending.get(m[1]) || new Set(); set.add(m[2]); __parentSyncPending.set(m[1], set);
+    clearTimeout(__parentSyncTimer); __parentSyncTimer = setTimeout(nfbRunParentSync, 2500);
+  } catch (e) { /* never block a save */ }
+}
+async function nfbRunParentSync() {
+  const jobs = [...__parentSyncPending.entries()]; __parentSyncPending.clear();
+  for (const [sid, cols] of jobs) {
+    if (!nfbCanSyncParents(sid)) continue;
+    const fn = (cols.has("students") || cols.has("users")) && window.NAFBASERepairParentLinks ? window.NAFBASERepairParentLinks : window.NAFBASEParentSyncSchool;
+    if (typeof fn !== "function") continue;
+    try { await fn(sid); } catch (e) { console.warn("[NAFBASE] Parent Portal auto-sync deferred:", (e && e.message) || e); }
+  }
+}
+function nfbScheduleLoginSync(sid) {
+  if (__loginSynced.has(sid)) return; __loginSynced.add(sid);
+  setTimeout(() => { if (nfbCanSyncParents(sid) && typeof window.NAFBASEParentSyncSchool === "function") window.NAFBASEParentSyncSchool(sid).catch(e => console.warn("[NAFBASE] Parent Portal login sync deferred:", (e && e.message) || e)); }, 4000);
+}
+const setDoc = (...a) => _setDoc(...a).then(r => { nfbNoteWrite(a[0]); return r; }).finally(schoolCacheClear);
+const updateDoc = (...a) => _updateDoc(...a).then(r => { nfbNoteWrite(a[0]); return r; }).finally(schoolCacheClear);
+const deleteDoc = (...a) => _deleteDoc(...a).then(r => { nfbNoteWrite(a[0]); return r; }).finally(schoolCacheClear);
+const runTransaction = (dbx, fn, ...rest) => {
+  const paths = [];
+  return _runTransaction(dbx, tx => fn(new Proxy(tx, { get(target, key) {
+    const v = target[key];
+    if (key === "set" || key === "update" || key === "delete") return (...x) => { if (x[0]) paths.push(x[0]); return v.apply(target, x); };
+    return typeof v === "function" ? v.bind(target) : v;
+  } })), ...rest).then(r => { paths.forEach(nfbNoteWrite); return r; }).finally(schoolCacheClear);
+};
+const writeBatch = d => {
+  const b = _writeBatch(d), refs = [];
+  ["set", "update", "delete"].forEach(m => { const orig = b[m].bind(b); b[m] = (...x) => { if (x[0]) refs.push(x[0]); return orig(...x); }; });
+  const c = b.commit.bind(b);
+  b.commit = () => c().then(r => { refs.forEach(nfbNoteWrite); return r; }).finally(schoolCacheClear);
+  return b;
+};
 const schoolPageSizes = {};
 // Optimistic UI: apply a saved record to cached lists immediately (the network write finishes in the background).
 function schoolCachePatch(name, id, fields) {
@@ -962,6 +1008,7 @@ async function rejectSession(text) {
   await signOut(auth);
 }
 onAuthStateChanged(auth, async user => {
+  schoolCacheClear(); // a different sign-in must never see the previous user's cached lists
   if (!user) {
     if (pendingNotice) { showPage(loginPage); showMessage($("loginMessage"), pendingNotice, "error"); pendingNotice = ""; }
     else if (loginPage.classList.contains("hidden") && landingPage.classList.contains("hidden")) showPage(landingPage);
@@ -1331,6 +1378,7 @@ const SCHOOL_ICONS = {
   "my-profile":"👤", "my-logout":"🚪", "recycle-bin":"🗑"
 };
 let schoolNavHistory = [];
+let __nfbPopGuard = false;
 /* Which menu groups each role sees. Head Role, Principal and Vice Principal see the management menu. */
 const ROLE_GROUPS = {
   principal: { except: ["Settings", "Users & Permissions"] },
@@ -1985,6 +2033,7 @@ function openSchoolPortal(school, access, user) {
   const menu = menuForRole(access.role);
   schoolSession.allowed = new Set(menu.flatMap(g => g.items.map(i => i.id)));
   startRoleWatch(access, user);
+  nfbScheduleLoginSync(school.id);
   schoolNavHistory = ["overview"];
   sessionStorage.removeItem("nfbSelectedSchoolId");
   sessionStorage.setItem("nfbActiveSchoolId", school.id);
@@ -2036,6 +2085,7 @@ function openSchoolPortal(school, access, user) {
   }
 }
 function schoolGoBack() {
+  if (schoolNavHistory.length > 1 && history.length > 1) { try { history.back(); return; } catch (e) { /* fall back below */ } }
   if (schoolNavHistory.length > 1) {
     schoolNavHistory.pop();
     const prev = schoolNavHistory[schoolNavHistory.length - 1] || "overview";
@@ -2098,7 +2148,12 @@ async function openSchoolWorkspace(id, pushHistory) {
   [...$("schoolNav").querySelectorAll("button")].forEach(b => b.classList.toggle("active", b.getAttribute("data-school-id") === id));
   $("schoolTopTitle").textContent = item.label;
   $("schoolTopSub").textContent = schoolSession.school.name || "School Management System";
-  try { history.pushState({ nfbSchool: id }, "", "#/" + id); } catch (e) {}
+  __nfbPopGuard = false;
+  try {
+    // Only a user-initiated move adds a history entry; going back or the first screen just refresh the current entry.
+    if (pushHistory && !(history.state && history.state.nfbSchool === id)) history.pushState({ nfbSchool: id }, "", "#/" + id);
+    else history.replaceState({ nfbSchool: id }, "", "#/" + id);
+  } catch (e) { /* history unavailable */ }
   const host = $("schoolWorkspace");
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading " + item.label + "..." }));
   try {
@@ -2205,6 +2260,15 @@ function parentBaseRTDBPath() {
 async function loadParentChildren() {
   const base = parentBaseRTDBPath();
   const rows = parentRowsFromRTDB(await parentRTDBRead(`${base}/children`));
+  // The student record itself is the source of truth: the parent's view always overlays the live profile fields (picture, name, address...).
+  await Promise.all(rows.map(async k => {
+    try {
+      const snap = await getDoc(doc(db, "schools", schoolSession.school.id, "students", String(k.id)));
+      if (!snap.exists()) return;
+      const s = snap.data();
+      ["fullName", "gender", "dateOfBirth", "address", "nationality", "photoDataUrl", "className", "status"].forEach(f => { if (s[f] != null && s[f] !== "") k[f] = s[f]; });
+    } catch (e) { nfbLogFirestoreError("students (live child profile)", e); }
+  }));
   parentChildrenCache = rows;
   if (!rows.some(k => k.id === parentSelectedStudentId)) parentSelectedStudentId = rows[0]?.id || "";
   return rows;
@@ -3948,9 +4012,23 @@ async function writeSchoolLoginAudit(school,user) {
   await setDoc(doc(collection(db,"schools",school.id,"auditLogs")),{action:"auth.login",label:"School user signed in",byUid:user.uid,byEmail:user.email||"",schoolId:school.id,at:serverTimestamp()});
 }
 $("schoolLogoutBtn").addEventListener("click",async()=>{clearInterval(roleWatch);sessionStorage.removeItem("nfbUid");resetUidStep();sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;try{await signOut(auth);}finally{showPage(landingPage);}});
-window.addEventListener("popstate", () => {
-  if (schoolSession && !$("schoolPortal").classList.contains("hidden")) {
-    schoolGoBack();
+// Hardware / browser back: step to the previous screen of whichever portal is open; only leave the app from the first screen.
+window.addEventListener("popstate", event => {
+  const st = (event && event.state) || {};
+  const portalOpen = !!schoolSession && !$("schoolPortal").classList.contains("hidden");
+  const ownerOpen = !!currentOwner && !!dashboard && !dashboard.classList.contains("hidden");
+  const leaveApp = () => { if (!__nfbPopGuard) { __nfbPopGuard = true; try { history.back(); } catch (e) { /* nothing to leave */ } } };
+  if (portalOpen) {
+    if (st.nfbSchool) {
+      const i = schoolNavHistory.lastIndexOf(st.nfbSchool);
+      schoolNavHistory = i >= 0 ? schoolNavHistory.slice(0, i + 1) : [...schoolNavHistory, st.nfbSchool];
+      openSchoolWorkspace(st.nfbSchool, false);
+    } else leaveApp();
+    return;
+  }
+  if (ownerOpen) {
+    if (st.nfbOwner) openPage(st.nfbOwner, true);
+    else leaveApp();
   }
 });
 
@@ -4331,10 +4409,16 @@ function setGroupOpen(wrap, open) {
   if (head) head.setAttribute("aria-expanded", String(open));
 }
 
-function openPage(key) {
+function openPage(key, fromPop) {
   const info = PAGES[key];
   if (!info) return;
   currentPageKey = key; renderToken++;
+  __nfbPopGuard = false;
+  try {
+    const prev = history.state && history.state.nfbOwner;
+    if (!fromPop && prev && prev !== key) history.pushState({ nfbOwner: key }, "", "#/" + key);
+    else history.replaceState({ nfbOwner: key }, "", "#/" + key);
+  } catch (e) { /* history unavailable */ }
   document.querySelectorAll("[data-key]").forEach(btn => {
     const on = btn.dataset.key === key && (btn.classList.contains("nav-btn") || btn.classList.contains("sub-btn"));
     btn.classList.toggle("active", on);
