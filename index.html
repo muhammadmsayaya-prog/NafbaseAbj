@@ -2209,8 +2209,27 @@ async function loadParentChildren() {
   if (!rows.some(k => k.id === parentSelectedStudentId)) parentSelectedStudentId = rows[0]?.id || "";
   return rows;
 }
+// Published report cards are read straight from Cloud Firestore (getDocs) - only cards of this sponsor with isPublished == true (or legacy published == true).
+function parentIsPublishedReport(card) {
+  return !!card && (card.isPublished === true || card.published === true || ["issued", "published"].includes(String(card.status || "").toLowerCase()));
+}
+async function parentFetchPublishedReportCards(child) {
+  const code = String(schoolSession?.access?.uid || "");
+  if (!child || !code) return [];
+  const base = collection(db, "schools", schoolSession.school.id, "reportCards");
+  try {
+    const [a, b] = await Promise.all([
+      getDocs(query(base, where("parentUid", "==", code), where("isPublished", "==", true))),
+      getDocs(query(base, where("parentUid", "==", code), where("published", "==", true)))
+    ]);
+    const seen = new Map();
+    [...a.docs, ...b.docs].forEach(d => { if (!seen.has(d.id)) seen.set(d.id, { id: d.id, ...d.data() }); });
+    return [...seen.values()].filter(r => !r.deleted && String(r.studentId || "") === String(child.id));
+  } catch (error) { nfbLogFirestoreError("reportCards (parent query)", error); throw error; }
+}
 async function parentReadLinked(collectionName, child, extraWhere) {
   if (!child) return [];
+  if (collectionName === "reportCards") return parentFetchPublishedReportCards(child);
   const base = parentBaseRTDBPath();
   const rows = parentRowsFromRTDB(await parentRTDBRead(`${base}/data/${collectionName}`));
   const parentAuthUid = String(schoolSession?.user?.uid || auth.currentUser?.uid || "");
@@ -2485,7 +2504,7 @@ async function renderParentSection(section) {
     const publishedResultSheets = resultSheets.filter(x => x.published === true || ["published", "issued"].includes(String(x.status || "").toLowerCase()));
     const publishedExams = exams.filter(x => x.published === true || String(x.status || "").toLowerCase() === "published");
     const publishedCA = ca.filter(x => x.published === true || String(x.status || "").toLowerCase() === "published");
-    const publishedReports = reports.filter(x => ["issued","published"].includes(String(x.status || "").toLowerCase()) || x.published === true);
+    const publishedReports = reports.filter(parentIsPublishedReport);
     const root = el("div", { class: "parent-stack" });
     root.append(parentPanel("Published report summary", parentTable([
       {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Average",value:r=>r.average},
@@ -2545,7 +2564,7 @@ async function renderParentSection(section) {
     const [reports, certs, transcripts] = await Promise.all([
       parentReadLinked("reportCards", child), parentReadLinked("certificates", child), parentReadLinked("transcripts", child)
     ]);
-    const visible = reports.filter(r => ["issued","published"].includes(String(r.status || "").toLowerCase()) || r.published === true);
+    const visible = reports.filter(parentIsPublishedReport);
     const root = el("div", { class: "parent-stack" });
     const schoolInfo = schoolSession?.school || {};
     let sabeelCtx = null;
@@ -3980,11 +3999,29 @@ function toast(text, type) {
   box.textContent = text; box.className = "toast" + (type === "error" ? " error" : "");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => box.classList.add("hidden"), 4200);
 }
+// Central Firestore error reporting: every permission / connection problem is written to the browser console with its code and a hint.
+function nfbLogFirestoreError(context, error) {
+  const code = String((error && error.code) || "unknown");
+  const hints = {
+    "permission-denied": "Firestore rules rejected this request. Check the signed-in role, the school ID and the rules for this collection.",
+    "unavailable": "Firestore could not be reached (network problem). The request will retry when the connection returns.",
+    "failed-precondition": "A required Firestore index is missing, or the request needs a different setup.",
+    "unauthenticated": "The user is not signed in. Sign in again.",
+    "not-found": "The document or collection does not exist.",
+    "resource-exhausted": "Firestore quota or size limit reached."
+  };
+  console.error("[NAFBASE] Firestore error in " + context + " (" + code + "): " + ((error && error.message) || error) + (hints[code] ? " — " + hints[code] : ""));
+}
 function explain(error) {
+  if (error && error.code) nfbLogFirestoreError("action", error);
   if (error && error.code === "permission-denied")
     return "Firestore blocked this action. Add the NAFBASE security rules (firestore-nafbase-rules.txt) in Firebase Console, then try again.";
   return (error && error.message) || "Something went wrong.";
 }
+window.addEventListener("unhandledrejection", event => {
+  const e = event && event.reason;
+  if (e && typeof e.code === "string" && /^(permission-denied|unavailable|unauthenticated|failed-precondition|not-found|resource-exhausted)$/.test(e.code)) nfbLogFirestoreError("background request", e);
+});
 function fmtDate(ts) {
   try { const d = ts && ts.toDate ? ts.toDate() : null; return d ? d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"; }
   catch { return "—"; }
@@ -10407,9 +10444,9 @@ async function nkResultsReviewModule(ctx, host) {
       const notApproved = targets.filter(r => !["ready", "approved", "issued", "published"].includes(String(r.status || "").toLowerCase()) && r.approved !== true && r.published !== true);
       if (notApproved.length) throw new Error("Publishing stopped: " + notApproved.length + " report card(s) are not approved yet. Approve the report cards first.");
     }
-    const patch = action === "approve" ? { status: "ready", approved: true, published: false }
-      : action === "publish" ? { status: "issued", approved: true, published: true }
-      : { status: "draft", approved: false, published: false };
+    const patch = action === "approve" ? { status: "ready", approved: true, published: false, isPublished: false }
+      : action === "publish" ? { status: "issued", approved: true, published: true, isPublished: true }
+      : { status: "draft", approved: false, published: false, isPublished: false };
     const label = action === "approve" ? "Approved report cards" : action === "publish" ? "Published report cards" : "Returned report cards for correction";
     const { sName, tName, cName } = selectionNames();
     const meta = { action: "reportCards." + action, label: label + " · " + sName + " · " + tName + " · " + cName,
@@ -10423,7 +10460,7 @@ async function nkResultsReviewModule(ctx, host) {
           className: report.className || student.className || student.class || "",
           classId: report.classId || student.classId || "",
           arm: report.arm || student.armName || student.arm || "",
-          parentUid: report.parentUid || student.parentUid || student.guardianUid || "",
+          parentUid: student.parentUid || student.guardianUid || report.parentUid || "",
           ...stamp };
         if (action === "approve") data.approvedAt = serverTimestamp();
         if (action === "publish") data.publishedAt = serverTimestamp();
@@ -11034,7 +11071,7 @@ async function nfbSyncParentSchoolData(schoolId){
      parentUid: record.parentUid || student.parentUid || student.guardianUid || '' };
  };
  const parentResultOnly=['caMarks','examMarks','reportCards','resultSheets','broadsheets','transcripts'];
- const isPublishedResult=record=>record.published===true||['published','issued','final'].includes(String(record.status||'').toLowerCase());
+ const isPublishedResult=record=>record.isPublished===true||record.published===true||['published','issued','final'].includes(String(record.status||'').toLowerCase());
  for (const name of linkedCollections) fetched[name] = (fetched[name] || []).filter(record=>(name!=="feePayments" || record.approved===true || ["approved","paid"].includes(String(record.status||"").toLowerCase())) && (!parentResultOnly.includes(name) || isPublishedResult(record))).map(record=>{
    const linked=linkLegacyStudent(record);
    // Legacy activity may store SP0001 rather than the Firebase Auth UID.
