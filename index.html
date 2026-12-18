@@ -1409,14 +1409,64 @@ async function tLoadMe() {
   if (schoolSession.me) return schoolSession.me;
   const snap = await getDoc(doc(db, "schools", T.sid(), "users", T.code()));
   const me = snap.exists() ? snap.data() : {};
-  let asg = Array.isArray(me.assignments) ? me.assignments : [];
-  if (!asg.length && Array.isArray(me.assignedClassIds)) asg = me.assignedClassIds.map((id, i) => ({ classId: id, className: (me.assignedClasses || [])[i] || id, subjectIds: [], subjectNames: [] }));
+  let asg = Array.isArray(me.assignments) ? me.assignments.map(a => ({ ...a })) : [];
+  if (!asg.length && Array.isArray(me.assignedClassIds)) {
+    asg = me.assignedClassIds.map((id, i) => ({
+      classId: id,
+      className: (me.assignedClasses || [])[i] || id,
+      subjectIds: [],
+      subjectNames: [],
+      sectionIds: Array.isArray(me.assignedSectionIds) ? me.assignedSectionIds : [],
+      sectionNames: Array.isArray(me.assignedSections) ? me.assignedSections : []
+    }));
+  }
+  // Ensure section fields exist on every assignment row for display + filtering
+  asg = asg.map(a => ({
+    ...a,
+    sectionIds: Array.isArray(a.sectionIds) ? a.sectionIds : [],
+    sectionNames: Array.isArray(a.sectionNames) && a.sectionNames.length
+      ? a.sectionNames
+      : (Array.isArray(a.sections) ? a.sections : [])
+  }));
   return (schoolSession.me = { ...me, assignments: asg });
 }
 async function tAcademic() { try { const s = await getDoc(doc(db, "schools", T.sid(), "academicState", "current")); return s.exists() ? { ...s.data(), schoolId: T.sid() } : {}; } catch (e) { return {}; } }
-async function tStudents(classId) {
-  const rows = tRows(await getDocs(query(T.col("students"), where("classId", "==", classId))));
-  return rows.filter(s => !s.deleted && (s.status || "active") === "active").sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
+function tAssignmentSections(asg) {
+  if (!asg) return { names: [], ids: [], hasFilter: false };
+  const names = [...(Array.isArray(asg.sectionNames) ? asg.sectionNames : []), ...(Array.isArray(asg.sections) ? asg.sections : [])]
+    .map(s => String(s || "").trim().toLowerCase()).filter(Boolean);
+  const ids = (Array.isArray(asg.sectionIds) ? asg.sectionIds : []).map(s => String(s || "").trim()).filter(Boolean);
+  // Also accept a plain array of section names passed as the second argument
+  if (Array.isArray(asg) && !asg.sectionNames && !asg.sectionIds) {
+    return { names: asg.map(s => String(s || "").trim().toLowerCase()).filter(Boolean), ids: [], hasFilter: asg.length > 0 };
+  }
+  return { names, ids, hasFilter: names.length > 0 || ids.length > 0 };
+}
+function tStudentInSections(s, filter) {
+  if (!filter || !filter.hasFilter) return true;
+  const sec = String(s.sectionName || s.section || s.armName || s.arm || "").trim().toLowerCase();
+  const secId = String(s.sectionId || "").trim();
+  if (filter.ids.length && secId && filter.ids.includes(secId)) return true;
+  if (filter.names.length && sec && filter.names.includes(sec)) return true;
+  return false;
+}
+async function tStudents(classId, assignmentOrSections) {
+  let rows = tRows(await getDocs(query(T.col("students"), where("classId", "==", classId))));
+  // Fallback: some older student records may only have className
+  if (!rows.length && classId) {
+    try {
+      const all = tRows(await getDocs(T.col("students")));
+      rows = all.filter(s => String(s.classId || "") === String(classId));
+    } catch (e) { /* keep empty */ }
+  }
+  const filter = tAssignmentSections(assignmentOrSections);
+  return rows
+    .filter(s => !s.deleted && (s.status || "active") === "active")
+    .filter(s => tStudentInSections(s, filter))
+    .sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
+}
+function tFindAssignment(me, classId) {
+  return (me && Array.isArray(me.assignments) ? me.assignments : []).find(c => String(c.classId) === String(classId)) || null;
 }
 async function tAudit(action, label) {
   try { await setDoc(doc(T.col("auditLogs")), { action, label, byUid: T.auth(), byCode: T.code(), schoolId: T.sid(), at: serverTimestamp() }); } catch (e) { /* log only */ }
@@ -1466,7 +1516,7 @@ async function teacherRender(id) {
 async function tOverview(host) {
   const a = schoolSession.access, me = await tLoadMe(), ac = await tAcademic();
   let students = 0, marks = 0, registers = 0;
-  try { for (const c of me.assignments) students += (await tStudents(c.classId)).length; } catch (e) { /* 0 */ }
+  try { for (const c of me.assignments) students += (await tStudents(c.classId, c)).length; } catch (e) { /* 0 */ }
   try { for (const n of ["caMarks", "examMarks"]) marks += (await getCountFromServer(query(T.col(n), where("createdBy", "==", T.auth())))).data().count; } catch (e) { /* 0 */ }
   try { registers = new Set(tRows(await getDocs(query(T.col("studentAttendance"), where("createdBy", "==", T.auth())))).map(r => r.date + "|" + r.classId)).size; } catch (e) { /* 0 */ }
   const subjects = new Set(me.assignments.flatMap(c => c.subjectIds || [])).size;
@@ -1484,14 +1534,28 @@ async function tClasses(host) {
   if (T.isFM()) { try { csRows = tRows(await getDocs(T.col("classSubjects"))).filter(r => !r.deleted); } catch (e) { /* none */ } }
   const panels = me.assignments.map(c => {
     const subs = (c.subjectNames || []).length ? c.subjectNames : csRows.filter(r => r.classId === c.classId || r.className === c.className).map(r => r.subjectName);
+    const secNames = Array.isArray(c.sectionNames) && c.sectionNames.length
+      ? c.sectionNames
+      : (Array.isArray(c.sections) && c.sections.length ? c.sections : []);
+    const secLabel = secNames.length ? secNames.join(", ") : "All sections";
     const out = el("div");
-    return tPanel(c.className + (T.isFM() ? " (Form class)" : ""), (subs.length ? subs.length + " subject(s)" : "No subjects yet"),
-      el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px" }, subs.map(s => el("span", { class: "nk-badge active", text: s }))),
+    return tPanel(c.className + (T.isFM() ? " (Form class)" : ""), (subs.length ? subs.length + " subject(s)" : "No subjects yet") + " · " + secLabel,
+      el("div", { style: "margin-bottom:8px" },
+        el("div", { class: "nk-note", style: "margin:0 0 6px;font-weight:700", text: "Sections assigned" }),
+        el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" },
+          ...(secNames.length
+            ? secNames.map(s => el("span", { class: "nk-badge active", text: s }))
+            : [el("span", { class: "nk-badge", text: "All sections in this class" })])
+        ),
+        el("div", { class: "nk-note", style: "margin:0 0 6px;font-weight:700", text: "Subjects" }),
+        el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px" },
+          ...(subs.length ? subs.map(s => el("span", { class: "nk-badge active", text: s })) : [el("span", { class: "nk-note", text: "No subjects yet" })]))
+      ),
       tBtn("View students", async () => {
         out.replaceChildren(tNote("Loading..."));
         try {
-          const st = await tStudents(c.classId);
-          if (!st.length) { out.replaceChildren(tNote("No students in this class yet.")); return; }
+          const st = await tStudents(c.classId, c);
+          if (!st.length) { out.replaceChildren(tNote(secNames.length ? ("No students found in your assigned section(s): " + secNames.join(", ") + ".") : "No students in this class yet.")); return; }
           const list = el("div", { style: "display:flex;flex-direction:column;border:1px solid #d7e3db;border-radius:12px;overflow:hidden;background:#fff" });
           st.forEach(s => {
             const pic = String(s.photoDataUrl || s.photo || "").trim();
@@ -1550,7 +1614,7 @@ async function tMarks(host) {
     const sess = sessList.find(s => s.id === sessSel.value) || { id: ac.sessionId, name: ac.sessionName };
     const term = (terms.find(t => t.id === termSel.value)) || { id: ac.termId, name: ac.termName };
     try {
-      const students = await tStudents(p.classId);
+      const students = await tStudents(p.classId, tFindAssignment(me, p.classId));
       const mine = async col => tRows(await getDocs(query(T.col(col), where("createdBy", "==", T.auth())))).filter(r => !r.deleted && r.classId === p.classId && r.subjectId === p.subjectId && r.termId === term.id);
       const caHave = new Map((await mine("caMarks")).filter(r => r.markType === "CA").map(r => [r.studentId, r]));
       const exHave = new Map((await mine("examMarks")).filter(r => r.markType === "Exam").map(r => [r.studentId, r]));
@@ -1673,7 +1737,7 @@ async function tResults(host) {
     const studentMaps = new Map();
     for (const group of byClass.values()) {
       if (!group.classId) continue;
-      const activeStudents = await tStudents(group.classId);
+      const activeStudents = await tStudents(group.classId, tFindAssignment(me, group.classId));
       const studentMap = new Map(activeStudents.map(st=>[String(st.id),st]));
       studentMaps.set(group.classId, studentMap);
       const rowsForClass = generatedSheetRecords.filter(row=>String(row.classId)===String(group.classId));
@@ -1809,7 +1873,7 @@ async function tReports(host) {
     area.replaceChildren(tNote("Building the class report..."));
     try {
       const cid = sel.value, cname = (me.assignments.find(c => c.classId === cid) || {}).className || "";
-      const students = await tStudents(cid), per = new Map(students.map(st => [st.id, { name: st.fullName, adm: st.admissionNo, got: 0, max: 0, subs: new Set(), p: 0, a: 0, l: 0, pending: 0 }]));
+      const students = await tStudents(cid, tFindAssignment(me, cid)), per = new Map(students.map(st => [st.id, { name: st.fullName, adm: st.admissionNo, got: 0, max: 0, subs: new Set(), p: 0, a: 0, l: 0, pending: 0 }]));
       const marks = await tMarksOf(me, ac);
       marks.filter(m => m.classId === cid).forEach(m => {
         const st = per.get(m.studentId); if (!st) return;
@@ -1852,7 +1916,7 @@ async function tAttendance(host) {
     const cid = classSel.value, cname = (me.assignments.find(c => c.classId === cid) || {}).className || "", date = dateIn.value;
     try {
       if (!date) throw new Error("Choose a date.");
-      const students = await tStudents(cid);
+      const students = await tStudents(cid, tFindAssignment(me, cid));
       const q = T.isFM() ? query(T.col("studentAttendance"), where("classId", "==", cid), where("date", "==", date)) : query(T.col("studentAttendance"), where("createdBy", "==", T.auth()), where("date", "==", date));
       const have = new Map(tRows(await getDocs(q)).filter(r => r.classId === cid && !r.deleted).map(r => [r.studentId, r]));
       const sels = new Map();
@@ -2195,7 +2259,7 @@ async function renderNafbaseFeesPayment(hostEl) {
   const classes = (classDocs || []).filter(c => !c.deleted && String(c.status || "active").toLowerCase() !== "inactive");
   const sections = (sectionDocs || []).filter(s => !s.deleted && String(s.status || "active").toLowerCase() !== "inactive");
   const students = (studentDocs || []).filter(s => !s.deleted && String(s.status || "active").toLowerCase() !== "transferred");
-  const fees = (feeDocs || []).filter(f => !f.deleted);
+  const fees = (feeDocs || []).filter(f => !f.deleted && String(f.status || "active").toLowerCase() !== "removed");
   const payments = (payDocs || []).filter(p => !p.deleted);
   const pending = payments.filter(p => !(p.approved === true || ["approved", "paid"].includes(String(p.status || "").toLowerCase())) && String(p.status || "").toLowerCase() !== "rejected");
   const bank = (bankDocs || []).find(b => !b.deleted) || (bankDocs || [])[0] || {};
@@ -2328,46 +2392,118 @@ async function renderNafbaseFeesPayment(hostEl) {
     }));
 
     if (tab === "bank") {
+      const allBanks = (bankDocs || []).filter(b => !b.deleted);
+      const wrap = el("div");
+      wrap.append(
+        el("h4", { style: "color:#08704f;margin:0 0 8px", text: "Bank Account Details" }),
+        el("p", { class: "school-muted", text: "Parents see these accounts under School Fees. You can add, edit, or remove accounts." })
+      );
+
+      const list = el("div", { style: "display:grid;gap:10px;margin:12px 0 18px" });
+      if (!allBanks.length) {
+        list.append(el("div", { class: "school-empty", text: "No bank accounts saved yet." }));
+      } else {
+        allBanks.forEach(b => {
+          const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:12px" });
+          card.append(
+            el("div", { style: "font-weight:700", text: (b.bankName || "Bank") + " · " + (b.accountName || "") }),
+            el("div", { class: "school-muted", text: "Account number: " + (b.accountNumber || "—") }),
+            b.notes ? el("div", { class: "school-muted", text: b.notes }) : null
+          );
+          if (canManage) {
+            const actions = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px" });
+            const editBtn = el("button", { type: "button", class: "school-btn secondary", text: "Edit" });
+            editBtn.onclick = () => {
+              bankName.value = b.bankName || "";
+              accountName.value = b.accountName || "";
+              accountNumber.value = b.accountNumber || "";
+              notes.value = b.notes || "";
+              editingId.value = b.id || "";
+              save.textContent = "Update bank account";
+              msg.textContent = "Editing: " + (b.bankName || b.accountNumber || "account");
+              form.scrollIntoView({ block: "nearest" });
+            };
+            const delBtn = el("button", { type: "button", class: "school-btn danger", text: "Remove" });
+            delBtn.onclick = async () => {
+              if (!confirm("Remove this bank account? Parents will no longer see it.")) return;
+              try {
+                await updateDoc(doc(db, "schools", sid, "feeSettings", b.id), {
+                  deleted: true, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
+                });
+                b.deleted = true;
+                await refreshParentMirror();
+                toast("Bank account removed.");
+                draw();
+              } catch (e) { toast((e && e.message) || "Could not remove.", "error"); }
+            };
+            actions.append(editBtn, delBtn);
+            card.append(actions);
+          }
+          list.append(card);
+        });
+      }
+      wrap.append(list);
+
       const form = el("form", { style: "max-width:520px;display:grid;gap:10px" });
-      const bankName = el("input", { value: bank.bankName || "", required: true, placeholder: "e.g. Zenith Bank" });
-      const accountName = el("input", { value: bank.accountName || "", required: true, placeholder: "Account name" });
-      const accountNumber = el("input", { value: bank.accountNumber || "", required: true, placeholder: "10-digit account number", maxlength: "10" });
-      const notes = el("textarea", { placeholder: "Optional note for parents" }); notes.value = bank.notes || "";
+      const editingId = el("input", { type: "hidden", value: "" });
+      const bankName = el("input", { required: true, placeholder: "e.g. Zenith Bank / Opay" });
+      const accountName = el("input", { required: true, placeholder: "Account name" });
+      const accountNumber = el("input", { required: true, placeholder: "Account number", maxlength: "12" });
+      const notes = el("textarea", { placeholder: "Optional note for parents" });
       const msg = el("p", { class: "school-muted", role: "status" });
-      const save = el("button", { type: "submit", class: "school-btn", text: "Save bank details" });
-      if (!canManage) { save.disabled = true; msg.textContent = "View only — Platform Owner can edit bank details."; }
+      const save = el("button", { type: "submit", class: "school-btn", text: "Add bank account" });
+      const clearBtn = el("button", { type: "button", class: "school-btn secondary", text: "Clear form" });
+      clearBtn.onclick = () => {
+        editingId.value = ""; bankName.value = ""; accountName.value = ""; accountNumber.value = ""; notes.value = "";
+        save.textContent = "Add bank account"; msg.textContent = "";
+      };
+      if (!canManage) { save.disabled = true; msg.textContent = "View only — Platform Owner can manage bank details."; }
       form.append(
+        editingId,
         el("div", { class: "school-field" }, el("label", { text: "Bank name *" }), bankName),
         el("div", { class: "school-field" }, el("label", { text: "Account name *" }), accountName),
         el("div", { class: "school-field" }, el("label", { text: "Account number *" }), accountNumber),
         el("div", { class: "school-field" }, el("label", { text: "Note for parents (optional)" }), notes),
-        save, msg
+        el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, save, clearBtn),
+        msg
       );
       form.onsubmit = async (ev) => {
         ev.preventDefault();
         try {
           if (!canManage) throw new Error("Only the Platform Owner can edit bank details.");
           const num = String(accountNumber.value || "").trim();
-          if (!/^[0-9]{10}$/.test(num)) throw new Error("Account number must be exactly 10 digits.");
-          const ref = bank.id ? doc(db, "schools", sid, "feeSettings", bank.id) : doc(collection(db, "schools", sid, "feeSettings"));
+          if (!/^[0-9]{8,12}$/.test(num)) throw new Error("Enter a valid account number (8–12 digits).");
+          const id = editingId.value.trim();
+          const ref = id ? doc(db, "schools", sid, "feeSettings", id) : doc(collection(db, "schools", sid, "feeSettings"));
           const payload = {
-            schoolId: sid, bankName: bankName.value.trim(), accountName: accountName.value.trim(),
-            accountNumber: num, notes: notes.value.trim(),
-            updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid,
-            createdAt: bank.createdAt || serverTimestamp(), createdBy: bank.createdBy || auth.currentUser.uid
+            schoolId: sid,
+            bankName: bankName.value.trim(),
+            accountName: accountName.value.trim(),
+            accountNumber: num,
+            notes: notes.value.trim(),
+            deleted: false,
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser.uid,
+            createdAt: serverTimestamp(),
+            createdBy: auth.currentUser.uid
           };
           await setDoc(ref, payload, { merge: true });
-          Object.assign(bank, { id: ref.id, ...payload });
-          msg.textContent = "Bank details saved. Parents will see these with school fees.";
+          if (!id) bankDocs.push({ id: ref.id, ...payload });
+          else {
+            const row = bankDocs.find(x => x.id === id);
+            if (row) Object.assign(row, payload);
+          }
           await refreshParentMirror();
-          toast("Bank details saved.");
-        } catch (e) { msg.textContent = (e && e.message) || "Could not save."; toast((e && e.message) || "Save failed", "error"); }
+          toast(id ? "Bank account updated." : "Bank account added.");
+          clearBtn.onclick();
+          draw();
+        } catch (e) {
+          msg.textContent = (e && e.message) || "Could not save.";
+          toast((e && e.message) || "Save failed", "error");
+        }
       };
-      body.replaceChildren(
-        el("h4", { style: "color:#08704f;margin:0 0 8px", text: "Bank Account Details" }),
-        el("p", { class: "school-muted", text: "Parents use these details when paying school fees." }),
-        form
-      );
+      wrap.append(el("h4", { style: "color:#08704f;margin:18px 0 8px", text: "Add / edit bank account" }), form);
+      body.replaceChildren(wrap);
       return;
     }
 
@@ -2496,7 +2632,36 @@ async function renderNafbaseFeesPayment(hostEl) {
                 draw();
               } catch (e) { toast((e && e.message) || "Update failed", "error"); }
             };
-            td.append(tog);
+            const editAmt = el("button", { type: "button", class: "school-btn secondary", text: "Edit amount", style: "margin-left:6px" });
+            editAmt.onclick = async () => {
+              const raw = prompt("New amount (₦) for: " + (f.category || f.title || "Fee"), String(f.amount || ""));
+              if (raw == null) return;
+              const val = Number(raw);
+              if (!(val > 0)) { toast("Enter a valid amount.", "error"); return; }
+              try {
+                await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
+                  amount: val, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
+                });
+                f.amount = val;
+                await refreshParentMirror();
+                toast("Fee amount updated.");
+                draw();
+              } catch (e) { toast((e && e.message) || "Update failed", "error"); }
+            };
+            const delFee = el("button", { type: "button", class: "school-btn danger", text: "Delete", style: "margin-left:6px" });
+            delFee.onclick = async () => {
+              if (!confirm("Delete this published fee? Parents will stop seeing it. Payment history is kept.")) return;
+              try {
+                await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
+                  deleted: true, status: "inactive", updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
+                });
+                f.deleted = true;
+                await refreshParentMirror();
+                toast("Fee deleted.");
+                draw();
+              } catch (e) { toast((e && e.message) || "Delete failed", "error"); }
+            };
+            td.append(tog, editAmt, delFee);
           }
           tr.append(td); tbody.append(tr);
         });
@@ -3293,22 +3458,35 @@ async function renderParentSection(section) {
 
       if (tab === "myfees") {
         const wrap = el("div", { class: "parent-stack" });
-        const due = liveAccounts.reduce((s, r) => s + Number(r.totalDue || 0), 0);
-        const paid = liveAccounts.reduce((s, r) => s + Number(r.totalPaid || 0), 0);
+        // Prefer linked fee accounts; if none yet, fall back to published feeStructure for this child.
+        const rows = liveAccounts.length ? liveAccounts.map(r => ({
+          feeTitle: r.feeTitle || r.category || (Array.isArray(r.feeCategories) ? r.feeCategories.join(", ") : "") || "School fee",
+          totalDue: Number(r.totalDue || 0),
+          totalPaid: Number(r.totalPaid || 0),
+          balance: Number(r.balance != null ? r.balance : (Number(r.totalDue || 0) - Number(r.totalPaid || 0))),
+          session: r.session, term: r.term, className: r.className || child?.className,
+          sectionName: r.sectionName || child?.sectionName || child?.section,
+          status: r.status
+        })) : activeFees.map(f => ({
+          feeTitle: f.category || f.title || "School fee",
+          totalDue: Number(f.amount || 0),
+          totalPaid: 0,
+          balance: Number(f.amount || 0),
+          session: f.session, term: f.term, className: f.className || child?.className,
+          sectionName: child?.sectionName || child?.section,
+          status: "outstanding"
+        }));
+        const due = rows.reduce((s, r) => s + Number(r.totalDue || 0), 0);
+        const paid = rows.reduce((s, r) => s + Number(r.totalPaid || 0), 0);
         const stats = el("div", { class: "parent-grid" });
         [["Total due", parentMoney(due)], ["Total paid", parentMoney(paid)], ["Outstanding", parentMoney(Math.max(0, due - paid))]].forEach(([k, v]) =>
           stats.append(el("div", { class: "parent-stat-card" }, el("small", { text: k }), el("strong", { text: v }))));
         wrap.append(parentPanel("Fee summary", stats));
 
-        if (liveAccounts.length || activeFees.length) {
+        if (rows.length) {
           const cards = el("div", { class: "parent-stack" });
-          const rows = liveAccounts.length ? liveAccounts : activeFees.map(f => ({
-            feeTitle: f.category || f.title || "Fee",
-            totalDue: f.amount, totalPaid: 0, balance: f.amount, status: "outstanding",
-            session: f.session, term: f.term, className: f.className, sections: f.sections
-          }));
           rows.forEach(r => {
-            const title = r.feeTitle || r.category || (Array.isArray(r.feeCategories) ? r.feeCategories.join(", ") : "") || "School fee";
+            const title = r.feeTitle || "School fee";
             const bal = Number(r.balance != null ? r.balance : (Number(r.totalDue || 0) - Number(r.totalPaid || 0)));
             const st = bal <= 0 ? "paid" : Number(r.totalPaid || 0) > 0 ? "partial" : "outstanding";
             const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:14px" });
