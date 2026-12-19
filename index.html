@@ -1968,14 +1968,26 @@ async function tAttendance(host) {
   const attDocId = date => [date, teacherCode].join("_");
 
   const loadMine = async () => {
+    const uid = T.auth();
     try {
-      const q = query(attCol(), where("teacherCode", "==", teacherCode), orderBy("date", "desc"), limit(60));
+      const q = query(attCol(), where("teacherUid", "==", uid), orderBy("date", "desc"), limit(60));
       return tRows(await getDocs(q)).filter(r => !r.deleted);
-    } catch (e) {
-      // Fallback without composite index
-      const snap = await getDocs(attCol());
-      return tRows(snap).filter(r => !r.deleted && r.teacherCode === teacherCode)
-        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 60);
+    } catch (e1) {
+      try {
+        // Fallback without composite index: filter by teacherUid only
+        const q2 = query(attCol(), where("teacherUid", "==", uid), limit(60));
+        return tRows(await getDocs(q2)).filter(r => !r.deleted)
+          .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      } catch (e2) {
+        // Last resort: try teacherCode equality (still constrained, not full collection list)
+        try {
+          const q3 = query(attCol(), where("teacherCode", "==", teacherCode), limit(60));
+          return tRows(await getDocs(q3)).filter(r => !r.deleted && (r.teacherUid === uid || r.teacherCode === teacherCode))
+            .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        } catch (e3) {
+          throw e1;
+        }
+      }
     }
   };
 
@@ -5178,7 +5190,8 @@ function fmtDate(ts) {
 function openDialog(title, bodyNode, buttons) {
   $("dlgTitle").textContent = title;
   $("dlgBody").replaceChildren(bodyNode);
-  $("dlgFoot").replaceChildren(...buttons);
+  const foot = Array.isArray(buttons) ? buttons : [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })];
+  $("dlgFoot").replaceChildren(...foot);
   $("dlg").showModal();
 }
 function closeDialog() { if ($("dlg").open) $("dlg").close(); }
@@ -12690,7 +12703,7 @@ async function nkAttendanceModule(ctx, host, o) {
     if (!url) { toast("No school photo on this record.", "error"); return; }
     openDialog(title || "School background photo", el("div", null,
       el("img", { src: url, alt: "School photo", style: "max-width:100%;max-height:70vh;border-radius:10px;object-fit:contain;background:#111" })
-    ));
+    ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
   };
 
   const renderTeacher = () => {
@@ -12905,11 +12918,11 @@ async function nkAttendanceModule(ctx, host, o) {
               catch (e) { toast(explain(e), "error"); }
             })
           )
-        ));
+        ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
       } catch (e) { toast(explain(e), "error"); }
     };
     holder.replaceChildren(nkTable(["Teacher", "ID", "Status", ""], list.map(t => ({
-      cells: [t.fullName || "—", t.uid || "—", nkBadge(t.status || "active", t.deleted), { act: [nkSmall("View ID Card", () => showCard(t))] }]
+      cells: [t.fullName || t.name || t.uid || "—", t.uid || "—", nkBadge(t.status || "active", t.deleted), { act: [nkSmall("View ID Card", () => showCard(t))] }]
     })), "No teacher accounts in this school."));
     view.replaceChildren(el("div", { class: "nk-panel" },
       el("h3", { style: "margin:0 0 8px", text: "Teacher ID Cards · " + (ctx.schoolName || "") }),
