@@ -2102,8 +2102,14 @@ async function tAttendance(host) {
 
   const doCheckIn = async () => {
     try {
-      const existing = await getDoc(doc(attCol(), attDocId(today)));
-      if (existing.exists() && !(existing.data() || {}).deleted) {
+      let existing = null;
+      try {
+        existing = await getDoc(doc(attCol(), attDocId(today)));
+      } catch (readErr) {
+        console.warn("Attendance pre-check:", readErr && readErr.message);
+        existing = null;
+      }
+      if (existing && existing.exists() && !(existing.data() || {}).deleted) {
         throw new Error("You already checked in today. Duplicate check-in is not allowed.");
       }
       const scanned = await scanQr();
@@ -2136,7 +2142,14 @@ async function tAttendance(host) {
         createdBy: T.auth(),
         updatedAt: serverTimestamp()
       };
-      await setDoc(doc(attCol(), attDocId(today)), rec);
+      try {
+        await setDoc(doc(attCol(), attDocId(today)), rec);
+      } catch (writeErr) {
+        const msg = (writeErr && writeErr.code === "permission-denied")
+          ? "Check-in was blocked by security rules. Confirm this teacher account is active in this school, then publish the latest Firestore rules in Firebase Console."
+          : explain(writeErr);
+        throw new Error(msg);
+      }
       // Super Admin real-time dashboard alert
       try {
         await setDoc(doc(collection(db, "platformAttendanceAlerts")), {
@@ -12872,7 +12885,7 @@ async function nkAttendanceModule(ctx, host, o) {
       const token = nkAttToken();
       const payload = "NAFBASE:TEACHER:" + ctx.schoolId + ":" + teacher.uid + ":" + token;
       await setDoc(doc(db, "schools", ctx.schoolId, "teacherQrCredentials", teacher.uid), {
-        schoolId: ctx.schoolId, teacherCode: teacher.uid, teacherName: teacher.fullName || "",
+        schoolId: ctx.schoolId, teacherCode: teacher.uid, teacherName: teacher.fullName || teacher.name || "",
         token, payload, active: true, generatedAt: serverTimestamp(), generatedBy: ctx.uid, updatedAt: serverTimestamp(), deleted: false
       });
       return payload;
@@ -12882,40 +12895,59 @@ async function nkAttendanceModule(ctx, host, o) {
         let credSnap = await getDoc(doc(db, "schools", ctx.schoolId, "teacherQrCredentials", teacher.uid));
         let payload = credSnap.exists() ? (credSnap.data().payload || "") : "";
         if (!payload) payload = await ensureCard(teacher);
-        const qr = await nkMakeQrDataUrl(payload, 200);
+        let qr = "";
+        try { qr = await nkMakeQrDataUrl(payload, 220); } catch (qe) {
+          throw new Error("Could not draw the QR code. Check your network and try again.");
+        }
         const photo = String(teacher.photoDataUrl || teacher.photo || "").trim();
-        const card = el("div", { style: "max-width:420px;border:2px solid #006030;border-radius:14px;padding:16px;background:#fff" },
-          el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:10px" },
-            el("strong", { style: "color:#006030", text: "NAFBASE SCHOOLS" }),
-            el("span", { style: "font-size:12px;color:#66726a", text: "Teacher ID Card" })
-          ),
-          el("div", { style: "display:flex;gap:14px;align-items:center" },
-            photo
-              ? el("img", { src: photo, alt: "", style: "width:84px;height:84px;border-radius:10px;object-fit:cover;background:#eaf2ec" })
-              : el("div", { style: "width:84px;height:84px;border-radius:10px;background:#dceee4;display:flex;align-items:center;justify-content:center;font-weight:700;color:#08704f", text: String(teacher.fullName || "?").slice(0, 1).toUpperCase() }),
+        const name = teacher.fullName || teacher.name || teacher.uid || "Teacher";
+        const designation = teacher.designation || teacher.rank || teacher.roleLabel || "Teacher";
+        const department = teacher.department || teacher.dept || "";
+        const card = el("div", {
+          class: "nfb-id-card",
+          style: "width:min(100%,420px);margin:0 auto;border:2px solid #006030;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 8px 28px rgba(0,48,24,.12)"
+        },
+          el("div", { style: "background:linear-gradient(135deg,#00391d,#006030);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px" },
             el("div", null,
-              el("div", { style: "font-weight:700;font-size:1.1rem", text: teacher.fullName || "—" }),
-              el("div", { style: "font-size:13px;color:#5a6b60", text: "ID: " + (teacher.uid || "—") }),
-              el("div", { style: "font-size:13px;color:#5a6b60", text: (teacher.designation || teacher.rank || "Teacher") + (teacher.department ? " · " + teacher.department : "") }),
-              el("div", { style: "font-size:13px;color:#5a6b60", text: ctx.schoolName || "" })
+              el("div", { style: "font-weight:800;letter-spacing:.02em", text: "NAFBASE SCHOOLS" }),
+              el("div", { style: "font-size:12px;opacity:.9", text: "Teacher Identity Card" })
+            ),
+            el("div", { style: "font-size:11px;background:rgba(255,255,255,.15);padding:4px 8px;border-radius:999px", text: "OFFICIAL" })
+          ),
+          el("div", { style: "padding:16px;display:flex;gap:14px;align-items:flex-start" },
+            photo
+              ? el("img", { src: photo, alt: name, style: "width:96px;height:96px;border-radius:12px;object-fit:cover;border:2px solid #d7e8dd;background:#eaf2ec;flex-shrink:0" })
+              : el("div", { style: "width:96px;height:96px;border-radius:12px;background:#dceee4;color:#08704f;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;flex-shrink:0", text: String(name).slice(0, 1).toUpperCase() }),
+            el("div", { style: "min-width:0;flex:1" },
+              el("div", { style: "font-size:1.2rem;font-weight:800;color:#0f2f22;line-height:1.25;word-break:break-word", text: name }),
+              el("div", { style: "margin-top:6px;font-size:13px;color:#5a6b60", text: "Teacher ID: " + (teacher.uid || "—") }),
+              el("div", { style: "font-size:13px;color:#5a6b60", text: "Designation: " + designation }),
+              department ? el("div", { style: "font-size:13px;color:#5a6b60", text: "Department: " + department }) : null,
+              el("div", { style: "font-size:13px;color:#5a6b60;margin-top:4px", text: ctx.schoolName || "" })
             )
           ),
-          el("div", { style: "margin-top:12px;text-align:center" },
-            el("img", { src: qr, alt: "Teacher QR", style: "width:160px;height:160px" }),
-            el("p", { class: "nk-note", text: "Teacher verification QR — does not contain passwords." })
-          )
+          el("div", { style: "padding:0 16px 16px;text-align:center;border-top:1px dashed #d7e3db;padding-top:14px" },
+            el("img", { src: qr, alt: "Teacher QR", style: "width:180px;height:180px;background:#fff;border:1px solid #e3ebe5;border-radius:12px;padding:8px" }),
+            el("p", { style: "margin:8px 0 0;font-size:11px;color:#66726a", text: "Unique teacher QR · does not contain passwords" })
+          ),
+          el("div", { style: "background:#f4f8f5;padding:8px 14px;font-size:11px;color:#5a6b60;text-align:center", text: "NAFBASE SCHOOLS ABJ · Verify on campus only" })
         );
-        openDialog("Teacher ID Card · " + (teacher.fullName || teacher.uid), el("div", null, card,
-          el("div", { class: "nk-bar", style: "margin-top:12px" },
-            nkBtn("Print", () => {
+        openDialog("Teacher ID Card · " + name, el("div", null, card,
+          el("div", { class: "nk-bar", style: "margin-top:14px;justify-content:center" },
+            nkBtn("Print ID Card", () => {
               const w = window.open("");
               if (!w) return;
-              w.document.write("<title>Teacher ID</title>" + card.outerHTML);
-              w.document.close(); w.print();
+              w.document.write("<!doctype html><title>Teacher ID Card</title><body style='font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:24px'>" + card.outerHTML + "</body>");
+              w.document.close();
+              w.focus();
+              w.print();
             }, "sec"),
             nkBtn("Regenerate QR", async () => {
-              try { await ensureCard(teacher); toast("Teacher QR regenerated."); showCard(teacher); }
-              catch (e) { toast(explain(e), "error"); }
+              try {
+                await ensureCard(teacher);
+                toast("Teacher QR regenerated.");
+                showCard(teacher);
+              } catch (e) { toast(explain(e), "error"); }
             })
           )
         ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
@@ -12931,7 +12963,7 @@ async function nkAttendanceModule(ctx, host, o) {
     ));
   };
 
-  const renderReports = () => {
+const renderReports = () => {
     const tLive = data.tAtt.filter(r => !r.deleted);
     const sLive = data.sAtt.filter(r => !r.deleted);
     const byStatus = rows => {
