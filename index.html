@@ -1157,7 +1157,6 @@ const SCHOOL_MENU = [
   { group: "Students", items: [
     { id: "students-all", label: "All Students", kind: "students" },
     { id: "students-register", label: "Register Student", kind: "students", create: true },
-    { id: "students-promotion", label: "Student Promotion", collection: "studentPromotions", fields: [F("studentName","Student name"),F("fromClass","From class"),F("toClass","To class"),F("session","Session"),F("date","Date","date")] },
     { id: "students-transfer", label: "Student Transfer", kind: "students" },
     { id: "students-graduated", label: "Graduated Students", collection: "graduatedStudents", fields: [F("fullName","Full name"),F("admissionNo","Admission no."),F("finalClass","Final class"),F("session","Session"),F("date","Date","date")] },
     { id: "students-suspended", label: "Suspended Students", collection: "studentSuspensions", fields: [F("studentName","Student name"),F("className","Class"),F("reason","Reason","textarea"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
@@ -1191,7 +1190,6 @@ const SCHOOL_MENU = [
     { id: "academic-terms", label: "Academic Terms", kind: "sessionpanel", tab: "terms", collection: "academicTerms", fields: [F("name","Term"),F("session","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
     { id: "academic-history", label: "Session History", kind: "sessionpanel", tab: "history" },
     { id: "academic-calendar", label: "Academic Calendar", collection: "academicCalendar", fields: [F("title","Title"),F("date","Date","date"),F("endDate","End date","date"),F("category","Category"),F("notes","Notes","textarea")] },
-    { id: "academic-promotion", label: "Promotion Settings", collection: "promotionSettings", fields: [F("fromClass","From class"),F("toClass","To class"),F("minAverage","Min average","number"),F("session","Session"),F("notes","Notes","textarea")] }
   ]},
   { group: "Timetable", items: [
     { id: "tt-class", label: "Class Timetable", collection: "classTimetables", fields: [F("className","Class"),F("arm","Arm"),F("day","Day"),F("period","Period"),F("subjectName","Subject"),F("teacherName","Teacher"),F("venue","Venue")] },
@@ -1200,10 +1198,9 @@ const SCHOOL_MENU = [
     { id: "tt-periods", label: "Manage Periods", collection: "timetablePeriods", fields: [F("name","Period name"),F("startTime","Start"),F("endTime","End"),F("order","Order","number")] }
   ]},
   { group: "Attendance", items: [
-    { id: "att-students", label: "Student Attendance", collection: "studentAttendance", fields: [F("date","Date","date"),F("studentName","Student"),F("className","Class"),F("status","Status"),F("note","Note")] },
-    { id: "att-staff", label: "Staff Attendance", collection: "staffAttendance", fields: [F("date","Date","date"),F("staffName","Staff"),F("status","Status"),F("note","Note")] },
-    { id: "att-daily", label: "Daily Attendance", collection: "studentAttendance", fields: [F("date","Date","date"),F("studentName","Student"),F("className","Class"),F("status","Status")] },
-    { id: "att-reports", label: "Attendance Reports", collection: "attendanceReports", fields: [F("title","Title"),F("period","Period"),F("summary","Summary","textarea"),F("date","Date","date")] }
+    { id: "att-my", label: "My Attendance", kind: "teacherAttendance" },
+    { id: "att-students", label: "Student Attendance", collection: "studentAttendance", fields: [F("date","Date","date"),F("studentName","Student"),F("className","Class"),F("status","Status"),F("note","Note")], fmOnly: true },
+    { id: "att-reports", label: "Attendance Reports", collection: "attendanceReports", fields: [F("title","Title"),F("period","Period"),F("summary","Summary","textarea"),F("date","Date","date")], fmOnly: true }
   ]},
   { group: "Examinations", items: [
     { id: "exam-ca", label: "Continuous Assessment", collection: "caMarks", fields: [F("studentName","Student"),F("className","Class"),F("subjectName","Subject"),F("caType","CA type"),F("score","Score","number"),F("maxScore","Max","number"),F("term","Term")] },
@@ -1310,7 +1307,7 @@ const SCHOOL_MENU = [
     { id: "parent-children", label: "My Children", parentSection: "children" },
     { id: "parent-performance", label: "Academic Performance", parentSection: "performance" },
     { id: "parent-reports", label: "Report Cards", parentSection: "reports" },
-    { id: "parent-attendance", label: "Attendance", parentSection: "attendance" },
+    
     { id: "parent-fees", label: "School Fees & Payments", parentSection: "fees" },
     { id: "parent-assignments", label: "Assignments & Homework", parentSection: "assignments" },
     { id: "parent-cbt", label: "CBT & Practice Questions", parentSection: "cbt" },
@@ -1362,7 +1359,7 @@ const SCHOOL_ICONS = {
   "sec-activity":"🛡", "sec-access":"🔐",
   "set-general":"⚙", "set-fee":"💰",
   "parent-overview":"📊", "parent-children":"👨‍👩‍👧", "parent-performance":"📈", "parent-reports":"📄",
-  "parent-attendance":"✅", "parent-fees":"💳", "parent-assignments":"📝", "parent-cbt":"💻",
+  "parent-fees":"💳", "parent-assignments":"📝", "parent-cbt":"💻",
   "parent-timetable":"🗓", "parent-school":"🏫", "parent-communication":"✉", "parent-documents":"📜", "parent-account":"👤",
   "my-profile":"👤", "my-logout":"🚪", "recycle-bin":"🗑"
 };
@@ -1383,10 +1380,12 @@ const ROLE_TITLES = { head: "Teacher", principal: "Teacher", vice_principal: "Te
 const TEACHER_ROLES = ["teacher", "form_master", "head", "principal", "vice_principal", "accountant", "librarian"];
 const TEACHER_ITEMS = [
   { id: "t-overview", label: "Overview" }, { id: "t-classes", label: "Classes & Subjects" }, { id: "t-marks", label: "Marks" },
-  { id: "t-results", label: "My Results" }, { id: "t-reports", label: "Reports", fm: true }, { id: "t-attendance", label: "Attendance" },
+  { id: "t-results", label: "My Results" }, { id: "t-reports", label: "Reports", fm: true },
+  { id: "t-attendance", label: "My Attendance" },
+  { id: "t-student-attendance", label: "Student Attendance", fm: true },
   { id: "t-messages", label: "Messages" }, { id: "t-profile", label: "My Profile" }, { id: "t-bank", label: "My Bank Details" }, { id: "t-logout", label: "Logout", logout: true }
 ];
-Object.assign(SCHOOL_ICONS, { "t-overview": "🏠", "t-classes": "🏫", "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-messages": "✉", "t-profile": "👤", "t-bank": "🏦", "t-logout": "⏻" });
+Object.assign(SCHOOL_ICONS, { "t-overview": "🏠", "t-classes": "🏫", "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-student-attendance": "📋", "t-messages": "✉", "t-profile": "👤", "t-bank": "🏦", "t-logout": "⏻" });
 const isTeacherSession = () => !!(schoolSession && schoolSession.access && (schoolSession.access.role === "teacher" || TEACHER_ROLES.includes(schoolSession.access.role)));
 const T = {
   sid: () => schoolSession.school.id, auth: () => auth.currentUser.uid, code: () => schoolSession.access.uid,
@@ -1507,7 +1506,7 @@ function tGradeFromRules(percent, rules) {
 }
 async function teacherRender(id) {
   const host = $("schoolWorkspace");
-  const map = { "t-overview": tOverview, "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports, "t-attendance": tAttendance, "t-messages": tMessages, "t-profile": tProfile, "t-bank": tBank };
+  const map = { "t-overview": tOverview, "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports, "t-attendance": tAttendance, "t-student-attendance": tStudentAttendance, "t-messages": tMessages, "t-profile": tProfile, "t-bank": tBank };
   try { await (map[id] || tOverview)(host); }
   catch (error) { host.replaceChildren(tNote("Could not load this page: " + explain(error), true)); }
 }
@@ -1905,9 +1904,13 @@ async function tReports(host) {
 }
 
 /* ---- Attendance ---- */
-async function tAttendance(host) {
+async function tStudentAttendance(host) {
+  if (!T.isFM()) {
+    host.replaceChildren(tPanel("Student Attendance", null, tNote("Only Form Masters can manage student attendance for their assigned class.")));
+    return;
+  }
   const me = await tLoadMe(), ac = await tAcademic();
-  if (!me.assignments.length) { host.replaceChildren(tPanel("Attendance", null, tNote("No class has been assigned to you yet."))); return; }
+  if (!me.assignments.length) { host.replaceChildren(tPanel("Student Attendance", null, tNote("No class has been assigned to you yet."))); return; }
   const classSel = tSel(me.assignments.map(c => [c.classId, c.className])), dateIn = tInput({ type: "date", value: tToday(), max: tToday() });
   const area = el("div"), msg = el("div"), recent = el("div");
   classSel.addEventListener("change", draw); dateIn.addEventListener("change", draw);
@@ -1917,10 +1920,14 @@ async function tAttendance(host) {
     try {
       if (!date) throw new Error("Choose a date.");
       const students = await tStudents(cid, tFindAssignment(me, cid));
-      const q = T.isFM() ? query(T.col("studentAttendance"), where("classId", "==", cid), where("date", "==", date)) : query(T.col("studentAttendance"), where("createdBy", "==", T.auth()), where("date", "==", date));
+      const q = query(T.col("studentAttendance"), where("classId", "==", cid), where("date", "==", date));
       const have = new Map(tRows(await getDocs(q)).filter(r => r.classId === cid && !r.deleted).map(r => [r.studentId, r]));
       const sels = new Map();
-      const rows = students.map((s, i) => { const x = tSel([["present", "Present"], ["absent", "Absent"], ["late", "Late"], ["excused", "Excused"]], have.has(s.id) ? have.get(s.id).status : "present"); sels.set(s.id, x); return [i + 1, s.fullName, s.admissionNo, x]; });
+      const rows = students.map((s, i) => {
+        const x = tSel([["present", "Present"], ["absent", "Absent"], ["late", "Late"], ["excused", "Excused"]], have.has(s.id) ? have.get(s.id).status : "present");
+        sels.set(s.id, x);
+        return [i + 1, s.fullName, s.admissionNo, x];
+      });
       const save = tBtn("Save register", async () => {
         try {
           const b = writeBatch(db);
@@ -1930,23 +1937,321 @@ async function tAttendance(host) {
             status: sels.get(s.id).value, note: "",
             teacherCode: T.code(), createdBy: T.auth(), updatedAt: serverTimestamp(), ...(have.has(s.id) ? {} : { createdAt: serverTimestamp() })
           }, { merge: true }));
-          await b.commit(); await tAudit("attendance.save", "Saved attendance " + cname + " " + date);
-          msg.replaceChildren(el("div", { class: "nk-msg ok", text: "Register saved for " + cname + " on " + date + "." })); toast("Attendance saved."); drawRecent();
+          await b.commit();
+          await tAudit("attendance.save", "Saved student attendance " + cname + " " + date);
+          msg.replaceChildren(el("div", { class: "nk-msg ok", text: "Register saved for " + cname + " on " + date + "." }));
+          toast("Student attendance saved.");
         } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
       });
-      area.replaceChildren(tTable(["#", "Student", "Adm. no.", "Status"], rows, "No students in this class yet."), el("div", { style: "margin-top:12px" }, students.length ? save : null));
-    } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
+      area.replaceChildren(
+        students.length ? el("div", null, nkTable(["#", "Student", "Admission", "Status"], rows.map(r => ({ cells: r })), "None."), el("div", { style: "margin-top:10px" }, save))
+          : tNote("No students in this class.")
+      );
+    } catch (e) { area.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
   }
-  async function drawRecent() {
+  host.replaceChildren(tPanel("Student Attendance (Form Master)", null, el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" }, classSel, dateIn), area, msg), recent);
+  draw();
+}
+
+async function tAttendance(host) {
+  /* My Attendance — teacher self check-in via School QR + live school photo */
+  const me = await tLoadMe();
+  const school = schoolSession.school || {};
+  const schoolId = T.sid();
+  const schoolName = school.name || schoolId;
+  const teacherCode = T.code();
+  const teacherName = me.fullName || me.name || teacherCode;
+  const today = tToday();
+  const lateAfter = "08:00"; // local HH:mm; after this = Late
+
+  const attCol = () => T.col("teacherAttendance");
+  const attDocId = date => [date, teacherCode].join("_");
+
+  const loadMine = async () => {
     try {
-      const all = tRows(await getDocs(query(T.col("studentAttendance"), where("createdBy", "==", T.auth())))).filter(r => !r.deleted), g = new Map();
-      all.forEach(r => { const k = r.date + "|" + r.className; const x = g.get(k) || { date: r.date, cls: r.className, p: 0, a: 0, l: 0 }; if (r.status === "absent") x.a++; else if (r.status === "late") x.l++; else x.p++; g.set(k, x); });
-      const rows = [...g.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(x => [x.date, x.cls, x.p, x.a, x.l]);
-      recent.replaceChildren(tPanel("My recent registers", null, tTable(["Date", "Class", "Present", "Absent", "Late"], rows, "You have not taken any register yet.")));
-    } catch (e) { recent.replaceChildren(tNote(explain(e), true)); }
-  }
-  host.replaceChildren(tPanel("Take attendance", null, el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" }, classSel, dateIn), area, msg), recent);
-  draw(); drawRecent();
+      const q = query(attCol(), where("teacherCode", "==", teacherCode), orderBy("date", "desc"), limit(60));
+      return tRows(await getDocs(q)).filter(r => !r.deleted);
+    } catch (e) {
+      // Fallback without composite index
+      const snap = await getDocs(attCol());
+      return tRows(snap).filter(r => !r.deleted && r.teacherCode === teacherCode)
+        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 60);
+    }
+  };
+
+  const compressPhoto = (dataUrl, maxSide = 960, quality = 0.72) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (w > maxSide || h > maxSide) {
+        const scale = maxSide / Math.max(w, h);
+        w = Math.round(w * scale); h = Math.round(h * scale);
+      }
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => reject(new Error("Could not process the captured photo."));
+    img.src = dataUrl;
+  });
+
+  const captureLivePhoto = () => new Promise(async (resolve, reject) => {
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+    } catch (e) {
+      reject(new Error("Camera access is required for a live school-background photo. Allow the camera and try again."));
+      return;
+    }
+    const video = el("video", { autoplay: true, playsinline: "true", muted: true, style: "width:100%;max-height:280px;background:#000;border-radius:10px" });
+    video.srcObject = stream;
+    const status = el("p", { class: "nk-note", text: "Point the camera at the school environment, then capture. Gallery uploads are not allowed." });
+    const stop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} };
+    const captureBtn = tBtn("Capture school photo", async () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = video.videoWidth || 640; c.height = video.videoHeight || 480;
+        c.getContext("2d").drawImage(video, 0, 0);
+        const raw = c.toDataURL("image/jpeg", 0.85);
+        stop();
+        const compact = await compressPhoto(raw);
+        if (compact.length > 350000) throw new Error("Photo is still too large. Try again with less detail.");
+        resolve(compact);
+      } catch (err) { stop(); reject(err); }
+    });
+    const cancelBtn = tBtn("Cancel", () => { stop(); reject(new Error("Photo capture cancelled.")); }, "sec");
+    openDialog("Live school photo", el("div", null, status, video, el("div", { class: "nk-bar", style: "margin-top:10px" }, captureBtn, cancelBtn)));
+  });
+
+  const parseSchoolQr = raw => {
+    const s = String(raw || "").trim();
+    // Formats: NAFBASE:SCHOOL:{schoolId}:{token}  or  NAFBASE|SCHOOL|schoolId|token
+    const parts = s.includes("|") ? s.split("|") : s.split(":");
+    if (parts.length < 4) throw new Error("This QR code is not a NAFBASE school attendance code.");
+    if (String(parts[0]).toUpperCase() !== "NAFBASE" || String(parts[1]).toUpperCase() !== "SCHOOL") {
+      throw new Error("Invalid school QR code.");
+    }
+    return { schoolId: parts[2], token: parts.slice(3).join(s.includes("|") ? "|" : ":") };
+  };
+
+  const verifySchoolQr = async scanned => {
+    const parsed = parseSchoolQr(scanned);
+    if (parsed.schoolId !== schoolId) throw new Error("This QR belongs to another school. Scan the QR code of " + schoolName + " only.");
+    const credSnap = await getDoc(doc(db, "schools", schoolId, "attendanceCredentials", "schoolQr"));
+    if (!credSnap.exists()) throw new Error("This school has no attendance QR credential yet. Ask the Platform Owner to generate one.");
+    const cred = credSnap.data() || {};
+    if (cred.active === false) throw new Error("The school attendance QR is deactivated.");
+    if (String(cred.token || "") !== String(parsed.token || "")) throw new Error("School QR verification failed. Ask the office for the current printed QR.");
+    return cred;
+  };
+
+  const scanQr = () => new Promise(async (resolve, reject) => {
+    let stream = null, raf = 0, stopped = false;
+    const stop = () => {
+      stopped = true;
+      if (raf) cancelAnimationFrame(raf);
+      try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    };
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    } catch (e) {
+      reject(new Error("Camera access is required to scan the school QR code."));
+      return;
+    }
+    const video = el("video", { autoplay: true, playsinline: "true", muted: true, style: "width:100%;max-height:280px;background:#000;border-radius:10px" });
+    video.srcObject = stream;
+    const manual = el("input", { class: "grow", placeholder: "Or paste QR payload if camera scan fails", style: "margin-top:8px" });
+    const status = el("p", { class: "nk-note", text: "Align the school QR inside the camera view." });
+    const finish = val => { stop(); resolve(String(val || "").trim()); };
+    const useManual = tBtn("Use pasted code", () => {
+      if (!manual.value.trim()) { toast("Paste the QR text first.", "error"); return; }
+      finish(manual.value);
+    }, "sec");
+    const cancelBtn = tBtn("Cancel", () => { stop(); reject(new Error("QR scan cancelled.")); }, "sec");
+    openDialog("Scan School QR", el("div", null, status, video, manual, el("div", { class: "nk-bar", style: "margin-top:10px" }, useManual, cancelBtn)));
+
+    const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        if (detector && video.readyState >= 2) {
+          const codes = await detector.detect(video);
+          if (codes && codes[0] && codes[0].rawValue) { finish(codes[0].rawValue); return; }
+        }
+      } catch (e) { /* keep trying */ }
+      raf = requestAnimationFrame(tick);
+    };
+    video.onloadedmetadata = () => { raf = requestAnimationFrame(tick); };
+  });
+
+  const doCheckIn = async () => {
+    try {
+      const existing = await getDoc(doc(attCol(), attDocId(today)));
+      if (existing.exists() && !(existing.data() || {}).deleted) {
+        throw new Error("You already checked in today. Duplicate check-in is not allowed.");
+      }
+      const scanned = await scanQr();
+      await verifySchoolQr(scanned);
+      toast("School QR verified. Capture the school background photo.");
+      const photo = await captureLivePhoto();
+      const now = new Date();
+      const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      const status = hhmm > lateAfter ? "late" : "present";
+      const rec = {
+        schoolId, schoolName,
+        teacherUid: T.auth(),
+        teacherCode,
+        teacherName,
+        date: today,
+        checkInAt: serverTimestamp(),
+        checkInLocalTime: hhmm,
+        checkOutAt: null,
+        checkOutStatus: "not_recorded",
+        status,
+        schoolPhotoDataUrl: photo,
+        photoCapturedLive: true,
+        qrVerified: true,
+        verified: true,
+        verificationStatus: "verified",
+        sessionName: (await tAcademic()).sessionName || "",
+        sessionId: (await tAcademic()).sessionId || "",
+        deleted: false,
+        createdAt: serverTimestamp(),
+        createdBy: T.auth(),
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(attCol(), attDocId(today)), rec);
+      // Super Admin real-time dashboard alert
+      try {
+        await setDoc(doc(collection(db, "platformAttendanceAlerts")), {
+          type: "teacher_check_in",
+          title: "NEW TEACHER CHECK-IN",
+          teacherName, teacherCode, teacherUid: T.auth(),
+          schoolId, schoolName,
+          date: today,
+          checkInLocalTime: hhmm,
+          status,
+          recordId: attDocId(today),
+          at: serverTimestamp(),
+          createdBy: T.auth(),
+          read: false
+        });
+      } catch (alertErr) {
+        console.warn("Attendance alert not written:", alertErr && alertErr.message);
+      }
+      await tAudit("teacher.attendance.checkin", "Teacher check-in " + today + " (" + status + ")");
+      toast("Check-in successful — " + (status === "late" ? "Late" : "Present") + ".");
+      render();
+    } catch (e) {
+      if (String(e && e.message || "").includes("cancelled")) return;
+      toast(explain(e), "error");
+    }
+  };
+
+  const doCheckOut = async () => {
+    try {
+      const ref = doc(attCol(), attDocId(today));
+      const snap = await getDoc(ref);
+      if (!snap.exists() || (snap.data() || {}).deleted) throw new Error("No check-in found for today. Check in first.");
+      const data = snap.data() || {};
+      if (data.checkOutAt || data.checkOutStatus === "recorded") throw new Error("Check-out already recorded for today.");
+      if (data.teacherCode !== teacherCode && data.teacherUid !== T.auth()) throw new Error("This attendance record is not yours.");
+      await updateDoc(ref, {
+        checkOutAt: serverTimestamp(),
+        checkOutStatus: "recorded",
+        checkOutLocalTime: (() => { const n = new Date(); return String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); })(),
+        updatedAt: serverTimestamp()
+      });
+      await tAudit("teacher.attendance.checkout", "Teacher check-out " + today);
+      toast("Check-out recorded.");
+      render();
+    } catch (e) { toast(explain(e), "error"); }
+  };
+
+  let tab = "scan";
+  const render = async () => {
+    host.replaceChildren(tNote("Loading My Attendance..."));
+    let rows = [];
+    try { rows = await loadMine(); } catch (e) {
+      host.replaceChildren(tPanel("My Attendance", null, el("div", { class: "nk-msg err", text: explain(e) })));
+      return;
+    }
+    const todayRec = rows.find(r => r.date === today);
+    const nav = el("div", { class: "nk-tabs" });
+    const body = el("div");
+    const tabs = [
+      ["scan", "Scan School QR"],
+      ["history", "Check-in History"],
+      ["checkout", "Check-out"],
+      ["summary", "My Attendance Summary"]
+    ];
+    const show = name => {
+      tab = name;
+      nav.replaceChildren(...tabs.map(([k, label]) => el("button", {
+        type: "button", class: k === tab ? "on" : "", text: label,
+        onclick: () => show(k)
+      })));
+      if (tab === "scan") {
+        body.replaceChildren(
+          tPanel("Scan School QR / Check-in", null,
+            el("p", { class: "nk-note", text: "Scan the official QR at " + schoolName + ", then capture a live photo of the school environment. Gallery photos are not accepted." }),
+            todayRec
+              ? el("div", { class: "nk-msg ok", text: "Already checked in today at " + (todayRec.checkInLocalTime || "—") + " · Status: " + String(todayRec.status || "").toUpperCase() + "." })
+              : tBtn("Start check-in (scan QR)", doCheckIn)
+          )
+        );
+      } else if (tab === "history") {
+        body.replaceChildren(
+          tPanel("Check-in History", null,
+            rows.length
+              ? nkTable(["Date", "Check-in", "Status", "Check-out", "Verified"], rows.map(r => ({
+                  cells: [
+                    r.date || "—",
+                    r.checkInLocalTime || "—",
+                    String(r.status || "—").toUpperCase(),
+                    r.checkOutStatus === "recorded" ? (r.checkOutLocalTime || "Recorded") : "Not Recorded",
+                    r.verified ? "Yes" : "—"
+                  ]
+                })), "No check-ins yet.")
+              : tNote("No check-in history yet.")
+          )
+        );
+      } else if (tab === "checkout") {
+        body.replaceChildren(
+          tPanel("Check-out (optional)", null,
+            el("p", { class: "nk-note", text: "Check-out is optional. Skipping it does not cancel your check-in or change Present/Late to Absent." }),
+            !todayRec
+              ? el("div", { class: "nk-msg err", text: "No check-in for today." })
+              : todayRec.checkOutStatus === "recorded"
+                ? el("div", { class: "nk-msg ok", text: "Check-out already recorded at " + (todayRec.checkOutLocalTime || "—") + "." })
+                : tBtn("Record check-out now", doCheckOut)
+          )
+        );
+      } else {
+        const present = rows.filter(r => r.status === "present").length;
+        const late = rows.filter(r => r.status === "late").length;
+        const missingOut = rows.filter(r => r.checkOutStatus !== "recorded").length;
+        body.replaceChildren(
+          tPanel("My Attendance Summary", null,
+            el("div", { class: "nk-stats" },
+              el("div", { class: "nk-stat" }, el("small", { text: "Records" }), el("strong", { text: String(rows.length) })),
+              el("div", { class: "nk-stat" }, el("small", { text: "Present" }), el("strong", { text: String(present) })),
+              el("div", { class: "nk-stat" }, el("small", { text: "Late" }), el("strong", { text: String(late) })),
+              el("div", { class: "nk-stat" }, el("small", { text: "Missing check-out" }), el("strong", { text: String(missingOut) }))
+            ),
+            tNote("Teacher: " + teacherName + " · ID: " + teacherCode + " · School: " + schoolName)
+          )
+        );
+      }
+    };
+    host.replaceChildren(el("div", { class: "nk" }, nav, body));
+    show(tab);
+  };
+  await render();
 }
 
 /* ---- Messages ---- */
@@ -2076,7 +2381,7 @@ const NOT_FOR_PRINCIPAL = ["students", "feePayments", "feeStructure", "feeAccoun
 const ROLE_WRITE = {
   principal: { except: NOT_FOR_PRINCIPAL },
   vice_principal: { except: NOT_FOR_PRINCIPAL },
-  teacher: ["studentAttendance", "attendanceReports", "caMarks", "examMarks", "cbtQuestions", "cbtExams", "cbtPractice", "elearningAssignments", "learningMaterials", "learningProgress", "behaviour", "warnings", "parentMessages", "noticeBoard", "staffOutbox"],
+  teacher: ["caMarks", "examMarks", "cbtQuestions", "cbtExams", "cbtPractice", "elearningAssignments", "learningMaterials", "learningProgress", "behaviour", "warnings", "parentMessages", "noticeBoard", "staffOutbox"],
   form_master: ["studentAttendance", "attendanceReports", "behaviour", "warnings", "welfare", "parentMessages", "marksVerification", "reportCards", "resultSheets", "broadsheets", "classLists", "staffOutbox"],
   accountant: ["notices", "feeCategories", "feeStructure", "feeAccounts", "feePayments", "schoolExpenses", "financeReports", "feeSettings", "savedReports"],
   librarian: ["libraryBooks", "libraryMembers", "bookIssues", "libraryReports"]
@@ -2209,569 +2514,450 @@ function schoolEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-/* ========== NAFBASE Fees & Payment (school-scoped, no Financial Period) ========== */
+/* ========== NAFBASE Fees & Payments (v2 — clean replacement) ========== */
 async function renderNafbaseFeesPayment(hostEl) {
   const host = hostEl || document.getElementById("schoolWorkspace") || document.getElementById("schoolMain");
-  if (!host) {
-    toast("Fees workspace is not available on this screen.", "error");
-    return;
-  }
-  // Ensure school context exists (Platform Owner ops path may set it just before this call).
+  if (!host) { toast("Fees workspace is not available on this screen.", "error"); return; }
   if (!schoolSession || !schoolSession.school || !schoolSession.school.id) {
     host.replaceChildren(el("div", { class: "school-empty", text: "Select a school first, then open Fees & Payment." }));
     return;
   }
   const sid = String(schoolSession.school.id);
+  const isOwner = !!(typeof currentOwner !== "undefined" && currentOwner);
   const accessRole = String((schoolSession.access && (schoolSession.access.legacyRole || schoolSession.access.role)) || "");
-  const accessRank = String((schoolSession.access && schoolSession.access.rank) || "");
-  const canManage = !!(typeof currentOwner !== "undefined" && currentOwner)
-    || ["head", "accountant"].includes(accessRole)
-    || /head|accountant|owner/i.test(accessRank);
+  const canManage = isOwner || accessRole === "accountant";
 
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading Fees & Payment..." }));
 
-  let bankDocs = [], feeDocs = [], payDocs = [], classDocs = [], sectionDocs = [], studentDocs = [], academic = {};
+  let feeDocs = [], payDocs = [], classDocs = [], sectionDocs = [], studentDocs = [], academic = {}, schoolInfo = {};
   try {
     const results = await Promise.all([
-      schoolReadCollection("feeSettings").catch(() => []),
       schoolReadCollection("feeStructure").catch(() => []),
       schoolReadCollection("feePayments").catch(() => []),
       schoolReadCollection("schoolClasses").catch(() => []),
       schoolReadCollection("schoolSections").catch(() => []),
       schoolReadCollection("students").catch(() => []),
-      getDoc(doc(db, "schools", sid, "academicState", "current")).catch(() => null)
+      getDoc(doc(db, "schools", sid, "academicState", "current")).catch(() => null),
+      getDoc(doc(db, "schools", sid)).catch(() => null)
     ]);
-    bankDocs = results[0] || [];
-    feeDocs = results[1] || [];
-    payDocs = results[2] || [];
-    classDocs = results[3] || [];
-    sectionDocs = results[4] || [];
-    studentDocs = results[5] || [];
-    const academicSnap = results[6];
+    feeDocs = results[0] || [];
+    payDocs = results[1] || [];
+    classDocs = results[2] || [];
+    sectionDocs = results[3] || [];
+    studentDocs = results[4] || [];
+    const academicSnap = results[5];
     academic = academicSnap && academicSnap.exists && academicSnap.exists() ? academicSnap.data() : {};
-  } catch (err) {
-    host.replaceChildren(el("div", { class: "school-empty", text: "Could not load fee data: " + ((err && err.message) || err) }));
+    const schoolSnap = results[6];
+    schoolInfo = schoolSnap && schoolSnap.exists && schoolSnap.exists() ? schoolSnap.data() : (schoolSession.school || {});
+  } catch (e) {
+    host.replaceChildren(el("div", { class: "message error", text: explain(e) }));
     return;
   }
 
-  const sessionName = String(academic.sessionName || academic.currentSessionName || academic.session || schoolSession.school.currentSession || "").trim();
-  const termName = String(academic.termName || academic.currentTermName || academic.term || "").trim();
-  const classes = (classDocs || []).filter(c => !c.deleted && String(c.status || "active").toLowerCase() !== "inactive");
-  const sections = (sectionDocs || []).filter(s => !s.deleted && String(s.status || "active").toLowerCase() !== "inactive");
-  const students = (studentDocs || []).filter(s => !s.deleted && String(s.status || "active").toLowerCase() !== "transferred");
-  const fees = (feeDocs || []).filter(f => !f.deleted && String(f.status || "active").toLowerCase() !== "removed");
-  const payments = (payDocs || []).filter(p => !p.deleted);
-  const pending = payments.filter(p => !(p.approved === true || ["approved", "paid"].includes(String(p.status || "").toLowerCase())) && String(p.status || "").toLowerCase() !== "rejected");
-  const bank = (bankDocs || []).find(b => !b.deleted) || (bankDocs || [])[0] || {};
+  const sessionName = academic.sessionName || academic.currentSessionName || academic.session || "";
+  const termName = academic.termName || academic.currentTermName || academic.term || "";
+  const termSuggest = (() => {
+    const t = String(termName).toLowerCase();
+    if (t.includes("first") || t.includes("1st") || t === "1") return "First Term";
+    if (t.includes("second") || t.includes("2nd") || t === "2") return "Second Term";
+    if (t.includes("third") || t.includes("3rd") || t === "3") return "Third Term";
+    return termName || "Term";
+  })();
+  const suggestedTitle = [termSuggest, "School Fees", sessionName].filter(Boolean).join(" ").trim() || "School Fees";
 
-  const classNames = [...new Set(classes.map(c => String(c.name || c.className || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const sectionsFor = (className) => {
-    const cn = String(className || "").trim().toLowerCase();
-    const classRow = classes.find(c => String(c.name || c.className || "").trim().toLowerCase() === cn);
-    const fromSections = sections.filter(s =>
-      (s.classId && classRow && s.classId === classRow.id) ||
-      (s.className && String(s.className).trim().toLowerCase() === cn) ||
-      (!s.classId && !s.className)
-    ).map(s => String(s.name || s.sectionName || s.arm || "").trim());
-    const fromStudents = students.filter(st => String(st.className || st.class || "").trim().toLowerCase() === cn)
-      .map(st => String(st.sectionName || st.section || st.armName || st.arm || "").trim());
-    return [...new Set([...fromSections, ...fromStudents].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const fees = feeDocs.filter(f => !f.deleted).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  const payments = payDocs.filter(p => !p.deleted).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  const classes = classDocs.filter(c => !c.deleted);
+  const sections = sectionDocs.filter(s => !s.deleted);
+  const students = studentDocs.filter(s => !s.deleted);
+
+  const money = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const statusBadge = st => {
+    const s = String(st || "pending").toLowerCase();
+    const cls = s === "paid" || s === "approved" ? "active" : s === "rejected" ? "suspended" : "inactive";
+    const label = s === "paid" || s === "approved" ? "PAID" : s === "rejected" ? "REJECTED" : "PENDING";
+    return el("span", { class: "nk-badge " + cls, text: label });
   };
-  const money = n => "₦" + Number(n || 0).toLocaleString("en-NG");
-  const esc = (typeof schoolEscape === "function") ? schoolEscape : (v => String(v == null ? "" : v));
 
-  let tab = "publish";
-  const root = el("div", { class: "school-panel" });
-  const head = el("div", { class: "school-panel-head" },
-    el("div", null,
-      el("h3", { text: "Fees & Payment" }),
-      el("div", { class: "school-muted", text: (schoolSession.school.name || sid) + " · Parents see fees that match their linked children's class." })
-    )
-  );
-  const tabs = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px" });
-  const body = el("div");
-  root.append(head, tabs, body);
+  let tab = "create";
+  const root = el("div", { class: "nk" });
+  const nav = el("div", { class: "nk-tabs" });
+  const view = el("div");
 
-  const tabDefs = () => [
-    ["publish", "Publish Fees"],
-    ["bank", "Bank Account"],
-    ["verify", "Verify Receipts (" + pending.length + ")"],
-    ["payments", "All Payments (" + payments.length + ")"]
+  const tabs = [
+    ["create", "Create Fee"],
+    ["fees", "Published Fees (" + fees.length + ")"],
+    ["submissions", "Payment Submissions (" + payments.filter(p => String(p.status || "").toLowerCase() === "pending").length + ")"],
+    ["records", "Payment Records (" + payments.length + ")"]
   ];
 
-  const refreshParentMirror = async () => {
+  async function refreshParentMirror() {
     if (typeof window.NAFBASEParentSyncSchool === "function") {
-      try { await window.NAFBASEParentSyncSchool(sid); } catch (e) { console.warn("Parent fee mirror refresh:", e); }
+      try { await window.NAFBASEParentSyncSchool(sid); } catch (e) { console.warn("Parent mirror refresh:", e); }
     }
-  };
+  }
 
-  const generateAccountsForFee = async (fee) => {
-    const cn = String(fee.className || "").trim().toLowerCase();
-    const cid = String(fee.classId || "").trim();
-    const secList = Array.isArray(fee.sections)
-      ? fee.sections.map(s => String(s).trim().toLowerCase()).filter(Boolean)
-      : String(fee.sections || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-    const secIdList = Array.isArray(fee.sectionIds) ? fee.sectionIds.map(String) : [];
-    const matched = students.filter(st => {
-      const stClassId = String(st.classId || "").trim();
-      const stClass = String(st.className || st.class || "").trim().toLowerCase();
-      const classOk = (cid && stClassId && stClassId === cid) || (cn && stClass === cn);
-      if (!classOk) return false;
-      if (!secList.length && !secIdList.length) return true; // all sections in class
-      const stSec = String(st.sectionName || st.section || st.armName || st.arm || "").trim().toLowerCase();
-      const stSecId = String(st.sectionId || "").trim();
-      if (secIdList.length && stSecId && secIdList.includes(stSecId)) return true;
-      if (secList.length && stSec && secList.includes(stSec)) return true;
-      // Student has no section recorded: only include when fee is class-wide
-      if (!stSec && !stSecId) return !secList.length && !secIdList.length;
-      return false;
+  async function nextReceiptNo() {
+    const year = String(new Date().getFullYear());
+    const ref = doc(db, "schools", sid, "feeReceiptCounters", year);
+    return await runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      let last = 0;
+      if (snap.exists()) last = Number(snap.data().last || 0);
+      const next = last + 1;
+      if (snap.exists()) tx.update(ref, { last: next, schoolId: sid });
+      else tx.set(ref, { schoolId: sid, last: next });
+      return "NFB-" + year + "-" + String(next).padStart(5, "0");
     });
-    let batch = writeBatch(db), n = 0, created = 0;
-    const flush = async () => { if (n) { await batch.commit(); batch = writeBatch(db); n = 0; } };
-    for (const st of matched) {
-      const acctId = "auto_" + String(st.id).replace(/[^\w-]/g, "_") + "_" + String(fee.session || "").replace(/[^\w-]/g, "_") + "_" + String(fee.term || "").replace(/[^\w-]/g, "_");
-      const acctRef = doc(db, "schools", sid, "feeAccounts", acctId);
-      const existing = await getDoc(acctRef);
-      const amount = Number(fee.amount || 0);
-      const uid = (auth.currentUser && auth.currentUser.uid) || "";
-      if (existing.exists()) {
-        const prev = existing.data();
-        const already = Array.isArray(prev.appliedFeeIds) && fee.id && prev.appliedFeeIds.includes(fee.id);
-        // Do not create duplicate charges when the same published fee is re-applied.
-        if (already) {
-          batch.update(acctRef, {
-            className: st.className || st.class || prev.className || fee.className || "",
-            classId: st.classId || prev.classId || fee.classId || "",
-            sectionName: st.sectionName || st.section || prev.sectionName || "",
-            sectionId: st.sectionId || prev.sectionId || "",
-            updatedAt: serverTimestamp(), updatedBy: uid
-          });
-        } else {
-          const due = Math.round((Number(prev.totalDue || 0) + amount) * 100) / 100;
-          const paid = Number(prev.totalPaid || 0);
-          const bal = Math.round((due - paid) * 100) / 100;
-          batch.update(acctRef, {
-            totalDue: due, balance: bal,
-            status: bal <= 0 ? "paid" : paid > 0 ? "partial" : "outstanding",
-            className: st.className || st.class || prev.className || fee.className || "",
-            classId: st.classId || prev.classId || fee.classId || "",
-            sectionName: st.sectionName || st.section || prev.sectionName || "",
-            sectionId: st.sectionId || prev.sectionId || "",
-            feeCategories: [...new Set([...(Array.isArray(prev.feeCategories) ? prev.feeCategories : []), fee.category || fee.title || "Fee"])],
-            appliedFeeIds: [...new Set([...(Array.isArray(prev.appliedFeeIds) ? prev.appliedFeeIds : []), fee.id].filter(Boolean))],
-            updatedAt: serverTimestamp(), updatedBy: uid
-          });
-        }
-      } else {
-        batch.set(acctRef, {
-          schoolId: sid, studentId: st.id,
-          studentName: st.fullName || st.studentName || st.name || "",
-          admissionNo: st.admissionNo || st.admissionNumber || "",
-          parentUid: st.parentUid || st.guardianUid || "",
-          classId: st.classId || fee.classId || "", className: st.className || st.class || fee.className || "",
-          sectionId: st.sectionId || "", sectionName: st.sectionName || st.section || st.armName || st.arm || "",
-          session: fee.session || sessionName, term: fee.term || termName,
-          feeCategories: [fee.category || fee.title || "Fee"], appliedFeeIds: [fee.id],
-          totalDue: amount, totalPaid: 0, balance: amount, status: "outstanding",
-          generatedFromFeeStructure: true, createdAt: serverTimestamp(),
-          createdBy: uid, deleted: false
-        });
-        created++;
-      }
-      n++; if (n >= 400) await flush();
-    }
-    await flush();
-    return { matched: matched.length, created };
-  };
+  }
 
-  const draw = () => {
-    tabs.replaceChildren(...tabDefs().map(([id, label]) => {
-      const b = el("button", { type: "button", class: "school-btn" + (tab === id ? "" : " secondary"), text: label });
-      b.onclick = () => { tab = id; draw(); };
-      return b;
-    }));
+  function buildOfficialReceiptHtml(payment, student, school) {
+    const logo = school.logoDataUrl || school.logo || school.logoUrl || "";
+    const logoHtml = logo
+      ? `<img src="${logo}" alt="School logo" style="max-height:72px;max-width:120px;object-fit:contain">`
+      : `<div style="width:72px;height:72px;border:1px dashed #aaa;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#666">LOGO</div>`;
+    const addr = [school.address, school.city, school.state].filter(Boolean).join(", ");
+    const contact = [school.phone, school.email, school.supportPhone, school.supportEmail].filter(Boolean).join(" · ");
+    const paidDate = payment.approvedAt
+      ? (payment.approvedAt.toDate ? payment.approvedAt.toDate() : new Date(payment.approvedAt)).toLocaleString()
+      : new Date().toLocaleString();
+    return `<!doctype html><html><head><meta charset="utf-8"><title>Official Payment Receipt ${schoolEscape(payment.officialReceiptNo || "")}</title>
+<style>
+body{font-family:Arial,sans-serif;color:#10251a;margin:0;padding:24px;background:#fff}
+.receipt{max-width:720px;margin:0 auto;border:2px solid #006030;border-radius:12px;padding:28px}
+.header{display:flex;gap:16px;align-items:center;border-bottom:2px solid #e3e6dd;padding-bottom:14px;margin-bottom:16px}
+.header h1{margin:0;font-size:18px;color:#00391d}
+.header p{margin:2px 0;font-size:12px;color:#445}
+.badge{display:inline-block;background:#e8f7ee;color:#08704f;border:1px solid #b7e0c5;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+td{padding:8px 6px;border-bottom:1px solid #edf1eb;font-size:13px;vertical-align:top}
+td:first-child{color:#5a6b61;width:38%}
+.footer{margin-top:28px;display:flex;justify-content:space-between;align-items:flex-end}
+.sign{width:42%;text-align:center;border-top:1px solid #333;padding-top:8px;font-size:12px;color:#444}
+.thanks{text-align:center;margin-top:22px;font-weight:700;color:#006030}
+@media print{body{padding:0}.receipt{border:none}}
+</style></head><body><div class="receipt">
+<div class="header">${logoHtml}<div>
+<h1>${schoolEscape(school.name || school.schoolName || "School")}</h1>
+<p>${schoolEscape(addr || "Address not set")}</p>
+<p>${schoolEscape(contact || "")}</p>
+</div></div>
+<div style="text-align:center;margin:10px 0 18px">
+<div style="font-size:16px;font-weight:800;letter-spacing:.04em;color:#00391d">OFFICIAL PAYMENT RECEIPT</div>
+<div class="badge" style="margin-top:8px">🟢 PAID</div>
+</div>
+<table>
+<tr><td>Child's Name</td><td><strong>${schoolEscape(payment.studentName || student?.fullName || "")}</strong></td></tr>
+<tr><td>Student ID</td><td>${schoolEscape(payment.admissionNo || student?.admissionNo || student?.admissionNumber || payment.studentId || "")}</td></tr>
+<tr><td>Class / Section</td><td>${schoolEscape([payment.className || student?.className, payment.sectionName || student?.sectionName || student?.section || student?.arm].filter(Boolean).join(" · "))}</td></tr>
+<tr><td>Fee Title</td><td>${schoolEscape(payment.feeTitle || payment.category || payment.title || "School Fees")}</td></tr>
+<tr><td>Academic Session</td><td>${schoolEscape(payment.session || "")}</td></tr>
+<tr><td>Academic Term</td><td>${schoolEscape(payment.term || "")}</td></tr>
+<tr><td>Amount Paid</td><td><strong>${schoolEscape(money(payment.amount))}</strong></td></tr>
+<tr><td>Official Receipt No.</td><td><strong>${schoolEscape(payment.officialReceiptNo || "")}</strong></td></tr>
+<tr><td>Payment / Approval Date</td><td>${schoolEscape(paidDate)}</td></tr>
+</table>
+<div class="footer">
+<div class="sign">Authorized Signature</div>
+<div class="sign">School Stamp</div>
+</div>
+<div class="thanks">Thank you for your payment.</div>
+</div>
+<script>window.onload=function(){window.print()}<\/script>
+</body></html>`;
+  }
 
-    if (tab === "bank") {
-      const allBanks = (bankDocs || []).filter(b => !b.deleted);
-      const wrap = el("div");
-      wrap.append(
-        el("h4", { style: "color:#08704f;margin:0 0 8px", text: "Bank Account Details" }),
-        el("p", { class: "school-muted", text: "Parents see these accounts under School Fees. You can add, edit, or remove accounts." })
-      );
+  function openReceiptPrint(payment) {
+    const st = students.find(s => s.id === payment.studentId) || {};
+    const html = buildOfficialReceiptHtml(payment, st, schoolInfo);
+    const w = window.open("", "_blank");
+    if (!w) { toast("Allow pop-ups to print the receipt.", "error"); return; }
+    w.document.write(html);
+    w.document.close();
+  }
 
-      const list = el("div", { style: "display:grid;gap:10px;margin:12px 0 18px" });
-      if (!allBanks.length) {
-        list.append(el("div", { class: "school-empty", text: "No bank accounts saved yet." }));
-      } else {
-        allBanks.forEach(b => {
-          const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:12px" });
-          card.append(
-            el("div", { style: "font-weight:700", text: (b.bankName || "Bank") + " · " + (b.accountName || "") }),
-            el("div", { class: "school-muted", text: "Account number: " + (b.accountNumber || "—") }),
-            b.notes ? el("div", { class: "school-muted", text: b.notes }) : null
-          );
-          if (canManage) {
-            const actions = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px" });
-            const editBtn = el("button", { type: "button", class: "school-btn secondary", text: "Edit" });
-            editBtn.onclick = () => {
-              bankName.value = b.bankName || "";
-              accountName.value = b.accountName || "";
-              accountNumber.value = b.accountNumber || "";
-              notes.value = b.notes || "";
-              editingId.value = b.id || "";
-              save.textContent = "Update bank account";
-              msg.textContent = "Editing: " + (b.bankName || b.accountNumber || "account");
-              form.scrollIntoView({ block: "nearest" });
-            };
-            const delBtn = el("button", { type: "button", class: "school-btn danger", text: "Remove" });
-            delBtn.onclick = async () => {
-              if (!confirm("Remove this bank account? Parents will no longer see it.")) return;
-              try {
-                await updateDoc(doc(db, "schools", sid, "feeSettings", b.id), {
-                  deleted: true, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
-                });
-                b.deleted = true;
-                await refreshParentMirror();
-                toast("Bank account removed.");
-                draw();
-              } catch (e) { toast((e && e.message) || "Could not remove.", "error"); }
-            };
-            actions.append(editBtn, delBtn);
-            card.append(actions);
-          }
-          list.append(card);
-        });
-      }
-      wrap.append(list);
-
-      const form = el("form", { style: "max-width:520px;display:grid;gap:10px" });
-      const editingId = el("input", { type: "hidden", value: "" });
-      const bankName = el("input", { required: true, placeholder: "e.g. Zenith Bank / Opay" });
-      const accountName = el("input", { required: true, placeholder: "Account name" });
-      const accountNumber = el("input", { required: true, placeholder: "Account number", maxlength: "12" });
-      const notes = el("textarea", { placeholder: "Optional note for parents" });
-      const msg = el("p", { class: "school-muted", role: "status" });
-      const save = el("button", { type: "submit", class: "school-btn", text: "Add bank account" });
-      const clearBtn = el("button", { type: "button", class: "school-btn secondary", text: "Clear form" });
-      clearBtn.onclick = () => {
-        editingId.value = ""; bankName.value = ""; accountName.value = ""; accountNumber.value = ""; notes.value = "";
-        save.textContent = "Add bank account"; msg.textContent = "";
-      };
-      if (!canManage) { save.disabled = true; msg.textContent = "View only — Platform Owner can manage bank details."; }
-      form.append(
-        editingId,
-        el("div", { class: "school-field" }, el("label", { text: "Bank name *" }), bankName),
-        el("div", { class: "school-field" }, el("label", { text: "Account name *" }), accountName),
-        el("div", { class: "school-field" }, el("label", { text: "Account number *" }), accountNumber),
-        el("div", { class: "school-field" }, el("label", { text: "Note for parents (optional)" }), notes),
-        el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, save, clearBtn),
-        msg
-      );
-      form.onsubmit = async (ev) => {
-        ev.preventDefault();
-        try {
-          if (!canManage) throw new Error("Only the Platform Owner can edit bank details.");
-          const num = String(accountNumber.value || "").trim();
-          if (!/^[0-9]{8,12}$/.test(num)) throw new Error("Enter a valid account number (8–12 digits).");
-          const id = editingId.value.trim();
-          const ref = id ? doc(db, "schools", sid, "feeSettings", id) : doc(collection(db, "schools", sid, "feeSettings"));
-          const payload = {
-            schoolId: sid,
-            bankName: bankName.value.trim(),
-            accountName: accountName.value.trim(),
-            accountNumber: num,
-            notes: notes.value.trim(),
-            deleted: false,
-            updatedAt: serverTimestamp(),
-            updatedBy: auth.currentUser.uid,
-            createdAt: serverTimestamp(),
-            createdBy: auth.currentUser.uid
-          };
-          await setDoc(ref, payload, { merge: true });
-          if (!id) bankDocs.push({ id: ref.id, ...payload });
-          else {
-            const row = bankDocs.find(x => x.id === id);
-            if (row) Object.assign(row, payload);
-          }
-          await refreshParentMirror();
-          toast(id ? "Bank account updated." : "Bank account added.");
-          clearBtn.onclick();
-          draw();
-        } catch (e) {
-          msg.textContent = (e && e.message) || "Could not save.";
-          toast((e && e.message) || "Save failed", "error");
-        }
-      };
-      wrap.append(el("h4", { style: "color:#08704f;margin:18px 0 8px", text: "Add / edit bank account" }), form);
-      body.replaceChildren(wrap);
-      return;
-    }
-
-    if (tab === "publish") {
-      const form = el("form", { style: "max-width:560px;display:grid;gap:10px" });
-      const title = el("input", { required: true, placeholder: "e.g. School Fees — First Term" });
-      const amount = el("input", { type: "number", min: "1", step: "0.01", required: true, placeholder: "Amount in Naira" });
-      const classSel = el("select", { required: true });
-      classSel.append(el("option", { value: "", text: "— Select class —" }));
-      classNames.forEach(n => classSel.append(el("option", { value: n, text: n })));
-      const secSel = el("select", { multiple: true, size: "5", style: "min-height:110px" });
-      const fillSections = () => {
-        secSel.replaceChildren();
-        const list = sectionsFor(classSel.value);
-        list.forEach(s => secSel.append(el("option", { value: s, text: s })));
-        if (!list.length) secSel.append(el("option", { value: "", disabled: true, text: "No sections listed (fee applies to whole class)" }));
-      };
-      classSel.onchange = fillSections; fillSections();
-      const sessionInp = el("input", { value: sessionName, placeholder: "Academic session", required: true });
-      const termInp = el("select");
-      [["first", "First Term"], ["second", "Second Term"], ["third", "Third Term"]].forEach(([v, t]) => {
-        const o = el("option", { value: v, text: t });
-        if (String(termName).toLowerCase().includes(v) || String(termName).toLowerCase() === t.toLowerCase()) o.selected = true;
-        termInp.append(o);
+  async function approvePayment(payment) {
+    if (!isOwner) { toast("Only the Platform Owner can approve payments.", "error"); return; }
+    if (String(payment.status || "").toLowerCase() === "paid") { toast("Already approved."); return; }
+    try {
+      const receiptNo = payment.officialReceiptNo || await nextReceiptNo();
+      await updateDoc(doc(db, "schools", sid, "feePayments", payment.id), {
+        status: "paid",
+        approved: true,
+        verified: true,
+        officialReceiptNo: receiptNo,
+        approvedAt: serverTimestamp(),
+        approvedBy: auth.currentUser.uid,
+        updatedAt: serverTimestamp()
       });
-      const note = el("textarea", { rows: "2", placeholder: "Extra note (optional)" });
-      const active = el("input", { type: "checkbox" }); active.checked = true;
-      const msg = el("p", { class: "school-muted", role: "status" });
-      const submit = el("button", { type: "submit", class: "school-btn", text: "Publish fee to class" });
-      if (!canManage) { submit.disabled = true; msg.textContent = "View only — Platform Owner can publish fees."; }
-      form.append(
-        el("div", { class: "school-field" }, el("label", { text: "Fee title / description *" }), title),
-        el("div", { class: "school-field" }, el("label", { text: "Amount (₦) *" }), amount),
-        el("div", { class: "school-field" }, el("label", { text: "Class *" }), classSel),
-        el("div", { class: "school-field" }, el("label", { text: "Sections (optional — empty = all sections)" }), secSel),
-        el("div", { class: "school-field" }, el("label", { text: "Session *" }), sessionInp),
-        el("div", { class: "school-field" }, el("label", { text: "Term *" }), termInp),
-        el("div", { class: "school-field" }, el("label", { text: "Extra note" }), note),
-        el("label", { style: "display:flex;align-items:center;gap:8px;font-weight:600" }, active, el("span", { text: "Active (visible to matching parents)" })),
-        submit, msg
-      );
-      form.onsubmit = async (ev) => {
-        ev.preventDefault();
-        try {
-          if (!canManage) throw new Error("Only the Platform Owner can publish fees.");
-          const val = Number(amount.value);
-          if (!(val > 0)) throw new Error("Enter a valid amount.");
-          if (!classSel.value) throw new Error("Select a class.");
-          if (!sessionInp.value.trim()) throw new Error("Enter the academic session.");
-          const selectedSections = [...secSel.selectedOptions].map(o => o.value).filter(Boolean);
-          submit.disabled = true; submit.textContent = "Publishing...";
-          const ref = doc(collection(db, "schools", sid, "feeStructure"));
-          const selectedClass = classes.find(c => String(c.name || c.className || "").trim() === classSel.value.trim())
-            || classes.find(c => c.id === classSel.value);
-          const selectedSectionObjs = sections.filter(s => {
-            const nm = String(s.name || s.sectionName || s.arm || "").trim();
-            return selectedSections.includes(nm);
-          }).filter(s => {
-            if (!selectedClass) return true;
-            if (s.classId && selectedClass.id && s.classId === selectedClass.id) return true;
-            if (s.className && String(s.className).trim().toLowerCase() === String(selectedClass.name || selectedClass.className || "").trim().toLowerCase()) return true;
-            if (!s.classId && !s.className) return true;
-            return false;
-          });
-          const feeData = {
-            schoolId: sid,
-            category: title.value.trim(),
-            title: title.value.trim(),
-            amount: val,
-            classId: selectedClass ? selectedClass.id : "",
-            className: classSel.value.trim(),
-            sections: selectedSections,
-            sectionIds: selectedSectionObjs.map(s => s.id).filter(Boolean),
-            session: sessionInp.value.trim(),
-            term: termInp.value,
-            note: note.value.trim(),
-            status: active.checked ? "active" : "inactive",
-            createdAt: serverTimestamp(),
-            createdBy: auth.currentUser.uid,
-            updatedAt: serverTimestamp(),
-            deleted: false
-          };
-          await setDoc(ref, feeData);
-          feeData.id = ref.id;
-          fees.unshift(feeData);
-          let result = { matched: 0, created: 0 };
-          if (active.checked) {
-            result = await generateAccountsForFee(feeData);
+      payment.status = "paid";
+      payment.approved = true;
+      payment.verified = true;
+      payment.officialReceiptNo = receiptNo;
+      toast("Payment approved. Receipt " + receiptNo);
+      await refreshParentMirror();
+      draw();
+    } catch (e) { toast(explain(e), "error"); }
+  }
+
+  async function rejectPayment(payment) {
+    if (!isOwner) { toast("Only the Platform Owner can reject payments.", "error"); return; }
+    const reason = prompt("Rejection reason (optional):") || "";
+    try {
+      await updateDoc(doc(db, "schools", sid, "feePayments", payment.id), {
+        status: "rejected",
+        approved: false,
+        verified: false,
+        rejectedAt: serverTimestamp(),
+        rejectedBy: auth.currentUser.uid,
+        rejectReason: reason,
+        updatedAt: serverTimestamp()
+      });
+      payment.status = "rejected";
+      toast("Payment rejected.");
+      await refreshParentMirror();
+      draw();
+    } catch (e) { toast(explain(e), "error"); }
+  }
+
+  function drawCreate() {
+    const title = el("input", { required: true, value: suggestedTitle, placeholder: "e.g. First Term School Fees 2026/2027" });
+    const amount = el("input", { type: "number", min: "1", step: "0.01", required: true, placeholder: "Amount in ₦" });
+    const sessionInp = el("input", { value: sessionName, placeholder: "e.g. 2026/2027", required: true });
+    const termInp = el("input", { value: termName, placeholder: "e.g. First Term", required: true });
+    const classSel = el("select", null, el("option", { value: "", text: "Select class" }),
+      ...classes.map(c => el("option", { value: c.id, text: c.name || c.className || c.id })));
+    const secSel = el("select", { multiple: true, size: Math.min(6, Math.max(3, sections.length || 3)) });
+    const fillSections = () => {
+      secSel.replaceChildren();
+      const cid = classSel.value;
+      const list = sections.filter(s => {
+        if (!cid) return true;
+        if (s.classId && s.classId === cid) return true;
+        const cls = classes.find(c => c.id === cid);
+        if (cls && s.className && String(s.className).toLowerCase() === String(cls.name || cls.className || "").toLowerCase()) return true;
+        if (!s.classId && !s.className) return true;
+        return false;
+      });
+      list.forEach(s => secSel.append(el("option", { value: s.id, text: s.name || s.sectionName || s.arm || s.id })));
+      if (!list.length) secSel.append(el("option", { value: "", text: "No sections found", disabled: true }));
+    };
+    classSel.addEventListener("change", fillSections);
+    fillSections();
+    const active = el("input", { type: "checkbox", checked: true });
+    const parentAccess = el("input", { type: "checkbox", checked: true });
+    const msg = el("p", { class: "nk-note", text: "" });
+    const submit = el("button", { type: "submit", class: "school-btn", text: "Publish Fee" });
+    if (!canManage) { submit.disabled = true; msg.textContent = "Only the Platform Owner can create fees."; }
+
+    const form = el("form", { class: "school-panel", onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (!canManage) return;
+      try {
+        const val = Number(amount.value);
+        if (!Number.isFinite(val) || val <= 0) throw new Error("Enter a valid amount.");
+        if (!title.value.trim()) throw new Error("Fee Title is required.");
+        if (!classSel.value) throw new Error("Select a class.");
+        if (!sessionInp.value.trim() || !termInp.value.trim()) throw new Error("Session and Term are required.");
+        const selectedClass = classes.find(c => c.id === classSel.value);
+        const selectedSecs = [...secSel.selectedOptions].map(o => o.value).filter(Boolean);
+        const sectionObjs = sections.filter(s => selectedSecs.includes(s.id));
+        submit.disabled = true; submit.textContent = "Publishing...";
+        const ref = doc(collection(db, "schools", sid, "feeStructure"));
+        const feeData = {
+          schoolId: sid,
+          title: title.value.trim(),
+          category: title.value.trim(),
+          amount: val,
+          classId: selectedClass ? selectedClass.id : classSel.value,
+          className: selectedClass ? (selectedClass.name || selectedClass.className || "") : "",
+          sections: sectionObjs.map(s => s.name || s.sectionName || s.arm || ""),
+          sectionIds: sectionObjs.map(s => s.id),
+          session: sessionInp.value.trim(),
+          term: termInp.value.trim(),
+          status: active.checked ? "active" : "inactive",
+          active: !!active.checked,
+          parentPaymentAccess: !!parentAccess.checked,
+          createdAt: serverTimestamp(),
+          createdBy: auth.currentUser.uid,
+          updatedAt: serverTimestamp(),
+          deleted: false
+        };
+        await setDoc(ref, feeData);
+        feeData.id = ref.id;
+        fees.unshift(feeData);
+        await refreshParentMirror();
+        msg.textContent = "Fee published. Eligible parents will see it for matching children.";
+        toast("Fee published.");
+        title.value = suggestedTitle;
+        amount.value = "";
+        draw();
+      } catch (e) {
+        msg.textContent = explain(e);
+        toast(explain(e), "error");
+      } finally {
+        submit.disabled = false; submit.textContent = "Publish Fee";
+      }
+    }});
+
+    form.append(
+      el("h3", { text: "Create Fee" }),
+      el("p", { class: "school-muted", text: "Fee Title is suggested from the current Academic Term and Session. You can edit it before publishing." }),
+      el("div", { class: "school-field" }, el("label", { text: "Fee Title *" }), title),
+      el("div", { class: "school-field" }, el("label", { text: "Amount (₦) *" }), amount),
+      el("div", { class: "school-field" }, el("label", { text: "Academic Session *" }), sessionInp),
+      el("div", { class: "school-field" }, el("label", { text: "Academic Term *" }), termInp),
+      el("div", { class: "school-field" }, el("label", { text: "Class *" }), classSel),
+      el("div", { class: "school-field" }, el("label", { text: "Section(s) — hold Ctrl/Cmd to multi-select" }), secSel),
+      el("div", { class: "school-field", style: "display:flex;gap:18px;align-items:center;flex-wrap:wrap" },
+        el("label", { style: "display:flex;gap:8px;align-items:center" }, active, el("span", { text: "Fee Active" })),
+        el("label", { style: "display:flex;gap:8px;align-items:center" }, parentAccess, el("span", { text: "Parent Payment Access" }))
+      ),
+      el("div", { class: "school-form-actions" }, submit),
+      msg
+    );
+    return form;
+  }
+
+  function drawFees() {
+    if (!fees.length) return el("div", { class: "school-empty", text: "No fees published yet." });
+    const rows = fees.map(f => {
+      const actions = [];
+      if (canManage) {
+        actions.push(nkSmall(f.active === false || f.status === "inactive" ? "Activate" : "Deactivate", async () => {
+          const nextActive = !(f.active !== false && f.status !== "inactive");
+          try {
+            await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
+              active: nextActive,
+              status: nextActive ? "active" : "inactive",
+              updatedAt: serverTimestamp(),
+              updatedBy: auth.currentUser.uid
+            });
+            f.active = nextActive; f.status = nextActive ? "active" : "inactive";
+            toast(nextActive ? "Fee activated." : "Fee deactivated.");
+            draw();
+          } catch (e) { toast(explain(e), "error"); }
+        }));
+        actions.push(nkSmall(f.parentPaymentAccess === false ? "Enable Parent Pay" : "Disable Parent Pay", async () => {
+          const next = f.parentPaymentAccess === false;
+          try {
+            await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
+              parentPaymentAccess: next,
+              updatedAt: serverTimestamp(),
+              updatedBy: auth.currentUser.uid
+            });
+            f.parentPaymentAccess = next;
+            toast(next ? "Parent payment access enabled." : "Parent payment access disabled.");
             await refreshParentMirror();
-          }
-          msg.textContent = "Fee published. Matched " + result.matched + " student(s), created " + result.created + " fee account(s). Parents of those students can see it.";
-          toast("Fee published for " + classSel.value);
-          title.value = ""; amount.value = ""; note.value = "";
-          draw();
-        } catch (e) {
-          msg.textContent = (e && e.message) || "Could not publish fee.";
-          toast((e && e.message) || "Publish failed", "error");
-        } finally {
-          submit.disabled = !canManage; submit.textContent = "Publish fee to class";
-        }
+            draw();
+          } catch (e) { toast(explain(e), "error"); }
+        }));
+      }
+      return {
+        cells: [
+          f.title || f.category || "Fee",
+          money(f.amount),
+          (f.session || "—") + " / " + (f.term || "—"),
+          (f.className || "—") + (f.sections && f.sections.length ? " · " + f.sections.join(", ") : ""),
+          el("span", { class: "nk-badge " + (f.active === false || f.status === "inactive" ? "inactive" : "active"),
+            text: f.active === false || f.status === "inactive" ? "Inactive" : "Active" }),
+          el("span", { class: "nk-badge " + (f.parentPaymentAccess === false ? "suspended" : "active"),
+            text: f.parentPaymentAccess === false ? "Parents blocked" : "Parents can pay" }),
+          { act: actions }
+        ]
       };
-
-      const list = el("div", { style: "margin-top:22px" });
-      list.append(el("h4", { style: "color:#08704f;margin:0 0 8px", text: "Published fees for this school" }));
-      if (!fees.length) {
-        list.append(el("div", { class: "school-empty", text: "No fees published yet. Use the form above to publish the first fee." }));
-      } else {
-        const table = el("table", { class: "school-table" });
-        table.innerHTML = "<thead><tr><th>Title</th><th>Class</th><th>Sections</th><th>Session/Term</th><th>Amount</th><th>Active</th><th></th></tr></thead>";
-        const tbody = el("tbody");
-        fees.forEach(f => {
-          const tr = el("tr");
-          const secText = Array.isArray(f.sections) && f.sections.length ? f.sections.join(", ") : (f.sections || "All");
-          tr.innerHTML = "<td>" + esc(f.category || f.title || "Fee") + "</td><td>" + esc(f.className || "—") + "</td><td>" + esc(secText) + "</td><td>" + esc(f.session || "—") + " / " + esc(f.term || "—") + "</td><td>" + money(f.amount) + "</td><td>" + (String(f.status || "active").toLowerCase() === "active" ? "Yes" : "No") + "</td>";
-          const td = el("td");
-          if (canManage) {
-            const tog = el("button", { type: "button", class: "school-btn secondary", text: String(f.status || "active").toLowerCase() === "active" ? "Deactivate" : "Activate" });
-            tog.onclick = async () => {
-              try {
-                const next = String(f.status || "active").toLowerCase() === "active" ? "inactive" : "active";
-                await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), { status: next, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
-                f.status = next;
-                if (next === "active") await generateAccountsForFee(f);
-                await refreshParentMirror();
-                toast(next === "active" ? "Fee activated." : "Fee deactivated.");
-                draw();
-              } catch (e) { toast((e && e.message) || "Update failed", "error"); }
-            };
-            const editAmt = el("button", { type: "button", class: "school-btn secondary", text: "Edit amount", style: "margin-left:6px" });
-            editAmt.onclick = async () => {
-              const raw = prompt("New amount (₦) for: " + (f.category || f.title || "Fee"), String(f.amount || ""));
-              if (raw == null) return;
-              const val = Number(raw);
-              if (!(val > 0)) { toast("Enter a valid amount.", "error"); return; }
-              try {
-                await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
-                  amount: val, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
-                });
-                f.amount = val;
-                await refreshParentMirror();
-                toast("Fee amount updated.");
-                draw();
-              } catch (e) { toast((e && e.message) || "Update failed", "error"); }
-            };
-            const delFee = el("button", { type: "button", class: "school-btn danger", text: "Delete", style: "margin-left:6px" });
-            delFee.onclick = async () => {
-              if (!confirm("Delete this published fee? Parents will stop seeing it. Payment history is kept.")) return;
-              try {
-                await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
-                  deleted: true, status: "inactive", updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
-                });
-                f.deleted = true;
-                await refreshParentMirror();
-                toast("Fee deleted.");
-                draw();
-              } catch (e) { toast((e && e.message) || "Delete failed", "error"); }
-            };
-            td.append(tog, editAmt, delFee);
-          }
-          tr.append(td); tbody.append(tr);
-        });
-        table.append(tbody); list.append(el("div", { class: "school-table-wrap" }, table));
-      }
-      body.replaceChildren(
-        el("h4", { style: "color:#08704f;margin:0 0 8px", text: "Publish fees by class" }),
-        el("p", { class: "school-muted", text: "When you publish an active fee, matching students get a fee account and their parents see it under School Fees & Payments." }),
-        form, list
-      );
-      return;
-    }
-
-    if (tab === "verify") {
-      body.replaceChildren(el("h4", { style: "color:#08704f;margin:0 0 8px", text: "Pending receipt verification" }));
-      if (!pending.length) {
-        body.append(el("div", { class: "school-empty", text: "No pending receipts found." }));
-        return;
-      }
-      const table = el("table", { class: "school-table" });
-      table.innerHTML = "<thead><tr><th>Student</th><th>Session/Term</th><th>Amount</th><th>Date</th><th>Method</th><th>Reference</th><th>Action</th></tr></thead>";
-      const tbody = el("tbody");
-      pending.forEach(p => {
-        const tr = el("tr");
-        const imgSrc = p.receiptImageDataUrl || p.receiptImage || "";
-        tr.innerHTML = "<td>" + esc(p.studentName || p.studentId || "—") + "</td><td>" + esc(p.session || "—") + " / " + esc(p.term || "—") + "</td><td>" + money(p.amount) + "</td><td>" + esc(p.date || "—") + "</td><td>" + esc(p.method || "—") + "</td><td>" + esc(p.transactionRef || "—") + "</td>";
-        const td = el("td");
-        if (imgSrc && String(imgSrc).startsWith("data:image/")) {
-          const thumb = el("img", { src: imgSrc, alt: "Receipt", style: "max-width:90px;max-height:70px;border-radius:6px;border:1px solid #dce7df;object-fit:cover;display:block;margin-bottom:6px;cursor:pointer" });
-          thumb.onclick = () => {
-            if (typeof nfbOpenDataUrl === "function") nfbOpenDataUrl(imgSrc);
-            else window.open(imgSrc, "_blank");
-          };
-          td.append(thumb);
-        }
-        if (canManage) {
-          const ok = el("button", { type: "button", class: "school-btn", text: "Approve & receipt" });
-          const no = el("button", { type: "button", class: "school-btn danger", text: "Reject", style: "margin-left:6px" });
-          ok.onclick = async () => {
-            try {
-              if (typeof nfbVerifySchoolFeePayment === "function") {
-                await nfbVerifySchoolFeePayment(sid, p);
-              } else {
-                const year = new Date().getFullYear();
-                const counterRef = doc(db, "schools", sid, "feeReceiptCounters", String(year));
-                await runTransaction(db, async (tx) => {
-                  const cSnap = await tx.get(counterRef);
-                  const last = cSnap.exists() ? Number(cSnap.data().last || 0) : 0;
-                  const next = last + 1;
-                  if (!cSnap.exists()) tx.set(counterRef, { schoolId: sid, last: next });
-                  else tx.update(counterRef, { last: next });
-                  const receiptNo = "NFB-" + year + "-" + String(next).padStart(5, "0");
-                  tx.update(doc(db, "schools", sid, "feePayments", p.id), {
-                    status: "approved", approved: true, verified: true, published: true,
-                    officialReceiptNo: receiptNo, receiptNo,
-                    verifiedAt: serverTimestamp(), verifiedBy: auth.currentUser.uid,
-                    updatedAt: serverTimestamp()
-                  });
-                });
-              }
-              p.status = "approved"; p.approved = true;
-              const ix = pending.indexOf(p); if (ix >= 0) pending.splice(ix, 1);
-              await refreshParentMirror();
-              toast("Payment approved. Official receipt issued.");
-              draw();
-            } catch (e) { toast((e && e.message) || "Verification failed", "error"); }
-          };
-          no.onclick = async () => {
-            try {
-              const reason = (prompt("Reason for rejection (optional):") || "").trim();
-              await updateDoc(doc(db, "schools", sid, "feePayments", p.id), {
-                status: "rejected", approved: false, verified: false,
-                rejectionReason: reason, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
-              });
-              p.status = "rejected";
-              const ix = pending.indexOf(p); if (ix >= 0) pending.splice(ix, 1);
-              await refreshParentMirror();
-              toast("Payment rejected.");
-              draw();
-            } catch (e) { toast((e && e.message) || "Reject failed", "error"); }
-          };
-          td.append(ok, no);
-        } else td.textContent = "Pending";
-        tr.append(td); tbody.append(tr);
-      });
-      table.append(tbody);
-      body.append(el("div", { class: "school-table-wrap" }, table));
-      return;
-    }
-
-    // All payments
-    body.replaceChildren(el("h4", { style: "color:#08704f;margin:0 0 8px", text: "All payments" }));
-    if (!payments.length) {
-      body.append(el("div", { class: "school-empty", text: "No payments recorded yet." }));
-      return;
-    }
-    const table = el("table", { class: "school-table" });
-    table.innerHTML = "<thead><tr><th>Student</th><th>Session/Term</th><th>Amount</th><th>Date</th><th>Status</th><th>Receipt</th></tr></thead>";
-    const tbody = el("tbody");
-    payments.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).forEach(p => {
-      const st = p.approved === true || ["approved", "paid"].includes(String(p.status || "").toLowerCase()) ? "APPROVED"
-        : String(p.status || "").toLowerCase() === "rejected" ? "REJECTED" : "PENDING";
-      const tr = el("tr");
-      tr.innerHTML = "<td>" + esc(p.studentName || "—") + "</td><td>" + esc(p.session || "—") + " / " + esc(p.term || "—") + "</td><td>" + money(p.amount) + "</td><td>" + esc(p.date || "—") + "</td><td>" + st + "</td><td>" + esc(p.officialReceiptNo || p.receiptNo || "—") + "</td>";
-      tbody.append(tr);
     });
-    table.append(tbody);
-    body.append(el("div", { class: "school-table-wrap" }, table));
-  };
+    return nkTable(["Fee Title", "Amount", "Session / Term", "Class / Section", "Status", "Parent Access", ""], rows, "No fees.");
+  }
 
+  function paymentDetailPanel(p) {
+    const st = students.find(s => s.id === p.studentId);
+    const box = el("div", { class: "school-panel", style: "margin-top:12px" });
+    box.append(
+      el("h3", { text: "Payment details" }),
+      el("p", { text: (p.studentName || "Student") + " · " + (p.admissionNo || p.studentId || "") }),
+      el("p", { class: "school-muted", text: [p.className, p.sectionName].filter(Boolean).join(" · ") }),
+      el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
+      el("p", { text: "Session/Term: " + (p.session || "—") + " / " + (p.term || "—") }),
+      el("p", { text: "Amount: " + money(p.amount) }),
+      el("p", null, el("span", { text: "Status: " }), statusBadge(p.status)),
+      p.officialReceiptNo ? el("p", { text: "Official Receipt: " + p.officialReceiptNo }) : null,
+      p.rejectReason ? el("p", { text: "Rejection reason: " + p.rejectReason }) : null
+    );
+    if (st) {
+      box.append(el("p", { class: "school-muted", text: "Linked student: " + (st.fullName || st.name || st.id) + " · " + (st.className || "") + " " + (st.sectionName || st.arm || "") }));
+    }
+    if (p.receiptImageDataUrl || p.receiptImage) {
+      const img = el("img", { src: p.receiptImageDataUrl || p.receiptImage, alt: "Payment evidence", style: "max-width:100%;max-height:360px;border:1px solid #dbe8df;border-radius:8px;margin-top:8px" });
+      box.append(el("div", null, el("strong", { text: "Payment evidence" }), img));
+    }
+    const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" });
+    if (isOwner && String(p.status || "").toLowerCase() === "pending") {
+      acts.append(
+        el("button", { type: "button", class: "school-btn", text: "Approve", onclick: () => approvePayment(p) }),
+        el("button", { type: "button", class: "school-btn secondary", text: "Reject", onclick: () => rejectPayment(p) })
+      );
+    }
+    if (String(p.status || "").toLowerCase() === "paid" && p.officialReceiptNo) {
+      acts.append(el("button", { type: "button", class: "school-btn secondary", text: "Print Payment Receipt", onclick: () => openReceiptPrint(p) }));
+    }
+    box.append(acts);
+    return box;
+  }
+
+  function drawSubmissions() {
+    const pending = payments.filter(p => String(p.status || "pending").toLowerCase() === "pending");
+    if (!pending.length) return el("div", { class: "school-empty", text: "No pending payment submissions." });
+    const detailHost = el("div");
+    const rows = pending.map(p => ({
+      cells: [
+        p.studentName || "—",
+        p.feeTitle || p.category || "—",
+        money(p.amount),
+        (p.session || "—") + " / " + (p.term || "—"),
+        statusBadge(p.status),
+        fmtDate(p.createdAt),
+        { act: [nkSmall("Review", () => { detailHost.replaceChildren(paymentDetailPanel(p)); })] }
+      ]
+    }));
+    return el("div", null, nkTable(["Student", "Fee", "Amount", "Session / Term", "Status", "Submitted", ""], rows, "None."), detailHost);
+  }
+
+  function drawRecords() {
+    if (!payments.length) return el("div", { class: "school-empty", text: "No payment records yet." });
+    const detailHost = el("div");
+    const rows = payments.slice(0, 200).map(p => ({
+      cells: [
+        p.studentName || "—",
+        p.feeTitle || p.category || "—",
+        money(p.amount),
+        statusBadge(p.status),
+        p.officialReceiptNo || "—",
+        fmtDate(p.approvedAt || p.createdAt),
+        { act: [
+          nkSmall("View", () => { detailHost.replaceChildren(paymentDetailPanel(p)); }),
+          ...(String(p.status || "").toLowerCase() === "paid" && p.officialReceiptNo
+            ? [nkSmall("Print Receipt", () => openReceiptPrint(p))] : [])
+        ] }
+      ]
+    }));
+    return el("div", null, nkTable(["Student", "Fee", "Amount", "Status", "Receipt No.", "Date", ""], rows, "None."), detailHost);
+  }
+
+  function draw() {
+    nav.replaceChildren(...tabs.map(([k, t]) => el("button", {
+      type: "button", class: k === tab ? "on" : "", text: t,
+      onclick: () => { tab = k; draw(); }
+    })));
+    let content;
+    if (tab === "create") content = drawCreate();
+    else if (tab === "fees") content = drawFees();
+    else if (tab === "submissions") content = drawSubmissions();
+    else content = drawRecords();
+    view.replaceChildren(content);
+  }
+
+  root.append(nav, view);
   host.replaceChildren(root);
   draw();
 }
@@ -3027,38 +3213,68 @@ function parentPanel(title, content, subtitle) {
     el("div", { class: "parent-panel-head" }, el("div", null, el("h3", { text: title }), subtitle ? el("p", { class: "school-muted", text: subtitle }) : null)),
     content);
 }
-function parentBuildFeeReceipt(payment, child, schoolInfo, index) {
-  const receiptNo = payment.officialReceiptNo || payment.receiptNo || "—";
-  const schoolName = schoolInfo?.name || schoolInfo?.schoolName || "NAFBASE SCHOOLS ABJ";
-  const studentName = payment.studentName || child?.fullName || child?.name || "—";
-  const meta = [
-    ["Receipt Number",receiptNo], ["Payment Date",parentDate(payment.date)],
-    ["Student Name",studentName],
-    ["Class",payment.className || child?.className || "—"], ["Academic Session",payment.session || "—"],
-    ["Term",payment.term || "—"], ["Payment Method",payment.method || "—"],
-    ["Transaction / Reference",payment.transactionRef || payment.reference || payment.receiptReference || "—"],
-    ["Verification Status","VERIFIED / APPROVED"]
-  ];
-  return el("article",{class:"nafbase-print-document"},
-    el("header",{class:"nafbase-print-head"},
-      el("h2",{text:schoolName}),
-      schoolInfo?.address?el("p",{text:schoolInfo.address}):null,
-      schoolInfo?.phone?el("p",{text:"Phone: "+schoolInfo.phone}):null,
-      schoolInfo?.email?el("p",{text:"Email: "+schoolInfo.email}):null
-    ),
-    el("h2",{class:"nafbase-print-title",text:"OFFICIAL SCHOOL FEE PAYMENT RECEIPT"}),
-    el("div",{class:"nafbase-print-meta"},...meta.map(([k,v])=>el("div",null,el("b",{text:k+": "}),el("span",{text:String(v??"—")})))),
-    el("div",{class:"nafbase-print-summary",style:"grid-template-columns:repeat(2,minmax(0,1fr))"},
-      el("div",null,el("small",{text:"AMOUNT RECEIVED"}),el("strong",{text:parentMoney(payment.amount)})),
-      el("div",null,el("small",{text:"PAYMENT STATUS"}),el("strong",{text:"PAID / VERIFIED"}))
-    ),
-    payment.notes?el("p",{text:"Notes: "+payment.notes}):null,
-    payment.receiptImageDataUrl && /^data:image\/jpeg;base64,/i.test(String(payment.receiptImageDataUrl)) ? el("div",{style:"margin:14px 0;text-align:center"},el("p",{text:"Submitted payment evidence",style:"font-weight:700"}),el("img",{src:payment.receiptImageDataUrl,alt:"Submitted payment receipt evidence",style:"max-width:100%;max-height:420px;object-fit:contain;border:1px solid #d6dfd9;border-radius:8px"})) : (payment.receiptImageUrl && /^https:\/\//i.test(String(payment.receiptImageUrl)) ? el("p",{style:"margin:12px 0"},el("a",{href:payment.receiptImageUrl,target:"_blank",rel:"noopener noreferrer",text:"View submitted payment receipt image"})) : null),
-    el("p",{style:"margin-top:22px;font-size:11px;text-align:center;color:#52645a",text:"This receipt confirms that the payment above has been verified by the school. Please retain it for your records."}),
-    el("div",{class:"nafbase-print-signatures"},el("div",{text:"Accountant / Authorised Officer"}),el("div",{text:"School Stamp"})),
-    el("p",{style:"text-align:center;font-size:10px;color:#52645a",text:"Official Receipt · "+receiptNo})
-  );
+function buildParentOfficialReceiptHtml(payment, child, schoolInfo) {
+  const school = schoolInfo || {};
+  const logo = school.logoDataUrl || school.logo || school.logoUrl || "";
+  const logoHtml = logo
+    ? `<img src="${logo}" alt="School logo" style="max-height:72px;max-width:120px;object-fit:contain">`
+    : `<div style="width:72px;height:72px;border:1px dashed #aaa;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#666">LOGO</div>`;
+  const money = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const addr = [school.address, school.city, school.state].filter(Boolean).join(", ");
+  const contact = [school.phone, school.email, school.supportPhone, school.supportEmail].filter(Boolean).join(" · ");
+  const paidDate = payment.approvedAt
+    ? (payment.approvedAt.toDate ? payment.approvedAt.toDate() : new Date(payment.approvedAt)).toLocaleString()
+    : new Date().toLocaleString();
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Official Payment Receipt ${schoolEscape(payment.officialReceiptNo || "")}</title>
+<style>
+body{font-family:Arial,sans-serif;color:#10251a;margin:0;padding:24px;background:#fff}
+.receipt{max-width:720px;margin:0 auto;border:2px solid #006030;border-radius:12px;padding:28px}
+.header{display:flex;gap:16px;align-items:center;border-bottom:2px solid #e3e6dd;padding-bottom:14px;margin-bottom:16px}
+.header h1{margin:0;font-size:18px;color:#00391d}
+.header p{margin:2px 0;font-size:12px;color:#445}
+.badge{display:inline-block;background:#e8f7ee;color:#08704f;border:1px solid #b7e0c5;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+td{padding:8px 6px;border-bottom:1px solid #edf1eb;font-size:13px;vertical-align:top}
+td:first-child{color:#5a6b61;width:38%}
+.footer{margin-top:28px;display:flex;justify-content:space-between;align-items:flex-end}
+.sign{width:42%;text-align:center;border-top:1px solid #333;padding-top:8px;font-size:12px;color:#444}
+.thanks{text-align:center;margin-top:22px;font-weight:700;color:#006030}
+@media print{body{padding:0}.receipt{border:none}}
+</style></head><body><div class="receipt">
+<div class="header">${logoHtml}<div>
+<h1>${schoolEscape(school.name || school.schoolName || "School")}</h1>
+<p>${schoolEscape(addr || "Address not set")}</p>
+<p>${schoolEscape(contact || "")}</p>
+</div></div>
+<div style="text-align:center;margin:10px 0 18px">
+<div style="font-size:16px;font-weight:800;letter-spacing:.04em;color:#00391d">OFFICIAL PAYMENT RECEIPT</div>
+<div class="badge" style="margin-top:8px">🟢 PAID</div>
+</div>
+<table>
+<tr><td>Child's Name</td><td><strong>${schoolEscape(payment.studentName || child?.fullName || child?.name || "")}</strong></td></tr>
+<tr><td>Student ID</td><td>${schoolEscape(payment.admissionNo || child?.admissionNo || child?.admissionNumber || payment.studentId || "")}</td></tr>
+<tr><td>Class / Section</td><td>${schoolEscape([payment.className || child?.className, payment.sectionName || child?.sectionName || child?.section || child?.arm].filter(Boolean).join(" · "))}</td></tr>
+<tr><td>Fee Title</td><td>${schoolEscape(payment.feeTitle || payment.category || payment.title || "School Fees")}</td></tr>
+<tr><td>Academic Session</td><td>${schoolEscape(payment.session || "")}</td></tr>
+<tr><td>Academic Term</td><td>${schoolEscape(payment.term || "")}</td></tr>
+<tr><td>Amount Paid</td><td><strong>${schoolEscape(money(payment.amount))}</strong></td></tr>
+<tr><td>Official Receipt No.</td><td><strong>${schoolEscape(payment.officialReceiptNo || "")}</strong></td></tr>
+<tr><td>Payment / Approval Date</td><td>${schoolEscape(paidDate)}</td></tr>
+</table>
+<div class="footer">
+<div class="sign">Authorized Signature</div>
+<div class="sign">School Stamp</div>
+</div>
+<div class="thanks">Thank you for your payment.</div>
+</div>
+<script>window.onload=function(){window.print()}<\/script>
+</body></html>`;
 }
+function parentBuildFeeReceipt(payment, child, schoolInfo, index) {
+  return buildParentOfficialReceiptHtml(payment, child, schoolInfo);
+}
+
+
 function parentPrintDocument(node) {
   document.querySelectorAll(".nafbase-print-target").forEach(x => x.classList.remove("nafbase-print-target"));
   node.classList.add("nafbase-print-target");
@@ -3254,10 +3470,7 @@ async function renderParentSection(section) {
     const publishedCA = ca.filter(x => x.published === true || String(x.status || "").toLowerCase() === "published");
     const publishedReports = reports.filter(parentIsPublishedReport);
     const root = el("div", { class: "parent-stack" });
-    root.append(parentPanel("Published report summary", parentTable([
-      {label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Average",value:r=>r.average},
-      {label:"Position",value:r=>r.position},{label:"Teacher remark",value:r=>r.teacherRemark},{label:"School remark",value:r=>r.principalRemark}
-    ], publishedReports, "No report card has been published for this child yet.")));
+    // Report cards stay under the separate Parent "Report Cards" menu only.
     const resultSheetPanel = el("div", null,
       publishedResultSheets.length ? el("div", {class:"parent-actions"}, el("button", {class:"school-btn",type:"button",text:"Print / Save Result Sheet",onclick:()=>window.print()})) : null,
       parentTable([
@@ -3394,335 +3607,204 @@ async function renderParentSection(section) {
     parentSectionShell(section,root); return;
   }
   if (section === "fees") {
-    const [accounts, allPayments, structures] = await Promise.all([
-      parentReadLinked("feeAccounts", child),
+    const [allPayments, structures, schoolSnap] = await Promise.all([
       parentReadLinked("feePayments", child),
-      parentReadShared("feeStructure", child, [...(child?.className ? [where("className", "==", child.className)] : [])])
+      parentReadShared("feeStructure", child),
+      getDoc(doc(db, "schools", schoolSession.school.id)).catch(() => null)
     ]);
-    const liveAccounts = (accounts || []).filter(x => !x.deleted);
     const paymentsAll = (allPayments || []).filter(x => !x.deleted);
-    const pendingPayments = paymentsAll.filter(r => !(r.approved === true || ["approved", "paid"].includes(String(r.status || "").toLowerCase())) && String(r.status || "").toLowerCase() !== "rejected");
-    const approvedPayments = paymentsAll.filter(r => r.approved === true || ["approved", "paid"].includes(String(r.status || "").toLowerCase()));
-    const rejectedPayments = paymentsAll.filter(r => String(r.status || "").toLowerCase() === "rejected");
-    const activeFees = (structures || []).filter(r => !r.deleted && String(r.status || "active").toLowerCase() !== "inactive");
-
-    let banks = [];
-    try {
-      banks = (await parentReadShared("feeSettings", child)).filter(r => !r.deleted).map(r => ({
-        bank: r.bankName || r.keyName || "",
-        name: r.accountName || "",
-        number: r.accountNumber || r.value || "",
-        notes: r.notes || ""
-      })).filter(r => r.bank || r.number);
-    } catch (e) { banks = []; }
-
-    const copyText = async (value, btn) => {
-      const textVal = String(value || "");
-      try { await navigator.clipboard.writeText(textVal); }
-      catch (e) {
-        const t = document.createElement("textarea"); t.value = textVal; document.body.append(t); t.select();
-        try { document.execCommand("copy"); } catch (_) {}
-        t.remove();
-      }
-      const old = btn.textContent; btn.textContent = "Copied successfully"; setTimeout(() => { btn.textContent = old; }, 1800);
-      toast("Copied successfully");
+    const schoolInfo = schoolSnap && schoolSnap.exists && schoolSnap.exists() ? schoolSnap.data() : (schoolSession.school || {});
+    const money = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const statusLabel = st => {
+      const s = String(st || "pending").toLowerCase();
+      if (s === "paid" || s === "approved") return "PAID";
+      if (s === "rejected") return "REJECTED";
+      return "PENDING";
+    };
+    const statusClass = st => {
+      const s = String(st || "pending").toLowerCase();
+      if (s === "paid" || s === "approved") return "active";
+      if (s === "rejected") return "suspended";
+      return "inactive";
     };
 
-    const statusBadge = (status) => {
-      const s = String(status || "pending").toLowerCase();
-      const label = (s === "approved" || s === "paid") ? "APPROVED" : s === "rejected" ? "REJECTED" : "PENDING";
-      const bg = label === "APPROVED" ? "#e7f7ee" : label === "REJECTED" ? "#fdecea" : "#fff7e6";
-      const color = label === "APPROVED" ? "#0b7a43" : label === "REJECTED" ? "#a33" : "#9a6b00";
-      return el("span", { style: "display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:" + bg + ";color:" + color, text: label });
-    };
+    // Eligible fees: active, parent payment access on, matching class (and section when set)
+    const childClass = String(child.className || child.class || "").trim().toLowerCase();
+    const childClassId = String(child.classId || "").trim();
+    const childSection = String(child.sectionName || child.section || child.armName || child.arm || "").trim().toLowerCase();
+    const availableFees = (structures || []).filter(f => {
+      if (f.deleted) return false;
+      if (f.active === false || String(f.status || "").toLowerCase() === "inactive") return false;
+      if (f.parentPaymentAccess === false) return false;
+      const feeClassId = String(f.classId || "").trim();
+      const feeClassName = String(f.className || "").trim().toLowerCase();
+      const classOk = (childClassId && feeClassId && childClassId === feeClassId)
+        || (childClass && feeClassName && childClass === feeClassName)
+        || (!feeClassId && !feeClassName);
+      if (!classOk) return false;
+      const secs = Array.isArray(f.sections) ? f.sections.map(x => String(x).trim().toLowerCase()).filter(Boolean) : [];
+      if (secs.length && childSection && !secs.includes(childSection)) return false;
+      return true;
+    });
 
-    let tab = "myfees";
-    const root = el("div", { class: "parent-stack" });
-    const tabs = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" });
-    const body = el("div");
-    root.append(tabs, body);
+    const wrap = el("div");
+    // Available fees
+    if (availableFees.length) {
+      const cards = el("div", { class: "school-card-grid" });
+      availableFees.forEach(fee => {
+        cards.append(el("div", { class: "school-card" },
+          el("strong", { text: fee.title || fee.category || "Fee" }),
+          el("p", { text: money(fee.amount) }),
+          el("p", { class: "school-muted", text: (fee.session || "") + " · " + (fee.term || "") }),
+          el("p", { class: "school-muted", text: [fee.className, ...(fee.sections || [])].filter(Boolean).join(" · ") })
+        ));
+      });
+      wrap.append(parentPanel("Available Fees", cards));
+    } else {
+      wrap.append(parentPanel("Available Fees", el("div", { class: "school-empty", text: "No fees are open for payment for this child right now." })));
+    }
 
-    const tabDefs = [
-      ["myfees", "1. My Fees"],
-      ["upload", "2. Upload Payment Receipt"],
-      ["history", "3. Payment History"],
-      ["status", "4. Payment Status"]
-    ];
+    // Submit payment evidence
+    if (availableFees.length) {
+      const feeSel = el("select", null, el("option", { value: "", text: "Select fee" }),
+        ...availableFees.map(f => el("option", { value: f.id, text: (f.title || f.category || "Fee") + " — " + money(f.amount) })));
+      const file = el("input", { type: "file", accept: "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png" });
+      const preview = el("div");
+      const msg = el("p", { class: "nk-note", text: "" });
+      const send = el("button", { type: "button", class: "school-btn", text: "Submit payment evidence" });
+      let dataUrl = "";
 
-    const draw = () => {
-      tabs.replaceChildren(...tabDefs.map(([id, label]) => {
-        const b = el("button", { type: "button", class: "school-btn" + (tab === id ? "" : " secondary"), text: label });
-        b.onclick = () => { tab = id; draw(); };
-        return b;
-      }));
-
-      if (tab === "myfees") {
-        const wrap = el("div", { class: "parent-stack" });
-        // Prefer linked fee accounts; if none yet, fall back to published feeStructure for this child.
-        const rows = liveAccounts.length ? liveAccounts.map(r => ({
-          feeTitle: r.feeTitle || r.category || (Array.isArray(r.feeCategories) ? r.feeCategories.join(", ") : "") || "School fee",
-          totalDue: Number(r.totalDue || 0),
-          totalPaid: Number(r.totalPaid || 0),
-          balance: Number(r.balance != null ? r.balance : (Number(r.totalDue || 0) - Number(r.totalPaid || 0))),
-          session: r.session, term: r.term, className: r.className || child?.className,
-          sectionName: r.sectionName || child?.sectionName || child?.section,
-          status: r.status
-        })) : activeFees.map(f => ({
-          feeTitle: f.category || f.title || "School fee",
-          totalDue: Number(f.amount || 0),
-          totalPaid: 0,
-          balance: Number(f.amount || 0),
-          session: f.session, term: f.term, className: f.className || child?.className,
-          sectionName: child?.sectionName || child?.section,
-          status: "outstanding"
-        }));
-        const due = rows.reduce((s, r) => s + Number(r.totalDue || 0), 0);
-        const paid = rows.reduce((s, r) => s + Number(r.totalPaid || 0), 0);
-        const stats = el("div", { class: "parent-grid" });
-        [["Total due", parentMoney(due)], ["Total paid", parentMoney(paid)], ["Outstanding", parentMoney(Math.max(0, due - paid))]].forEach(([k, v]) =>
-          stats.append(el("div", { class: "parent-stat-card" }, el("small", { text: k }), el("strong", { text: v }))));
-        wrap.append(parentPanel("Fee summary", stats));
-
-        if (rows.length) {
-          const cards = el("div", { class: "parent-stack" });
-          rows.forEach(r => {
-            const title = r.feeTitle || "School fee";
-            const bal = Number(r.balance != null ? r.balance : (Number(r.totalDue || 0) - Number(r.totalPaid || 0)));
-            const st = bal <= 0 ? "paid" : Number(r.totalPaid || 0) > 0 ? "partial" : "outstanding";
-            const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:14px" });
-            card.append(
-              el("div", { style: "display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap" },
-                el("div", null,
-                  el("h3", { style: "margin:0 0 4px;color:#08704f", text: title }),
-                  el("p", { class: "school-muted", style: "margin:0", text: (child?.fullName || "Child") + " · " + (child?.className || r.className || "—") + " · " + (child?.sectionName || child?.section || "—") })
-                ),
-                statusBadge(st === "paid" ? "approved" : st === "partial" ? "pending" : "pending")
-              ),
-              el("div", { class: "parent-info-grid", style: "margin-top:12px" },
-                ...[
-                  ["Session", r.session || "—"],
-                  ["Term", r.term || "—"],
-                  ["Amount payable", parentMoney(r.totalDue)],
-                  ["Amount paid", parentMoney(r.totalPaid)],
-                  ["Outstanding", parentMoney(Math.max(0, bal))],
-                  ["Status", st === "paid" ? "Fully paid" : st === "partial" ? "Partially paid" : "Not paid"]
-                ].map(([k, v]) => el("div", { class: "parent-info-item" }, el("small", { text: k }), el("strong", { text: String(v) })))
-              )
-            );
-            cards.append(card);
+      file.onchange = async () => {
+        preview.replaceChildren(); dataUrl = "";
+        const f = file.files && file.files[0];
+        if (!f) return;
+        const okType = /image\/(jpeg|jpg|png)/i.test(f.type) || /\.(jpe?g|png)$/i.test(f.name || "");
+        if (!okType) { msg.textContent = "Only JPG, JPEG or PNG images are accepted."; file.value = ""; return; }
+        if (f.size > 2.5 * 1024 * 1024) { msg.textContent = "Image must be under 2.5 MB."; file.value = ""; return; }
+        try {
+          dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = () => reject(new Error("Could not read image."));
+            reader.readAsDataURL(f);
           });
-          wrap.append(parentPanel("My fees", cards));
-        } else {
-          wrap.append(parentPanel("My fees", el("div", { class: "school-empty", text: "No fees have been published for this child's class yet." })));
-        }
-
-        const bankBox = el("div", { class: "parent-stack" });
-        if (!banks.length) {
-          bankBox.append(el("div", { class: "school-empty", text: "School bank details have not been published yet." }));
-        } else {
-          banks.forEach(b => {
-            const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:12px" });
-            [["Bank Name", b.bank], ["Account Name", b.name], ["Account Number", b.number]].forEach(([label, value]) => {
-              if (!value) return;
-              const row = el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef3ef" });
-              row.append(el("div", null, el("small", { class: "school-muted", text: label }), el("div", { style: "font-weight:700;font-size:16px", text: value })));
-              if (label === "Account Number") {
-                const btn = el("button", { type: "button", class: "school-btn secondary", text: "Copy Account Number" });
-                btn.onclick = () => copyText(value, btn);
-                row.append(btn);
-              }
-              card.append(row);
+          // Compress large images into JPEG data URL under ~350KB for Firestore
+          if (dataUrl.length > 350000) {
+            dataUrl = await new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => {
+                const canvas = document.createElement("canvas");
+                let w = img.width, h = img.height;
+                const max = 1280;
+                if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+                canvas.width = w; canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                let q = 0.85, out = canvas.toDataURL("image/jpeg", q);
+                while (out.length > 350000 && q > 0.4) { q -= 0.1; out = canvas.toDataURL("image/jpeg", q); }
+                resolve(out);
+              };
+              img.onerror = () => reject(new Error("Invalid image."));
+              img.src = dataUrl;
             });
-            if (b.notes) card.append(el("p", { class: "school-muted", style: "margin:8px 0 0", text: b.notes }));
-            bankBox.append(card);
-          });
-        }
-        wrap.append(parentPanel("School bank account details", bankBox, "Transfer fees to this account, then upload your receipt photo."));
-        body.replaceChildren(wrap);
-        return;
-      }
-
-      if (tab === "upload") {
-        const form = el("div", { class: "parent-stack" }), msg = el("div");
-        const field = (label, node) => el("div", { style: "margin-bottom:12px" }, el("label", { text: label, style: "display:block;font-weight:600;margin-bottom:4px" }), node);
-        const box = "width:100%;padding:11px;border:1px solid #cfdad2;border-radius:8px;box-sizing:border-box";
-        const acctSel = el("select", { style: box });
-        if (!liveAccounts.length) acctSel.append(el("option", { value: "", text: "No fee account yet — wait for school to publish fees" }));
-        liveAccounts.forEach(x => acctSel.append(el("option", { value: x.id, text: (x.session || "") + " · " + (x.term || "") + " · Due " + parentMoney(x.totalDue) + " · Paid " + parentMoney(x.totalPaid) })));
-        const amount = el("input", { type: "number", min: "1", step: "0.01", placeholder: "Amount paid (₦)", style: box });
-        const date = el("input", { type: "date", style: box }); date.value = new Date().toISOString().slice(0, 10);
-        const method = el("select", { style: box });
-        ["Bank transfer", "Cash deposit", "POS", "Mobile money", "Other"].forEach(m => method.append(el("option", { value: m, text: m })));
-        const reference = el("input", { type: "text", placeholder: "Transaction / teller reference", style: box });
-        const note = el("textarea", { placeholder: "Note (optional)", style: box + ";min-height:60px" });
-        const file = el("input", { type: "file", accept: "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png", style: box });
-        const preview = el("div", { style: "margin-top:8px" });
-        file.addEventListener("change", () => {
-          preview.replaceChildren();
-          const f = file.files && file.files[0];
-          if (!f) return;
-          const okType = /image\/(jpeg|jpg|png)/i.test(f.type) || /\.(jpe?g|png)$/i.test(f.name || "");
-          if (!okType) {
-            preview.append(el("div", { class: "school-empty", style: "color:#a33", text: "Only JPG, JPEG or PNG photos are allowed. PDF is not accepted." }));
-            file.value = "";
-            return;
           }
-          const img = el("img", { alt: "Receipt preview", style: "max-width:100%;max-height:220px;border-radius:10px;border:1px solid #dce7df;object-fit:contain;background:#f7faf8" });
-          const url = URL.createObjectURL(f);
-          img.src = url;
-          img.onload = () => { try { URL.revokeObjectURL(url); } catch (e) {} };
-          preview.append(img);
-        });
-        const send = el("button", { type: "button", class: "school-btn", text: "Submit receipt photo" });
-        send.onclick = async () => {
-          msg.replaceChildren();
-          const say = (t, bad) => msg.replaceChildren(el("div", { class: bad ? "school-empty" : "school-note", text: t, style: bad ? "color:#a33" : "color:#1c6b3a" }));
-          try {
-            if (!child) throw new Error("Select a child first.");
-            const acct = liveAccounts.find(x => x.id === acctSel.value);
-            if (!acct) throw new Error("No fee account exists for this child yet. Please wait for the school to publish the fees.");
-            const money = Number(amount.value);
-            if (!(money > 0)) throw new Error("Enter the amount you paid.");
-            if (!date.value) throw new Error("Choose the payment date.");
-            const f = file.files && file.files[0];
-            if (!f) throw new Error("Choose a receipt photo (JPG, JPEG or PNG only).");
-            const okType = /image\/(jpeg|jpg|png)/i.test(f.type) || /\.(jpe?g|png)$/i.test(f.name || "");
-            if (!okType || /pdf/i.test(f.type) || /\.pdf$/i.test(f.name || "")) {
-              throw new Error("Only photo images are accepted (JPG, JPEG, PNG). PDF is not allowed.");
-            }
-            send.disabled = true; send.textContent = "Compressing photo...";
-            const dataUrl = await nfbCompressReceiptImage(f, 90000);
-            if (!dataUrl || !String(dataUrl).startsWith("data:image/")) throw new Error("Could not process the image. Try another photo.");
-            send.textContent = "Submitting...";
-            const payload = {
-              schoolId: schoolSession.school.id,
-              studentId: child.id,
-              studentName: child.fullName || "",
-              admissionNo: child.admissionNo || child.admissionNumber || "",
-              className: child.className || "",
-              sectionName: child.sectionName || child.section || "",
-              parentUid: schoolSession.access?.uid || auth.currentUser?.uid || "",
-              // feeAccountId omitted: parent create rules disallow this key; session/term identify the fee period.
-              amount: money,
-              date: date.value,
-              method: method.value,
-              transactionRef: reference.value.trim(),
-              note: note.value.trim(),
-              receiptImage: dataUrl,
-              receiptImageDataUrl: dataUrl,
-              receiptImageType: "image/jpeg",
-              receiptImageStorage: "firestore-inline",
-              receiptType: "image",
-              status: "pending",
-              approved: false,
-              verified: false,
-              session: acct.session || "",
-              term: acct.term || "",
-              createdAt: serverTimestamp(),
-              createdBy: auth.currentUser?.uid || "",
-              updatedAt: serverTimestamp(),
-              deleted: false
-            };
-            await setDoc(doc(collection(db, "schools", schoolSession.school.id, "feePayments")), payload);
-            say("Receipt submitted. Awaiting Platform Owner verification.", false);
-            toast("Payment receipt submitted for verification.");
-            amount.value = ""; reference.value = ""; note.value = ""; file.value = ""; preview.replaceChildren();
-            // Refresh lists by re-entering section
-            setTimeout(() => renderParentSection("fees"), 800);
-          } catch (e) {
-            say((e && e.message) || "Could not submit receipt.", true);
-            toast((e && e.message) || "Submit failed", "error");
-          } finally {
-            send.disabled = false; send.textContent = "Submit receipt photo";
-          }
-        };
-        form.append(
-          el("p", { class: "school-muted", text: "Upload a clear photo of your payment receipt (JPG, JPEG or PNG only). PDF is not accepted." }),
-          field("Fee account *", acctSel),
-          field("Amount paid (₦) *", amount),
-          field("Payment date *", date),
-          field("Payment method", method),
-          field("Transaction / teller reference", reference),
-          field("Note (optional)", note),
-          field("Receipt photo (JPG / JPEG / PNG only) *", file),
-          preview,
-          send,
-          msg
-        );
-        body.replaceChildren(parentPanel("Upload payment receipt", form));
-        return;
-      }
-
-      if (tab === "history") {
-        const wrap = el("div", { class: "parent-stack" });
-        if (!paymentsAll.length) {
-          wrap.append(el("div", { class: "school-empty", text: "No payment records yet." }));
-        } else {
-          paymentsAll.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).forEach(p => {
-            const card = el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:12px" });
-            const head = el("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center" },
-              el("div", null,
-                el("strong", { text: parentMoney(p.amount) + " · " + (p.method || "Payment") }),
-                el("div", { class: "school-muted", text: parentDate(p.date) + " · " + (child?.fullName || p.studentName || "") })
-              ),
-              statusBadge(p.status)
-            );
-            card.append(head);
-            card.append(el("div", { class: "parent-info-grid", style: "margin-top:10px" },
-              ...[
-                ["Fee / session", (p.session || "—") + " / " + (p.term || "—")],
-                ["Reference", p.transactionRef || "—"],
-                ["Receipt no.", p.officialReceiptNo || p.receiptNo || "—"]
-              ].map(([k, v]) => el("div", { class: "parent-info-item" }, el("small", { text: k }), el("strong", { text: String(v) })))
-            ));
-            if (p.receiptImage && String(p.receiptImage).startsWith("data:image/")) {
-              const img = el("img", { alt: "Receipt", style: "max-width:100%;max-height:180px;margin-top:10px;border-radius:8px;border:1px solid #e8f0eb;object-fit:contain" });
-              img.src = p.receiptImage;
-              card.append(img);
-            }
-            if (p.approved === true || ["approved", "paid"].includes(String(p.status || "").toLowerCase())) {
-              const receiptNode = parentBuildFeeReceipt(p, child, schoolSession?.school || {}, 1);
-              card.append(el("div", { class: "parent-actions", style: "margin-top:10px" },
-                el("button", { class: "school-btn", type: "button", text: "Print / Save Official Receipt", onclick: () => parentPrintDocument(receiptNode) })
-              ));
-            }
-            if (p.rejectionReason) card.append(el("p", { style: "color:#a33;margin:8px 0 0", text: "Reason: " + p.rejectionReason }));
-            wrap.append(card);
-          });
-        }
-        body.replaceChildren(parentPanel("Payment history", wrap));
-        return;
-      }
-
-      // status tab
-      const wrap = el("div", { class: "parent-stack" });
-      const block = (title, rows, emptyText) => {
-        const box = el("div", { class: "parent-stack" });
-        if (!rows.length) box.append(el("div", { class: "school-empty", text: emptyText }));
-        else rows.forEach(p => {
-          box.append(el("div", { class: "school-panel", style: "border:1px solid #dce7df;padding:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center" },
-            el("div", null,
-              el("strong", { text: parentMoney(p.amount) }),
-              el("div", { class: "school-muted", text: parentDate(p.date) + " · " + (p.transactionRef || p.method || "") }),
-              p.officialReceiptNo || p.receiptNo ? el("div", { class: "school-muted", text: "Receipt: " + (p.officialReceiptNo || p.receiptNo) }) : null
-            ),
-            statusBadge(p.status)
-          ));
-        });
-        wrap.append(parentPanel(title, box));
+          preview.replaceChildren(el("img", { src: dataUrl, alt: "Preview", style: "max-width:100%;max-height:220px;border-radius:8px;border:1px solid #dbe8df" }));
+          msg.textContent = "";
+        } catch (e) { msg.textContent = e.message || "Could not process image."; dataUrl = ""; }
       };
-      block("Pending", pendingPayments, "No payments awaiting verification.");
-      block("Approved / Paid", approvedPayments, "No approved payments yet.");
-      block("Rejected", rejectedPayments, "No rejected payments.");
-      body.replaceChildren(wrap);
-    };
 
-    draw();
-    parentSectionShell(section, root);
+      send.onclick = async () => {
+        const fee = availableFees.find(f => f.id === feeSel.value);
+        if (!fee) { msg.textContent = "Select a fee."; return; }
+        if (fee.parentPaymentAccess === false) { msg.textContent = "Parent payment access is disabled for this fee."; return; }
+        if (!dataUrl) { msg.textContent = "Upload a JPG, JPEG or PNG image of your payment evidence."; return; }
+        send.disabled = true; send.textContent = "Submitting...";
+        try {
+          const payload = {
+            schoolId: schoolSession.school.id,
+            studentId: child.id,
+            studentName: child.fullName || child.studentName || child.name || "",
+            admissionNo: child.admissionNo || child.admissionNumber || "",
+            className: child.className || child.class || "",
+            sectionName: child.sectionName || child.section || child.armName || child.arm || "",
+            parentUid: (schoolSession.access && (schoolSession.access.uid || schoolSession.access.code)) || auth.currentUser?.uid || "",
+            feeId: fee.id,
+            feeTitle: fee.title || fee.category || "School Fees",
+            category: fee.title || fee.category || "School Fees",
+            amount: Number(fee.amount) || 0,
+            session: fee.session || "",
+            term: fee.term || "",
+            receiptImageDataUrl: dataUrl,
+            receiptImage: dataUrl,
+            receiptImageType: dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg",
+            receiptImageStorage: "firestore-inline",
+            status: "pending",
+            approved: false,
+            verified: false,
+            published: false,
+            createdBy: auth.currentUser?.uid || "",
+            createdByRole: "parent",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            deleted: false
+          };
+          await setDoc(doc(collection(db, "schools", schoolSession.school.id, "feePayments")), payload);
+          msg.textContent = "Payment evidence submitted. Status: PENDING.";
+          toast("Payment submitted for review.");
+          setTimeout(() => renderParentSection("fees"), 700);
+        } catch (e) {
+          msg.textContent = (e && e.message) || "Could not submit payment.";
+          toast((e && e.message) || "Submit failed", "error");
+        } finally {
+          send.disabled = false; send.textContent = "Submit payment evidence";
+        }
+      };
+const form = el("div", { class: "school-panel" },
+        el("h3", { text: "Upload Payment Evidence" }),
+        el("p", { class: "school-muted", text: "Select the fee and upload a clear photo of your payment evidence (JPG, JPEG or PNG only). No transaction ID is required." }),
+        el("div", { class: "school-field" }, el("label", { text: "Fee *" }), feeSel),
+        el("div", { class: "school-field" }, el("label", { text: "Payment evidence (JPG / JPEG / PNG) *" }), file),
+        preview, send, msg
+      );
+      wrap.append(parentPanel("Pay a fee", form));
+    }
+
+    // Payment history
+    const hist = el("div");
+    if (!paymentsAll.length) {
+      hist.append(el("div", { class: "school-empty", text: "No payment history yet for this child." }));
+    } else {
+      paymentsAll.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).forEach(p => {
+        const card = el("div", { class: "school-card", style: "margin-bottom:10px" });
+        card.append(
+          el("strong", { text: p.feeTitle || p.category || "Fee" }),
+          el("p", { text: money(p.amount) + " · " + (p.session || "") + " / " + (p.term || "") }),
+          el("p", null, el("span", { class: "nk-badge " + statusClass(p.status), text: statusLabel(p.status) })),
+          p.officialReceiptNo ? el("p", { text: "Official Receipt: " + p.officialReceiptNo }) : null,
+          el("p", { class: "school-muted", text: fmtDate(p.createdAt) })
+        );
+        if (String(p.status || "").toLowerCase() === "paid" && p.officialReceiptNo) {
+          card.append(el("button", {
+            type: "button", class: "school-btn secondary", text: "Print Payment Receipt",
+            onclick: () => {
+              const html = (typeof buildParentOfficialReceiptHtml === "function"
+                ? buildParentOfficialReceiptHtml(p, child, schoolInfo)
+                : parentBuildFeeReceipt(p, child, schoolInfo, 0));
+              const w = window.open("", "_blank");
+              if (!w) { toast("Allow pop-ups to print the receipt.", "error"); return; }
+              if (typeof html === "string" && html.includes("<html")) { w.document.write(html); w.document.close(); }
+              else { w.document.write(String(html || "")); w.document.close(); }
+            }
+          }));
+        }
+        hist.append(card);
+      });
+    }
+    wrap.append(parentPanel("Payment History", hist));
+    parentSectionShell(section, wrap);
     return;
   }
 
-if (section === "assignments") {
+  if (section === "assignments") {
     const [assignments,submissions,materials]=await Promise.all([
       parentReadShared("elearningAssignments",child,child?.className?[where("className","==",child.className)]:[]),
       parentReadLinked("elearningSubmissions",child),
@@ -5183,7 +5265,9 @@ const MENU = [
     L("All Students", "nk-students", { hint: "Every student of the selected school." }),
     L("Register New Student", "nk-students", { create: true, hint: "Register a new student and optionally link a parent." }),
     L("Student Profiles", "nk-students", { hint: "Open a student to see the full profile." }),
-    L("Link Parent to Student", "nk-students", { hint: "Link an existing parent account to a student." })
+    L("Link Parent to Student", "nk-students", { hint: "Link an existing parent account to a student." }),
+    L("Student Promotions", "nk-promotions", { hint: "Promote a whole class or an individual student to the next class." }),
+    L("Graduated Students", "ops", { ent: "graduates", hint: "Students who have completed the school. Records and history are preserved." })
   ], "Students records."),
 
   group("parents", "Parents & Guardians", "users",
@@ -5208,21 +5292,22 @@ const MENU = [
     L("Academic Calendar", "ops", { ent: "academicCalendar", hint: "Important academic dates for the school." })
   ], "Sessions and terms."),
 
-  group("results", "RESULTS (APPROVE & PUBLISH)", "chart",
-    "Review submitted marks, result sheets, broadsheets and report cards, then control approval and publication. The Platform Owner does not create these school outputs.", [
-    L("Results Review", "nk-results", { hint: "Select a school, session, term and class to review marks, result sheets, broadsheets and report cards; approve submitted records, return them for correction or publish approved records." })
-  ], "Approve and publish school results."),
-
-  group("grading", "Grading System", "sliders",
-    "Only the grading scale and effective-domain items used on the fixed school report card can be edited here.", [
-    L("Grading System", "ops", { ent: "gradingSystem", hint: "Edit grade boundaries in the approved one-text-area format." }),
-    L("Affective Domain", "ops", { ent: "affectiveDomain", hint: "Edit the report-card behaviour items, one per line." })
-  ], "Report-card grading and effective-domain settings only."),
+  group("academic-management", "ACADEMIC MANAGEMENT", "chart",
+    "Central academic workflow: marks review, results publishing, report cards, broadsheet, grading and affective domain. Each section is independent.", [
+    L("Results Management", "nk-results", { mode: "results", hint: "Submitted marks review: approve, return for correction, or publish results to Parent Academic Performance." }),
+    L("Report Cards Management", "nk-results", { mode: "reportcards", hint: "Select school, session, term and class, then publish report cards separately from results." }),
+    L("Broadsheet", "nk-results", { mode: "broadsheet", hint: "View complete class results and print or save as PDF. Independent of publishing." }),
+    L("Grading System", "ops", { ent: "gradingSystem", hint: "Edit grade boundaries used on report cards and results." }),
+    L("Affective Domain / Report Card Settings", "ops", { ent: "affectiveDomain", hint: "Edit affective-domain and behaviour items used on report cards." })
+  ], "All Super Admin academic operations in one place."),
 
   group("attendance", "Attendance Management", "users",
-    "Daily attendance, reports and behaviour. Choose a school at the top of each page.", [
-    L("Student Attendance", "ops", { ent: "studentAttendance", hint: "Mark and review daily student attendance." }),
-    L("Attendance Reports", "ops", { ent: "attendanceReports", hint: "Summaries and printable attendance reports." }),
+    "Teacher and student attendance, school QR codes and teacher ID cards. Choose a school at the top of each page.", [
+    L("Teacher Attendance", "nk-attendance", { tab: "teacher", hint: "Check-in, check-out, late arrivals, absences and verification." }),
+    L("Student Attendance", "nk-attendance", { tab: "student", hint: "Class registers and student attendance reports." }),
+    L("School QR Code", "nk-attendance", { tab: "school-qr", hint: "View, generate, download and print the school attendance QR code." }),
+    L("Teacher ID Cards", "nk-attendance", { tab: "teacher-cards", hint: "View, generate and print unique teacher ID cards with QR." }),
+    L("Attendance Reports", "nk-attendance", { tab: "reports", hint: "Filtered attendance summaries by date, class and session." }),
     L("Behaviour Records", "ops", { ent: "behaviour", hint: "Positive and negative behaviour notes." }),
     L("Student Warnings", "ops", { ent: "warnings", hint: "Verbal and written warnings." })
   ], "Attendance and related records."),
@@ -5253,19 +5338,12 @@ const MENU = [
 
 
 
-  group("promotion", "Students Promotion", "users",
-    "Promote students to the next class or session. Choose a school at the top of each page.", [
-    L("Student Promotions", "ops", { ent: "studentPromotions", hint: "Promote students by class or individually." }),
-    L("Promotion Settings", "ops", { ent: "promotionSettings", hint: "Rules for automatic or manual promotion." })
-  ], "Student promotion."),
-
-  group("graduated", "Graduated Students", "receipt",
-    "Graduated students, alumni and certificates. Choose a school at the top of each page.", [
-    L("Graduated Students", "ops", { ent: "graduatedStudents", hint: "Students who have completed the school." }),
+  group("graduated", "Certificates & Alumni", "receipt",
+    "Certificates, alumni and transfer documents. Choose a school at the top of each page.", [
     L("Generate Certificates", "ops", { ent: "certificates", hint: "Certificate records for graduates." }),
     L("Alumni Records", "ops", { ent: "alumni", hint: "Former students directory." }),
     L("Transfers, Alumni & Official Documents", "nk-transfers", { hint: "Review internal/external transfer requests, build alumni records, issue leaving certificates and generate academic transcripts from published results." })
-  ], "Graduates and alumni."),
+  ], "Certificates and alumni."),
 
   group("messages", "Messages", "bell",
     "Platform messages and school messaging.", [
@@ -10374,27 +10452,44 @@ async function nkStudentsModule(ctx, host, o) {
   const studentPhotoUrl = s => String(s.photoDataUrl || s.photo || s.photoURL || "").trim();
   const viewStudent = s => {
     const pic = studentPhotoUrl(s);
-    const rows = [
-      ["Full name", s.fullName || s.name || "—"],
-      ["Student ID", s.admissionNo || s.id || "—"],
-      ["Class", s.className || "—"],
-      ["Section", sectionLabel(s)],
-      ["Gender", s.gender || "—"],
-      ["Date of birth", s.dob || s.dateOfBirth || "—"],
-      ["Address", s.address || "—"],
-      ["Nationality", s.nationality || "—"],
-      ["School", ctx.schoolName || "—"],
-      ["Session", s.session || "—"],
-      ["Status", s.deleted ? "Deleted" : (NK_STUDENT_STATUS[s.status] || s.status || "Active")],
-      ["Parent / Sponsor", s.parentUid ? ((s.parentName || "") + " · " + s.parentUid) : "Not linked"],
-      ["Internal ID", s.id || "—"],
-      ["Additional info", s.additionalInfo || "—"]
-    ];
-    openDialog(s.fullName || s.name || "Student", el("div", null,
+    const section = (title, pairs) => el("div", { class: "nfb-profile-section" },
+      el("h4", { class: "nfb-profile-section-title", text: title }),
+      el("div", { class: "nfb-profile-grid" }, ...pairs.map(([k, v]) => el("div", { class: "nfb-profile-field" },
+        el("span", { class: "nfb-profile-label", text: k }),
+        el("span", { class: "nfb-profile-value", text: String(v == null || v === "" ? "—" : v) })
+      ))));
+    const header = el("div", { class: "nfb-profile-header" },
       pic
-        ? el("img", { class: "nk-photo", src: pic, alt: "", style: "width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:10px;background:#eaf2ec" })
-        : el("div", { style: "width:72px;height:72px;border-radius:50%;background:#eaf2ec;display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:#08704f;font-weight:700", text: String(s.fullName || "?").slice(0, 1).toUpperCase() }),
-      el("div", { class: "nk-grid" }, ...rows.map(([k, v]) => el("div", null, el("small", { text: k }), el("div", { text: String(v) }))))
+        ? el("img", { class: "nfb-profile-photo", src: pic, alt: (s.fullName || "Student") + " photo" })
+        : el("div", { class: "nfb-profile-photo nfb-profile-photo-fallback", text: String(s.fullName || "?").slice(0, 1).toUpperCase() }),
+      el("div", { class: "nfb-profile-header-text" },
+        el("div", { class: "nfb-profile-name", text: s.fullName || s.name || "Student" }),
+        el("div", { class: "nfb-profile-meta", text: (s.admissionNo || s.id || "—") + " · " + (s.className || "No class") + (sectionLabel(s) !== "—" ? " · " + sectionLabel(s) : "") }),
+        nkBadge(s.deleted ? "deleted" : (s.status || "active"), s.deleted)
+      )
+    );
+    openDialog(s.fullName || s.name || "Student Profile", el("div", { class: "nfb-student-profile" },
+      header,
+      section("Identity", [
+        ["Full name", s.fullName || s.name],
+        ["Student ID / Admission no.", s.admissionNo || s.id],
+        ["Gender", s.gender],
+        ["Date of birth", s.dob || s.dateOfBirth],
+        ["Nationality", s.nationality]
+      ]),
+      section("Academic", [
+        ["Class", s.className],
+        ["Section / Arm", sectionLabel(s)],
+        ["Session", s.session],
+        ["Status", s.deleted ? "Deleted" : (NK_STUDENT_STATUS[s.status] || s.status || "Active")],
+        ["School", ctx.schoolName]
+      ]),
+      section("Contact & Guardian", [
+        ["Address", s.address],
+        ["Parent / Sponsor", s.parentUid ? ((s.parentName || "Linked") + " · " + s.parentUid) : "Not linked"],
+        ["Additional info", s.additionalInfo]
+      ]),
+      el("p", { class: "nk-note", style: "margin-top:12px", text: "Internal record ID: " + (s.id || "—") })
     ));
   };
   const letterStudent = s => {
@@ -10423,7 +10518,6 @@ async function nkStudentsModule(ctx, host, o) {
       )
     ));
   };
-  const selectedIds = new Set();
   const promoteStudents = async chosen => {
     nkNeed(ctx, "records.manage", "promote students");
     const batchStudents = (chosen || []).filter(s => s && !s.deleted && (s.status || "active") === "active");
@@ -10471,7 +10565,7 @@ async function nkStudentsModule(ctx, host, o) {
       nkLogInto(b, ctx, meta); await b.commit();
     });
     toast(batchStudents.length + " student(s) promoted successfully. Academic history was preserved.");
-    selectedIds.clear(); reload();
+    reload();
   };
   const graduateStudent = async s => {
     nkNeed(ctx, "records.manage", "graduate students");
@@ -10537,7 +10631,8 @@ async function nkStudentsModule(ctx, host, o) {
   let fSection = "";
   const draw = () => {
     const rows = students.filter(s => (showDeleted || !s.deleted) && (!fClass || s.className === fClass) && (!fSection || sectionLabel(s) === fSection || String(s.sectionName || s.section || "") === fSection) && (!fStatus || s.status === fStatus) &&
-      (!query || [s.fullName, s.name, s.admissionNo, s.parentName, s.parentUid, s.className, sectionLabel(s)].join(" ").toLowerCase().includes(query)));
+      (!query || [s.fullName, s.name, s.admissionNo, s.parentName, s.parentUid, s.className, sectionLabel(s)].join(" ").toLowerCase().includes(query)))
+      .sort((a, b) => String(a.fullName || a.name || "").localeCompare(String(b.fullName || b.name || ""), undefined, { sensitivity: "base" }));
     if (!rows.length) {
       listHost.replaceChildren(el("div", { class: "nk-empty", style: "padding:28px;text-align:center;color:#5a6b60", text: showDeleted || query || fClass || fSection || fStatus ? "No students match these filters." : "No students yet. Use Register student to add the first one." }));
       return;
@@ -10548,9 +10643,6 @@ async function nkStudentsModule(ctx, host, o) {
       const avatar = pic
         ? el("img", { src: pic, alt: "", style: "width:48px;height:48px;border-radius:50%;object-fit:cover;background:#eaf2ec;flex-shrink:0" })
         : el("div", { style: "width:48px;height:48px;border-radius:50%;background:#dceee4;color:#08704f;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0", text: String(s.fullName || "?").slice(0, 1).toUpperCase() });
-      const check = el("input", { type: "checkbox", checked: selectedIds.has(s.id), disabled: s.deleted || (s.status || "active") !== "active", "aria-label": "Select " + (s.fullName || "student"), style: "margin-right:8px" });
-      check.addEventListener("click", ev => ev.stopPropagation());
-      check.addEventListener("change", () => { if (check.checked) selectedIds.add(s.id); else selectedIds.delete(s.id); });
       const main = el("button", {
         type: "button",
         style: "flex:1;display:flex;gap:12px;align-items:center;text-align:left;border:0;background:transparent;padding:10px 12px;cursor:pointer;min-width:0",
@@ -10573,7 +10665,6 @@ async function nkStudentsModule(ctx, host, o) {
         );
         if (!["graduated", "transferred"].includes(nkLc(s.status || "active"))) {
           actions.append(
-            nkSmall("Promote", act(() => promoteStudents([s]))),
             nkSmall("Graduate", act(() => graduateStudent(s))),
             nkSmall("Transfer", act(() => requestTransfer(s)))
           );
@@ -10589,7 +10680,7 @@ async function nkStudentsModule(ctx, host, o) {
         if (ctx.owner) actions.append(nkSmall("Delete permanently", act(() => permanent(s)), "danger"));
       }
       const row = el("div", { style: "border-bottom:1px solid #e8f0eb;opacity:" + (s.deleted ? "0.55" : "1") },
-        el("div", { style: "display:flex;align-items:center;padding-left:10px" }, ...(!ctx.readOnly ? [check] : []), main),
+        el("div", { style: "display:flex;align-items:center;padding-left:4px" }, main),
         actions
       );
       list.append(row);
@@ -10613,8 +10704,8 @@ async function nkStudentsModule(ctx, host, o) {
   del.checked = !!showDeleted;
   del.addEventListener("change", () => { showDeleted = !!del.checked; draw(); });
   root.append(el("div", { class: "nk-bar" }, search, cSel, secSel, sSel, el("label", { class: "nk-note", style: "display:flex;gap:5px;align-items:center" }, del, " Show deleted"),
-    ...(ctx.readOnly ? [] : [nkBtn("Promote selected", act(() => promoteStudents(students.filter(s => selectedIds.has(s.id)))), "sec"), nkBtn("+ Register student", () => openForm(null))])),
-    el("p", { class: "nk-note", text: "Promotion keeps the same Student ID, Parent link and historical results. Select active students from one class to promote them together, or use Promote beside an individual student." }), formHost, listHost);
+    ...(ctx.readOnly ? [] : [nkBtn("+ Register student", () => openForm(null))])),
+    el("p", { class: "nk-note", text: "Use Student Promotions under Students Management to promote a whole class or an individual student. Student IDs, parent links and historical results are preserved." }), formHost, listHost);
   host.replaceChildren(root); draw();
   if (o.create && !ctx.readOnly) openForm(null);
 }
@@ -11688,7 +11779,8 @@ async function nkSchoolKind(item) {
    ===================================================================== */
 let nkLastSchool = "";
 
-async function nkResultsReviewModule(ctx, host) {
+async function nkResultsReviewModule(ctx, host, mode) {
+  mode = mode || "results";
   host.replaceChildren(nkLoading("Loading results review..."));
   let sessions, terms, classes, caMarks, examMarks, reportCards, resultSheets, broadsheets, students;
   try {
@@ -11996,29 +12088,64 @@ async function nkResultsReviewModule(ctx, host) {
   sessSel.addEventListener("change", () => { sessionId = sessSel.value; fillTerms(); drawTable(); });
   termSel.addEventListener("change", () => { termId = termSel.value; drawTable(); });
   classSel.addEventListener("change", () => { classId = classSel.value; const c = classOf(classId); className = c ? (c.name || "") : ""; drawTable(); });
-  host.replaceChildren(el("div", { class: "nk" },
-    el("h3", { style: "margin:0 0 8px;font-size:16px", text: "Results & Report Cards Review" }),
-    el("p", { class: "nk-note", text: "Choose a session, term and class. Review existing marks and report cards. Approve submitted records first; only approved records can be published. This Platform Owner screen does not create marks, result sheets, report cards or broadsheets." }),
+  const titles = {
+    results: "Results Management",
+    reportcards: "Report Cards Management",
+    broadsheet: "Broadsheet"
+  };
+  const notes = {
+    results: "Select session, term and class. Review submitted CA and examination marks. Approve, return for correction, or publish. Publishing results does not publish report cards.",
+    reportcards: "Select session, term and class, then publish report cards independently. This does not publish subject results.",
+    broadsheet: "Select session, term and class to view the complete class results sheet. Print or save as PDF. Broadsheet is not required for publishing results or report cards."
+  };
+  const pageTitle = titles[mode] || titles.results;
+  const pageNote = notes[mode] || notes.results;
+
+  const marksBar = el("div", { class: "nk-bar" },
+    nkBtn("View records", act(async () => { await reloadMarks(); toast("Marks loaded."); })),
+    nkBtn("Approve marks", act(async () => { if (await nkAsk("Approve marks?", "Approve all CA and examination marks for the selected session, term and class?", "Approve", false)) await applyMarkStatus("approve"); }), "sec"),
+    nkBtn("Return marks for correction", act(async () => { if (await nkAsk("Return marks?", "The selected marks will be returned to the school for correction.", "Return", true)) await applyMarkStatus("return"); }), "sec"),
+    nkBtn("Publish approved results", act(async () => { if (await nkAsk("Publish approved results?", "Only approved marks will be published to Parent Academic Performance.", "Publish", false)) await applyMarkStatus("publish"); })),
+    nkBtn("Recalculate & resend", act(async () => { if (await nkAsk("Recalculate published results?", "Totals and grades are recalculated and published results are sent again to Parent Dashboards.", "Recalculate", false)) await applyMarkStatus("recalc"); }), "sec"),
+    nkBtn("Reopen marks", act(async () => { if (await nkAsk("Reopen marks?", "The selected marks will return to draft for correction.", "Reopen", true)) await applyMarkStatus("reopen"); }), "sec")
+  );
+  const reportBar = el("div", { class: "nk-bar", style: "margin-top:8px" },
+    nkBtn("View records", act(async () => { await reloadMarks(); toast("Report cards loaded."); })),
+    nkBtn("Approve report cards", act(async () => { if (await nkAsk("Approve report cards?", "Approve the linked report cards for the selected session, term and class?", "Approve", false)) await applyReportStatus("approve"); }), "sec"),
+    nkBtn("Publish report cards", act(async () => { if (await nkAsk("Publish report cards?", "Only approved report cards with a verified student link will be issued to Parents under Report Cards.", "Publish", false)) await applyReportStatus("publish"); })),
+    nkBtn("Return report cards", act(async () => { if (await nkAsk("Return report cards?", "Return the selected report cards to draft for correction.", "Return", true)) await applyReportStatus("return"); }), "sec")
+  );
+  const broadBar = el("div", { class: "nk-bar" },
+    nkBtn("View broadsheet", act(async () => { await reloadMarks(); toast("Broadsheet loaded."); })),
+    nkBtn("Print / Save PDF", act(async () => {
+      const sName = selectionNames().sName, tName = selectionNames().tName, cName = selectionNames().cName;
+      const w = window.open("", "_blank");
+      if (!w) { toast("Allow pop-ups to print.", "error"); return; }
+      const bodyHtml = outputHost.innerHTML || tableHost.innerHTML || "<p>No broadsheet data. Click View broadsheet first.</p>";
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Broadsheet — ${schoolEscape(cName)} — ${schoolEscape(sName)} ${schoolEscape(tName)}</title>
+<style>body{font:12px Arial;padding:20px;color:#10251a}h1{font-size:16px;margin:0 0 6px}h2{font-size:13px;margin:0 0 14px;color:#445}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left;font-size:11px}th{background:#eef3ef}@media print{body{padding:0}}</style></head>
+<body><h1>Broadsheet</h1><h2>${schoolEscape(ctx.schoolName || "")} · ${schoolEscape(cName)} · ${schoolEscape(sName)} · ${schoolEscape(tName)}</h2>${bodyHtml}<script>window.onload=()=>window.print()<\/script></body></html>`);
+      w.document.close();
+    }), "sec"),
+    nkBtn("Approve broadsheets", act(async () => { if (await nkAsk("Approve broadsheets?", "Approve submitted broadsheets for this class and period?", "Approve", false)) await applyOutputStatus("broadsheets", "approve"); }), "sec"),
+    nkBtn("Publish broadsheets", act(async () => { if (await nkAsk("Publish broadsheets?", "Publish approved broadsheets for this class and period?", "Publish", false)) await applyOutputStatus("broadsheets", "publish"); }), "sec")
+  );
+
+  const children = [
+    el("h3", { style: "margin:0 0 8px;font-size:16px", text: pageTitle }),
+    el("p", { class: "nk-note", text: pageNote }),
     banner,
-    el("div", { class: "nk-bar" }, el("label", { class: "nk-note" }, "Session ", sessSel), el("label", { class: "nk-note" }, "Term ", termSel), el("label", { class: "nk-note" }, "Class ", classSel)),
-    el("div", { class: "nk-bar" },
-      nkBtn("View records", act(async () => { await reloadMarks(); toast("Results and report cards loaded."); })),
-      nkBtn("Approve marks", act(async () => { if (await nkAsk("Approve marks?", "Approve all CA and examination marks for the selected session, term and class?", "Approve", false)) await applyMarkStatus("approve"); }), "sec"),
-      nkBtn("Return marks for correction", act(async () => { if (await nkAsk("Return marks?", "The selected marks will be returned to the school for correction.", "Return", true)) await applyMarkStatus("return"); }), "sec"),
-      nkBtn("Publish approved results", act(async () => { if (await nkAsk("Publish approved results?", "Only approved marks will be published to Parent Dashboards.", "Publish", false)) await applyMarkStatus("publish"); })),
-      nkBtn("Recalculate & resend", act(async () => { if (await nkAsk("Recalculate published results?", "Totals and grades are recalculated and the published results are sent again to the linked Parent Dashboards.", "Recalculate", false)) await applyMarkStatus("recalc"); }), "sec"),
-      nkBtn("Reopen marks", act(async () => { if (await nkAsk("Reopen marks?", "The selected marks will return to draft for correction.", "Reopen", true)) await applyMarkStatus("reopen"); }), "sec")
-    ),
-    el("h4", { style: "margin:18px 0 8px", text: "CA & Examination Marks" }), tableHost,
-    el("div", { class: "nk-bar", style: "margin-top:16px" },
-      nkBtn("Approve report cards", act(async () => { if (await nkAsk("Approve report cards?", "Approve the linked report cards for the selected session, term and class?", "Approve", false)) await applyReportStatus("approve"); }), "sec"),
-      nkBtn("Publish approved report cards", act(async () => { if (await nkAsk("Publish report cards?", "Only approved report cards with a verified student link will be issued to Parents.", "Publish", false)) await applyReportStatus("publish"); })),
-      nkBtn("Return report cards", act(async () => { if (await nkAsk("Return report cards?", "Return the selected report cards to draft for correction.", "Return", true)) await applyReportStatus("return"); }), "sec")
-    ),
-    el("h4", { style: "margin:18px 0 8px", text: "Report Cards" }), reportHost,
-    el("h4", { style: "margin:18px 0 8px", text: "Result Sheets & Broadsheets" }), outputHost,
-    msg
-  ));
+    el("div", { class: "nk-bar" }, el("label", { class: "nk-note" }, "Session ", sessSel), el("label", { class: "nk-note" }, "Term ", termSel), el("label", { class: "nk-note" }, "Class ", classSel))
+  ];
+  if (mode === "reportcards") {
+    children.push(reportBar, el("h4", { style: "margin:18px 0 8px", text: "Report Cards" }), reportHost, msg);
+  } else if (mode === "broadsheet") {
+    children.push(broadBar, el("h4", { style: "margin:18px 0 8px", text: "Complete Class Results / Broadsheet" }), outputHost, tableHost, msg);
+  } else {
+    // results (default)
+    children.push(marksBar, el("h4", { style: "margin:18px 0 8px", text: "Submitted Marks — CA & Examination" }), tableHost, msg);
+  }
+  host.replaceChildren(el("div", { class: "nk" }, ...children));
   drawTable();
 }
 async function nkTransferDocsModule(ctx, host) {
@@ -12120,7 +12247,7 @@ function nkOwnerTransfers(item, token) {
   nkOwnerShell(item, token, (ctx, school, holder) => nkTransferDocsModule(ctx, holder));
 }
 function nkOwnerResults(item, token) {
-  nkOwnerShell(item, token, (ctx, school, holder) => nkResultsReviewModule(ctx, holder));
+  nkOwnerShell(item, token, (ctx, school, holder) => nkResultsReviewModule(ctx, holder, item.mode || "results"));
 }
 
 async function nkOwnerShell(item, token, build) {
@@ -12182,6 +12309,683 @@ function nkOwnerAccounts(item, token) {
     };
     try { await drawInfo(); } catch (error) { infoHost.replaceChildren(el("div", { class: "nk-msg err", text: explain(error) })); }
     nkAccountsModule(ctx, listHost, { roles: item.roles, create: item.create, status: item.status });
+  });
+}
+/* ---------- Student Promotions (whole class / individual) ---------- */
+async function nkPromotionsModule(ctx, host) {
+  host.replaceChildren(el("p", { class: "nk-note", text: "Loading promotion tools..." }));
+  let students = [], classes = [], sessions = [], history = [];
+  try {
+    [students, classes, sessions, history] = await Promise.all([
+      nkRead(ctx, "students"),
+      nkRead(ctx, "schoolClasses"),
+      nkRead(ctx, "academicSessions"),
+      nkRead(ctx, "studentPromotions")
+    ]);
+  } catch (error) {
+    host.replaceChildren(el("div", { class: "nk-panel" },
+      el("h3", { style: "margin:0 0 8px;color:#a33", text: "Student Promotions could not load" }),
+      el("p", { class: "nk-note", text: explain(error) }),
+      nkBtn("Try again", () => nkPromotionsModule(ctx, host), "sec")
+    ));
+    return;
+  }
+  const liveStudents = () => students.filter(s => nkLive(s) && (s.status || "active") === "active");
+  const liveClasses = classes.filter(r => nkLive(r) && nkLc(r.status) !== "inactive");
+  const liveSessions = sessions.filter(r => nkLive(r) && nkLc(r.status) !== "closed");
+  const classOptions = () => [["", "Select class"], ...liveClasses.map(c => [c.id, c.name || c.id])];
+  const sessionOptions = () => {
+    const cur = liveSessions.find(x => nkStat(x) === "current") || liveSessions[0];
+    return liveSessions.map(x => [x.id, x.name + (cur && x.id === cur.id ? " (current)" : "")]);
+  };
+  const nameOf = s => String(s.fullName || s.name || "").trim();
+  const studentsInClass = classId => {
+    const cls = liveClasses.find(c => c.id === classId);
+    if (!cls) return [];
+    return liveStudents()
+      .filter(s => (s.classId && s.classId === classId) || (!s.classId && nkLc(s.className) === nkLc(cls.name)))
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: "base" }));
+  };
+  const alreadyPromoted = (studentId, toSessionId, toClassId) =>
+    history.some(h => !h.deleted && h.studentId === studentId && h.toSessionId === toSessionId && h.toClassId === toClassId);
+
+  const runPromotion = async (batchStudents, targetClass, targetSession, date) => {
+    nkNeed(ctx, "records.manage", "promote students");
+    if (!batchStudents.length) throw new Error("No students selected for promotion.");
+    if (batchStudents.length > 200) throw new Error("Promote at most 200 students at a time so the update stays within Firestore batch limits.");
+    const dups = batchStudents.filter(st => alreadyPromoted(st.id, targetSession.id, targetClass.id));
+    if (dups.length) throw new Error(
+      "Promotion already recorded for: " + dups.slice(0, 5).map(nameOf).join(", ") +
+      (dups.length > 5 ? " and " + (dups.length - 5) + " more" : "") +
+      ". Refresh and review promotion history."
+    );
+    const source = batchStudents[0];
+    const meta = {
+      action: "students.promote",
+      label: "Promoted " + batchStudents.length + " student(s)",
+      type: "studentPromotions",
+      name: (source.className || "Class") + " → " + (targetClass.name || "")
+    };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db), st = nkStamp(ctx);
+      batchStudents.forEach(student => {
+        const ref = doc(nkCol(ctx, "studentPromotions"));
+        b.set(ref, {
+          schoolId: ctx.schoolId,
+          studentId: student.id,
+          fullName: student.fullName || student.name || "",
+          admissionNo: student.admissionNo || "",
+          parentUid: student.parentUid || "",
+          fromClassId: student.classId || "",
+          fromClass: student.className || "",
+          fromArm: student.arm || student.armName || student.sectionName || "",
+          toClassId: targetClass.id,
+          toClass: targetClass.name || "",
+          toArm: "",
+          fromSession: student.session || "",
+          fromSessionId: (sessions.find(x => x.name === student.session) || {}).id || "",
+          toSession: targetSession.name,
+          toSessionId: targetSession.id,
+          date: date,
+          status: "completed",
+          promotedAt: serverTimestamp(),
+          deleted: false,
+          createdAt: serverTimestamp(),
+          createdBy: ctx.uid,
+          ...st
+        });
+        b.update(nkDoc(ctx, "students", student.id), {
+          classId: targetClass.id,
+          className: targetClass.name || "",
+          arm: "",
+          armName: "",
+          sectionName: "",
+          section: "",
+          session: targetSession.name,
+          lastPromotionAt: serverTimestamp(),
+          lastPromotionSessionId: targetSession.id,
+          updatedAt: serverTimestamp(),
+          updatedBy: ctx.uid
+        });
+      });
+      nkLogInto(b, ctx, meta);
+      await b.commit();
+    });
+    toast(batchStudents.length + " student(s) promoted successfully. Student IDs, parent links and academic history were preserved.");
+    try {
+      [students, history] = await Promise.all([nkRead(ctx, "students"), nkRead(ctx, "studentPromotions")]);
+    } catch (e) { /* list will refresh on reopen */ }
+  };
+
+  const root = el("div", { class: "nk" });
+  const modeBar = el("div", { class: "nk-tabs" });
+  const view = el("div");
+  let mode = "class";
+
+  const historyPanel = () => {
+    const rows = history.filter(h => !h.deleted).sort((a, b) => nkMs(b.promotedAt || b.createdAt) - nkMs(a.promotedAt || a.createdAt)).slice(0, 40);
+    return el("div", { class: "nk-panel", style: "margin-top:16px" },
+      el("h3", { style: "margin:0 0 8px", text: "Recent promotion history" }),
+      rows.length
+        ? nkTable(["When", "Student", "From", "To", "Session"], rows.map(h => ({
+            cells: [
+              fmtDate(h.promotedAt || h.createdAt || h.date),
+              (h.fullName || "—") + (h.admissionNo ? " · " + h.admissionNo : ""),
+              h.fromClass || "—",
+              h.toClass || "—",
+              h.toSession || h.session || "—"
+            ]
+          })), "No promotions recorded yet.")
+        : el("p", { class: "nk-note", text: "No promotions recorded yet for this school." })
+    );
+  };
+
+  const renderClassMode = () => {
+    if (!liveClasses.length || !liveSessions.length) {
+      view.replaceChildren(el("div", { class: "nk-msg err", text: "Create at least one active class and academic session before promoting students." }));
+      return;
+    }
+    const sessionSel = nkSelect("promoSession", sessionOptions(), (liveSessions.find(x => nkStat(x) === "current") || liveSessions[0]).id);
+    const fromSel = nkSelect("promoFrom", classOptions(), "");
+    const toSel = nkSelect("promoTo", classOptions(), "");
+    const listHost = el("div");
+    const dateInp = nkInput("date", new Date().toISOString().slice(0, 10), { type: "date" });
+    const refreshList = () => {
+      const cid = fromSel.value;
+      if (!cid) {
+        listHost.replaceChildren(el("p", { class: "nk-note", text: "Select the current class to load its students." }));
+        return;
+      }
+      const list = studentsInClass(cid);
+      if (!list.length) {
+        listHost.replaceChildren(el("p", { class: "nk-note", text: "No active students in this class." }));
+        return;
+      }
+      listHost.replaceChildren(
+        el("p", { class: "nk-note", text: list.length + " active student(s) will move to the destination class." }),
+        nkTable(["Name", "Admission no.", "Section", "Parent"], list.map(s => ({
+          cells: [nameOf(s) || "—", s.admissionNo || "—", s.arm || s.armName || s.sectionName || s.section || "—", s.parentName || s.parentUid || "—"]
+        })), "None.")
+      );
+    };
+    fromSel.addEventListener("change", refreshList);
+    refreshList();
+    const promoteBtn = nkBtn("Confirm whole-class promotion", async () => {
+      try {
+        nkNeed(ctx, "records.manage", "promote students");
+        const fromId = fromSel.value, toId = toSel.value, sessId = sessionSel.value, date = dateInp.value;
+        if (!fromId) throw new Error("Select the current class.");
+        if (!toId) throw new Error("Select the destination class.");
+        if (fromId === toId) throw new Error("Destination class must be different from the current class.");
+        const targetClass = liveClasses.find(c => c.id === toId);
+        const targetSession = liveSessions.find(x => x.id === sessId);
+        if (!targetClass || !targetSession) throw new Error("Choose a valid class and session.");
+        if (!date) throw new Error("Choose the promotion date.");
+        const batch = studentsInClass(fromId);
+        if (!batch.length) throw new Error("This class has no active students to promote.");
+        const ok = await nkAsk(
+          "Promote whole class?",
+          el("div", null,
+            el("p", { text: "Move all " + batch.length + " active student(s) from " + (liveClasses.find(c => c.id === fromId)?.name || fromId) + " to " + (targetClass.name || toId) + " for session " + targetSession.name + "." }),
+            el("p", { class: "nk-note", text: "Student IDs, parent links, marks and report cards stay unchanged. Only the active class is updated." })
+          ),
+          "Promote entire class",
+          true
+        );
+        if (!ok) return;
+        await runPromotion(batch, targetClass, targetSession, date);
+        refreshList();
+        render();
+      } catch (error) { toast(explain(error), "error"); }
+    });
+    view.replaceChildren(
+      el("div", { class: "nk-panel" },
+        el("h3", { style: "margin:0 0 8px", text: "Promote whole class" }),
+        el("p", { class: "nk-note", text: "Select the academic session, current class and destination class. All active students in the current class will move together." }),
+        el("div", { class: "nk-grid" },
+          el("div", null, el("small", { text: "Academic session *" }), sessionSel),
+          el("div", null, el("small", { text: "Current class *" }), fromSel),
+          el("div", null, el("small", { text: "Destination class *" }), toSel),
+          el("div", null, el("small", { text: "Promotion date *" }), dateInp)
+        ),
+        listHost,
+        ...(ctx.readOnly ? [] : [el("div", { style: "margin-top:12px" }, promoteBtn)])
+      ),
+      historyPanel()
+    );
+  };
+
+  const renderIndividualMode = () => {
+    if (!liveClasses.length || !liveSessions.length) {
+      view.replaceChildren(el("div", { class: "nk-msg err", text: "Create at least one active class and academic session before promoting students." }));
+      return;
+    }
+    const fromSel = nkSelect("indFrom", classOptions(), "");
+    const studentSel = nkSelect("indStudent", [["", "Select student"]], "");
+    const toSel = nkSelect("indTo", classOptions(), "");
+    const sessionSel = nkSelect("indSession", sessionOptions(), (liveSessions.find(x => nkStat(x) === "current") || liveSessions[0]).id);
+    const dateInp = nkInput("date", new Date().toISOString().slice(0, 10), { type: "date" });
+    const fillStudents = () => {
+      const list = studentsInClass(fromSel.value);
+      const opts = [["", "Select student"], ...list.map(s => [s.id, (nameOf(s) || "—") + (s.admissionNo ? " · " + s.admissionNo : "")])];
+      studentSel.replaceChildren(...opts.map(([v, t]) => {
+        const o = document.createElement("option"); o.value = v; o.textContent = t; return o;
+      }));
+    };
+    fromSel.addEventListener("change", fillStudents);
+    fillStudents();
+    const promoteBtn = nkBtn("Confirm individual promotion", async () => {
+      try {
+        nkNeed(ctx, "records.manage", "promote students");
+        const fromId = fromSel.value, sid = studentSel.value, toId = toSel.value, sessId = sessionSel.value, date = dateInp.value;
+        if (!fromId) throw new Error("Select the current class.");
+        if (!sid) throw new Error("Select a student.");
+        if (!toId) throw new Error("Select the destination class.");
+        if (fromId === toId) throw new Error("Destination class must be different from the current class.");
+        const targetClass = liveClasses.find(c => c.id === toId);
+        const targetSession = liveSessions.find(x => x.id === sessId);
+        const student = studentsInClass(fromId).find(s => s.id === sid);
+        if (!student) throw new Error("Student not found in the selected class.");
+        if (!targetClass || !targetSession) throw new Error("Choose a valid class and session.");
+        if (!date) throw new Error("Choose the promotion date.");
+        const ok = await nkAsk(
+          "Promote this student?",
+          el("div", null,
+            el("p", { text: "Move " + (nameOf(student) || "student") + " from " + (student.className || fromId) + " to " + (targetClass.name || toId) + " (" + targetSession.name + ")." }),
+            el("p", { class: "nk-note", text: "Other students in the class stay unchanged. Student ID, parent link and academic history are preserved." })
+          ),
+          "Promote student",
+          true
+        );
+        if (!ok) return;
+        await runPromotion([student], targetClass, targetSession, date);
+        fillStudents();
+        render();
+      } catch (error) { toast(explain(error), "error"); }
+    });
+    view.replaceChildren(
+      el("div", { class: "nk-panel" },
+        el("h3", { style: "margin:0 0 8px", text: "Promote individual student" }),
+        el("p", { class: "nk-note", text: "Select the current class, one student and the destination class. Only that student is moved." }),
+        el("div", { class: "nk-grid" },
+          el("div", null, el("small", { text: "Current class *" }), fromSel),
+          el("div", null, el("small", { text: "Student *" }), studentSel),
+          el("div", null, el("small", { text: "Destination class *" }), toSel),
+          el("div", null, el("small", { text: "Academic session *" }), sessionSel),
+          el("div", null, el("small", { text: "Promotion date *" }), dateInp)
+        ),
+        ...(ctx.readOnly ? [] : [el("div", { style: "margin-top:12px" }, promoteBtn)])
+      ),
+      historyPanel()
+    );
+  };
+
+  const render = () => {
+    modeBar.replaceChildren(
+      el("button", { type: "button", class: mode === "class" ? "on" : "", text: "Promote Whole Class", onclick: () => { mode = "class"; render(); } }),
+      el("button", { type: "button", class: mode === "individual" ? "on" : "", text: "Promote Individual Student", onclick: () => { mode = "individual"; render(); } })
+    );
+    if (mode === "class") renderClassMode();
+    else renderIndividualMode();
+  };
+
+  root.append(
+    el("div", { class: "nk-stats" },
+      el("div", { class: "nk-stat" }, el("small", { text: "Active students" }), el("strong", { text: String(liveStudents().length) })),
+      el("div", { class: "nk-stat" }, el("small", { text: "Classes" }), el("strong", { text: String(liveClasses.length) })),
+      el("div", { class: "nk-stat" }, el("small", { text: "Sessions" }), el("strong", { text: String(liveSessions.length) })),
+      el("div", { class: "nk-stat" }, el("small", { text: "Past promotions" }), el("strong", { text: String(history.filter(h => !h.deleted).length) }))
+    ),
+    el("p", { class: "nk-note", text: "Promotion updates each student's active class only. Student IDs, parent links, marks, report cards and historical records stay intact. Duplicate promotions for the same session and destination class are blocked." }),
+    modeBar,
+    view
+  );
+  host.replaceChildren(root);
+  render();
+}
+/* ---------- Attendance Management (Platform Owner) ---------- */
+async function nkLoadQrLib() {
+  if (window.__nfbQR) return window.__nfbQR;
+  const mod = await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm");
+  window.__nfbQR = mod.default || mod;
+  return window.__nfbQR;
+}
+function nkAttToday() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function nkAttToken() {
+  const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const b = new Uint8Array(20);
+  crypto.getRandomValues(b);
+  return Array.from(b, x => c[x % c.length]).join("");
+}
+async function nkMakeQrDataUrl(text, size = 280) {
+  const QR = await nkLoadQrLib();
+  return QR.toDataURL(text, { width: size, margin: 2, errorCorrectionLevel: "M" });
+}
+
+async function nkAttendanceModule(ctx, host, o) {
+  o = o || {};
+  let tab = o.tab || "teacher";
+  host.replaceChildren(el("p", { class: "nk-note", text: "Loading attendance..." }));
+
+  const reloadAll = async () => {
+    const [teachers, students, tAtt, sAtt, sessions, classes] = await Promise.all([
+      nkRead(ctx, "users").then(u => u.filter(x => x.role === "teacher" || x.role === "form_master")).catch(() => []),
+      nkRead(ctx, "students").catch(() => []),
+      nkRead(ctx, "teacherAttendance").catch(() => []),
+      nkRead(ctx, "studentAttendance").catch(() => []),
+      nkRead(ctx, "academicSessions").catch(() => []),
+      nkRead(ctx, "schoolClasses").catch(() => [])
+    ]);
+    let schoolQr = null, teacherCards = [];
+    try {
+      const g = await getDoc(doc(db, "schools", ctx.schoolId, "attendanceCredentials", "schoolQr"));
+      schoolQr = g.exists() ? { id: g.id, ...g.data() } : null;
+    } catch (e) { /* optional */ }
+    try {
+      teacherCards = (await nkRead(ctx, "teacherQrCredentials")).filter(x => !x.deleted);
+    } catch (e) { teacherCards = []; }
+    return { teachers, students, tAtt, sAtt, sessions, classes, schoolQr, teacherCards };
+  };
+
+  let data;
+  try { data = await reloadAll(); }
+  catch (e) {
+    host.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) }));
+    return;
+  }
+
+  const root = el("div", { class: "nk" }), nav = el("div", { class: "nk-tabs" }), view = el("div");
+  const tabs = [
+    ["teacher", "Teacher Attendance"],
+    ["student", "Student Attendance"],
+    ["school-qr", "School QR Code"],
+    ["teacher-cards", "Teacher ID Cards"],
+    ["reports", "Attendance Reports"],
+    ["alerts", "Check-in Alerts"]
+  ];
+
+  const filterBar = (fields, onChange) => {
+    const bar = el("div", { class: "nk-bar" });
+    const nodes = {};
+    fields.forEach(f => {
+      if (f.type === "select") {
+        const s = nkSelect(f.k, f.opts, f.value || "");
+        s.addEventListener("change", onChange);
+        nodes[f.k] = s;
+        bar.append(s);
+      } else {
+        const i = nkInput(f.k, f.value || "", { type: f.type || "text", placeholder: f.label || f.k });
+        i.addEventListener("input", onChange);
+        nodes[f.k] = i;
+        bar.append(i);
+      }
+    });
+    return { bar, nodes };
+  };
+
+  const viewPhoto = (url, title) => {
+    if (!url) { toast("No school photo on this record.", "error"); return; }
+    openDialog(title || "School background photo", el("div", null,
+      el("img", { src: url, alt: "School photo", style: "max-width:100%;max-height:70vh;border-radius:10px;object-fit:contain;background:#111" })
+    ));
+  };
+
+  const renderTeacher = () => {
+    const live = data.tAtt.filter(r => !r.deleted);
+    const { bar, nodes } = filterBar([
+      { k: "date", type: "date", value: nkAttToday(), label: "Date" },
+      { k: "status", type: "select", opts: [["", "All statuses"], ["present", "Present"], ["late", "Late"]], value: "" },
+      { k: "q", type: "text", label: "Teacher", value: "" }
+    ], draw);
+    const holder = el("div");
+    function draw() {
+      const date = nodes.date.value, st = nodes.status.value, q = nodes.q.value.trim().toLowerCase();
+      let rows = live.slice();
+      if (date) rows = rows.filter(r => r.date === date);
+      if (st) rows = rows.filter(r => r.status === st);
+      if (q) rows = rows.filter(r => [r.teacherName, r.teacherCode, r.teacherUid].join(" ").toLowerCase().includes(q));
+      rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.checkInLocalTime || "").localeCompare(String(a.checkInLocalTime || "")));
+      const present = rows.filter(r => r.status === "present").length;
+      const late = rows.filter(r => r.status === "late").length;
+      const missingOut = rows.filter(r => r.checkOutStatus !== "recorded").length;
+      // Absent teachers for selected date
+      const checkedCodes = new Set(rows.map(r => r.teacherCode));
+      const activeTeachers = data.teachers.filter(t => !t.deleted && (t.status || "active") === "active");
+      const absent = date ? activeTeachers.filter(t => !checkedCodes.has(t.uid)) : [];
+      holder.replaceChildren(
+        el("div", { class: "nk-stats" },
+          el("div", { class: "nk-stat" }, el("small", { text: "Records" }), el("strong", { text: String(rows.length) })),
+          el("div", { class: "nk-stat" }, el("small", { text: "Present" }), el("strong", { text: String(present) })),
+          el("div", { class: "nk-stat" }, el("small", { text: "Late" }), el("strong", { text: String(late) })),
+          el("div", { class: "nk-stat" }, el("small", { text: "Missing check-out" }), el("strong", { text: String(missingOut) })),
+          el("div", { class: "nk-stat" }, el("small", { text: "Absent (no check-in)" }), el("strong", { text: String(absent.length) }))
+        ),
+        el("h3", { text: "Check-in records" }),
+        nkTable(["Date", "Teacher", "ID", "Check-in", "Status", "Check-out", "Photo", "Verified"], rows.slice(0, 200).map(r => ({
+          cells: [
+            r.date || "—",
+            r.teacherName || "—",
+            r.teacherCode || "—",
+            r.checkInLocalTime || "—",
+            String(r.status || "—").toUpperCase(),
+            r.checkOutStatus === "recorded" ? (r.checkOutLocalTime || "Recorded") : "Not Recorded",
+            r.schoolPhotoDataUrl ? { act: [nkSmall("View photo", () => viewPhoto(r.schoolPhotoDataUrl, r.teacherName + " · " + r.date))] } : "—",
+            r.verified ? "Yes" : "—"
+          ]
+        })), "No teacher attendance records for these filters."),
+        date && absent.length ? el("div", { style: "margin-top:14px" },
+          el("h3", { text: "Absent teachers (no check-in on " + date + ")" }),
+          nkTable(["Teacher", "ID", "Status"], absent.map(t => ({ cells: [t.fullName || "—", t.uid || "—", t.status || "active"] })), "None.")
+        ) : null
+      );
+    }
+    draw();
+    view.replaceChildren(el("div", { class: "nk-panel" },
+      el("h3", { style: "margin:0 0 8px", text: "Teacher Attendance · " + (ctx.schoolName || "") }),
+      el("p", { class: "nk-note", text: "Check-in records, late arrivals, missing check-outs and absences. Check-out is optional and never cancels a check-in." }),
+      bar, holder
+    ));
+  };
+
+  const renderStudent = () => {
+    const live = data.sAtt.filter(r => !r.deleted);
+    const classNames = [...new Set(live.map(r => r.className).filter(Boolean))].sort();
+    const { bar, nodes } = filterBar([
+      { k: "date", type: "date", value: nkAttToday() },
+      { k: "className", type: "select", opts: [["", "All classes"], ...classNames.map(c => [c, c])] },
+      { k: "q", type: "text", value: "" }
+    ], draw);
+    const holder = el("div");
+    function draw() {
+      const date = nodes.date.value, cn = nodes.className.value, q = nodes.q.value.trim().toLowerCase();
+      let rows = live.slice();
+      if (date) rows = rows.filter(r => r.date === date);
+      if (cn) rows = rows.filter(r => r.className === cn);
+      if (q) rows = rows.filter(r => [r.studentName, r.admissionNo, r.className].join(" ").toLowerCase().includes(q));
+      rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      holder.replaceChildren(
+        nkTable(["Date", "Student", "Class", "Status", "Session", "By"], rows.slice(0, 300).map(r => ({
+          cells: [r.date || "—", r.studentName || "—", r.className || "—", r.status || "—", r.session || "—", r.teacherCode || r.createdBy || "—"]
+        })), "No student attendance records for these filters.")
+      );
+    }
+    draw();
+    view.replaceChildren(el("div", { class: "nk-panel" },
+      el("h3", { style: "margin:0 0 8px", text: "Student Attendance · " + (ctx.schoolName || "") }),
+      el("p", { class: "nk-note", text: "Class registers kept for Form Masters and authorised admins. Ordinary teachers cannot access student attendance." }),
+      bar, holder
+    ));
+  };
+
+  const renderSchoolQr = async () => {
+    const panel = el("div", { class: "nk-panel" });
+    const draw = async () => {
+      panel.replaceChildren(el("p", { class: "nk-note", text: "Loading school QR..." }));
+      let cred = data.schoolQr;
+      try {
+        const g = await getDoc(doc(db, "schools", ctx.schoolId, "attendanceCredentials", "schoolQr"));
+        cred = g.exists() ? { id: g.id, ...g.data() } : null;
+        data.schoolQr = cred;
+      } catch (e) { /* keep */ }
+      if (!cred || !cred.token) {
+        panel.replaceChildren(
+          el("h3", { text: "School Attendance QR" }),
+          el("p", { class: "nk-note", text: "No school QR credential yet. Generate one to print and display at the school entrance." }),
+          nkBtn("Generate School QR", async () => {
+            try {
+              nkNeed(ctx, "records.manage", "manage school attendance QR");
+              const token = nkAttToken();
+              const payload = "NAFBASE:SCHOOL:" + ctx.schoolId + ":" + token;
+              await setDoc(doc(db, "schools", ctx.schoolId, "attendanceCredentials", "schoolQr"), {
+                schoolId: ctx.schoolId, token, payload, active: true,
+                generatedAt: serverTimestamp(), generatedBy: ctx.uid, updatedAt: serverTimestamp()
+              });
+              toast("School QR generated.");
+              data.schoolQr = { token, payload, active: true };
+              draw();
+            } catch (err) { toast(explain(err), "error"); }
+          })
+        );
+        return;
+      }
+      const payload = cred.payload || ("NAFBASE:SCHOOL:" + ctx.schoolId + ":" + cred.token);
+      let imgUrl = "";
+      try { imgUrl = await nkMakeQrDataUrl(payload, 320); } catch (e) { imgUrl = ""; }
+      panel.replaceChildren(
+        el("h3", { text: "School Attendance QR · " + (ctx.schoolName || "") }),
+        el("p", { class: "nk-note", text: "Teachers must scan this school's QR only. A valid check-in also requires their authenticated account and a live school-background photo." }),
+        imgUrl ? el("img", { src: imgUrl, alt: "School QR", style: "width:280px;height:280px;background:#fff;padding:12px;border:1px solid #d7e3db;border-radius:12px" }) : el("p", { text: payload }),
+        el("p", { class: "nk-note", style: "margin-top:10px;word-break:break-all", text: "Payload: " + payload }),
+        el("div", { class: "nk-bar", style: "margin-top:12px" },
+          nkBtn("Download PNG", () => {
+            if (!imgUrl) return;
+            const a = document.createElement("a"); a.href = imgUrl; a.download = "nafbase-school-qr-" + ctx.schoolId + ".png"; a.click();
+          }, "sec"),
+          nkBtn("Print", () => {
+            const w = window.open("");
+            if (!w) return;
+            w.document.write("<title>School QR</title><h2>" + (ctx.schoolName || "") + "</h2><p>Attendance QR</p><img src='" + imgUrl + "' style='width:320px;height:320px'/><p style='font-size:12px;word-break:break-all'>" + payload + "</p>");
+            w.document.close(); w.print();
+          }, "sec"),
+          nkBtn("Regenerate", async () => {
+            if (!(await nkAsk("Regenerate school QR?", el("p", { text: "Previous printed codes will stop working immediately." }), "Regenerate", true))) return;
+            try {
+              const token = nkAttToken();
+              const payload2 = "NAFBASE:SCHOOL:" + ctx.schoolId + ":" + token;
+              await setDoc(doc(db, "schools", ctx.schoolId, "attendanceCredentials", "schoolQr"), {
+                schoolId: ctx.schoolId, token, payload: payload2, active: true,
+                generatedAt: serverTimestamp(), generatedBy: ctx.uid, updatedAt: serverTimestamp()
+              });
+              toast("School QR regenerated.");
+              data.schoolQr = { token, payload: payload2, active: true };
+              draw();
+            } catch (err) { toast(explain(err), "error"); }
+          })
+        )
+      );
+    };
+    view.replaceChildren(panel);
+    draw();
+  };
+
+  const renderTeacherCards = async () => {
+    const list = data.teachers.filter(t => !t.deleted);
+    const holder = el("div");
+    const ensureCard = async teacher => {
+      nkNeed(ctx, "records.manage", "manage teacher ID cards");
+      const token = nkAttToken();
+      const payload = "NAFBASE:TEACHER:" + ctx.schoolId + ":" + teacher.uid + ":" + token;
+      await setDoc(doc(db, "schools", ctx.schoolId, "teacherQrCredentials", teacher.uid), {
+        schoolId: ctx.schoolId, teacherCode: teacher.uid, teacherName: teacher.fullName || "",
+        token, payload, active: true, generatedAt: serverTimestamp(), generatedBy: ctx.uid, updatedAt: serverTimestamp(), deleted: false
+      });
+      return payload;
+    };
+    const showCard = async teacher => {
+      try {
+        let credSnap = await getDoc(doc(db, "schools", ctx.schoolId, "teacherQrCredentials", teacher.uid));
+        let payload = credSnap.exists() ? (credSnap.data().payload || "") : "";
+        if (!payload) payload = await ensureCard(teacher);
+        const qr = await nkMakeQrDataUrl(payload, 200);
+        const photo = String(teacher.photoDataUrl || teacher.photo || "").trim();
+        const card = el("div", { style: "max-width:420px;border:2px solid #006030;border-radius:14px;padding:16px;background:#fff" },
+          el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:10px" },
+            el("strong", { style: "color:#006030", text: "NAFBASE SCHOOLS" }),
+            el("span", { style: "font-size:12px;color:#66726a", text: "Teacher ID Card" })
+          ),
+          el("div", { style: "display:flex;gap:14px;align-items:center" },
+            photo
+              ? el("img", { src: photo, alt: "", style: "width:84px;height:84px;border-radius:10px;object-fit:cover;background:#eaf2ec" })
+              : el("div", { style: "width:84px;height:84px;border-radius:10px;background:#dceee4;display:flex;align-items:center;justify-content:center;font-weight:700;color:#08704f", text: String(teacher.fullName || "?").slice(0, 1).toUpperCase() }),
+            el("div", null,
+              el("div", { style: "font-weight:700;font-size:1.1rem", text: teacher.fullName || "—" }),
+              el("div", { style: "font-size:13px;color:#5a6b60", text: "ID: " + (teacher.uid || "—") }),
+              el("div", { style: "font-size:13px;color:#5a6b60", text: (teacher.designation || teacher.rank || "Teacher") + (teacher.department ? " · " + teacher.department : "") }),
+              el("div", { style: "font-size:13px;color:#5a6b60", text: ctx.schoolName || "" })
+            )
+          ),
+          el("div", { style: "margin-top:12px;text-align:center" },
+            el("img", { src: qr, alt: "Teacher QR", style: "width:160px;height:160px" }),
+            el("p", { class: "nk-note", text: "Teacher verification QR — does not contain passwords." })
+          )
+        );
+        openDialog("Teacher ID Card · " + (teacher.fullName || teacher.uid), el("div", null, card,
+          el("div", { class: "nk-bar", style: "margin-top:12px" },
+            nkBtn("Print", () => {
+              const w = window.open("");
+              if (!w) return;
+              w.document.write("<title>Teacher ID</title>" + card.outerHTML);
+              w.document.close(); w.print();
+            }, "sec"),
+            nkBtn("Regenerate QR", async () => {
+              try { await ensureCard(teacher); toast("Teacher QR regenerated."); showCard(teacher); }
+              catch (e) { toast(explain(e), "error"); }
+            })
+          )
+        ));
+      } catch (e) { toast(explain(e), "error"); }
+    };
+    holder.replaceChildren(nkTable(["Teacher", "ID", "Status", ""], list.map(t => ({
+      cells: [t.fullName || "—", t.uid || "—", nkBadge(t.status || "active", t.deleted), { act: [nkSmall("View ID Card", () => showCard(t))] }]
+    })), "No teacher accounts in this school."));
+    view.replaceChildren(el("div", { class: "nk-panel" },
+      el("h3", { style: "margin:0 0 8px", text: "Teacher ID Cards · " + (ctx.schoolName || "") }),
+      el("p", { class: "nk-note", text: "Each card carries a unique teacher QR credential. Existing Teacher UIDs and login accounts are not changed." }),
+      holder
+    ));
+  };
+
+  const renderReports = () => {
+    const tLive = data.tAtt.filter(r => !r.deleted);
+    const sLive = data.sAtt.filter(r => !r.deleted);
+    const byStatus = rows => {
+      const m = {};
+      rows.forEach(r => { const k = r.status || "—"; m[k] = (m[k] || 0) + 1; });
+      return Object.entries(m);
+    };
+    view.replaceChildren(el("div", { class: "nk-panel" },
+      el("h3", { text: "Attendance Reports · " + (ctx.schoolName || "") }),
+      el("div", { class: "nk-stats" },
+        el("div", { class: "nk-stat" }, el("small", { text: "Teacher records" }), el("strong", { text: String(tLive.length) })),
+        el("div", { class: "nk-stat" }, el("small", { text: "Student records" }), el("strong", { text: String(sLive.length) })),
+        el("div", { class: "nk-stat" }, el("small", { text: "Missing teacher check-outs" }), el("strong", { text: String(tLive.filter(r => r.checkOutStatus !== "recorded").length) }))
+      ),
+      el("h3", { text: "Teacher status breakdown" }),
+      nkTable(["Status", "Count"], byStatus(tLive).map(([k, n]) => ({ cells: [k, String(n)] })), "None."),
+      el("h3", { text: "Student status breakdown" }),
+      nkTable(["Status", "Count"], byStatus(sLive).map(([k, n]) => ({ cells: [k, String(n)] })), "None.")
+    ));
+  };
+
+  const renderAlerts = async () => {
+    const holder = el("div");
+    try {
+      const snap = await getDocs(query(collection(db, "platformAttendanceAlerts"), orderBy("at", "desc"), limit(50)));
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => !r.schoolId || r.schoolId === ctx.schoolId);
+      holder.replaceChildren(nkTable(["When", "Teacher", "School", "Date", "Time", "Status"], rows.map(r => ({
+        cells: [fmtDate(r.at), (r.teacherName || "—") + " · " + (r.teacherCode || ""), r.schoolName || r.schoolId || "—", r.date || "—", r.checkInLocalTime || "—", String(r.status || "").toUpperCase()]
+      })), "No check-in alerts yet."));
+    } catch (e) {
+      holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) }));
+    }
+    view.replaceChildren(el("div", { class: "nk-panel" },
+      el("h3", { text: "Check-in Alerts" }),
+      el("p", { class: "nk-note", text: "Real-time dashboard alerts created when teachers check in. This is an in-app Firestore feed, not mobile push or email." }),
+      holder
+    ));
+  };
+
+  const render = async () => {
+    nav.replaceChildren(...tabs.map(([k, label]) => el("button", {
+      type: "button", class: k === tab ? "on" : "", text: label,
+      onclick: () => { tab = k; render(); }
+    })));
+    if (tab === "teacher") renderTeacher();
+    else if (tab === "student") renderStudent();
+    else if (tab === "school-qr") await renderSchoolQr();
+    else if (tab === "teacher-cards") await renderTeacherCards();
+    else if (tab === "reports") renderReports();
+    else await renderAlerts();
+  };
+
+  root.append(nav, view);
+  host.replaceChildren(root);
+  await render();
+}
+function nkOwnerAttendance(item, token) {
+  nkOwnerShell(item, token, async (ctx, school, holder) => {
+    try { await nkAttendanceModule(ctx, holder, { tab: item.tab || "teacher" }); }
+    catch (e) { holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+  });
+}
+
+function nkOwnerPromotions(item, token) {
+  nkOwnerShell(item, token, async (ctx, school, holder) => {
+    try { await nkPromotionsModule(ctx, holder); }
+    catch (e) { holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
   });
 }
 function nkOwnerStudents(item, token) { nkOwnerShell(item, token, async (ctx, school, holder) => { try { await nkStudentsModule(ctx, holder, { create: item.create }); } catch (e) { holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); } }); }
@@ -12322,11 +13126,20 @@ Object.assign(EXTRA, {
 });
 Object.assign(EXTRA, {
   "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin,
-  "nk-monitor": nkMonitor, "nk-results": nkOwnerResults, "nk-transfers": nkOwnerTransfers, "nk-subjects": nkOwnerSubjects
+  "nk-monitor": nkMonitor, "nk-results": nkOwnerResults, "nk-transfers": nkOwnerTransfers, "nk-subjects": nkOwnerSubjects,
+  "nk-promotions": nkOwnerPromotions,
+  "nk-attendance": nkOwnerAttendance
 });
 connect("students/all-students", "nk-students");
 connect("students/register-new-student", "nk-students", { create: true });
 connect("students/student-profiles", "nk-students");
+connect("students/student-promotions", "nk-promotions");
+connect("attendance/teacher-attendance", "nk-attendance", { tab: "teacher" });
+connect("attendance/student-attendance", "nk-attendance", { tab: "student" });
+connect("attendance/school-qr-code", "nk-attendance", { tab: "school-qr" });
+connect("attendance/teacher-id-cards", "nk-attendance", { tab: "teacher-cards" });
+connect("attendance/attendance-reports", "nk-attendance", { tab: "reports" });
+connect("students/graduated-students", "ops", { ent: "graduates" });
 connect("staff/all-staff", "nk-accounts", { roles: NK_STAFF_ROLES });
 connect("staff/register-new-staff", "nk-accounts", { roles: NK_STAFF_ROLES, create: true });
 connect("staff/teaching-staff", "nk-accounts", { roles: ["teacher"] });
@@ -12342,6 +13155,25 @@ buildOverview();
 </script>
 
 <style>
+.nfb-student-profile{max-width:560px;margin:0 auto}
+.nfb-profile-header{display:flex;gap:16px;align-items:center;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #e3e9e4}
+.nfb-profile-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:center;background:#eaf2ec;flex-shrink:0;border:3px solid #d7e8dd;display:block}
+.nfb-profile-photo-fallback{display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;color:#08704f}
+.nfb-profile-header-text{min-width:0;flex:1}
+.nfb-profile-name{font-size:1.25rem;font-weight:700;color:#0f2f22;line-height:1.25;margin-bottom:4px;word-break:break-word}
+.nfb-profile-meta{font-size:13px;color:#5a6b60;margin-bottom:6px}
+.nfb-profile-section{margin:14px 0}
+.nfb-profile-section-title{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#08704f}
+.nfb-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.nfb-profile-field{background:#f7faf7;border:1px solid #e3ebe5;border-radius:8px;padding:8px 10px;min-width:0}
+.nfb-profile-label{display:block;font-size:11px;color:#66726a;margin-bottom:2px}
+.nfb-profile-value{display:block;font-size:14px;color:#1c2a22;font-weight:600;word-break:break-word}
+.nfb-student-list{border:1px solid #d7e3db;border-radius:12px;overflow:hidden;background:#fff}
+@media (max-width:640px){
+  .nfb-profile-header{flex-direction:column;text-align:center}
+  .nfb-profile-photo{width:112px;height:112px}
+  .nfb-profile-grid{grid-template-columns:1fr}
+}
 .nfb-live-card{background:#fffbe0;border:1px solid #f0d75c;padding:12px 14px;border-radius:10px;margin:10px 0;color:#253a2c}
 .nfb-parent-submit{background:#f4f8f5;border:1px solid #dbe8df;padding:14px;border-radius:12px;margin:14px 0}
 .nfb-parent-submit textarea{width:100%;min-height:75px}
@@ -12363,14 +13195,14 @@ const nfbApp=getApp(), nfbAuth=getAuth(nfbApp), nfbDb=getFirestore(nfbApp), nfbF
 const nfbBootstrapOwnerEmail='mmsayaya03@gmail.com';
 const nfbMenu=[
  ['overview','Dashboard Overview'],['children','My Children'],['performance','Academic Performance'],
- ['reports','Report Cards'],['attendance','Attendance'],['assignments','Assignments & Homework'],
+ ['reports','Report Cards'],['assignments','Assignments & Homework'],
  ['cbt','CBT & Practice Questions'],['timetable','Timetable'],['fees','School Fees & Payments'],
  ['school','School Information'],['communication','Communication'],
  ['account','My Profile']
 ];
 const nfbItemIds={
  overview:'parent-overview',children:'parent-children',performance:'parent-performance',reports:'parent-reports',
- attendance:'parent-attendance',assignments:'parent-assignments',cbt:'parent-cbt',timetable:'parent-timetable',
+ assignments:'parent-assignments',cbt:'parent-cbt',timetable:'parent-timetable',
  fees:'parent-fees',school:'parent-school',communication:'parent-communication',
  account:'parent-account'
 };
@@ -12549,7 +13381,7 @@ async function nfbSyncParentSchoolData(schoolId){
    await set(nfbPath('schools',schoolId,'parentPortal','parents',cuid,'children'),kids);
  }
  const deniedNames=new Set();
- const linkedCollections=['caMarks','examMarks','reportCards','resultSheets','broadsheets','studentAttendance','attendanceReports','feeAccounts','feePayments','elearningSubmissions','cbtAttempts','parentMessages','studentDocuments','certificates','transcripts','graduatedStudents','studentPromotions','studentTransfers'];
+ const linkedCollections=['caMarks','examMarks','reportCards','resultSheets','broadsheets','feeAccounts','feePayments','elearningSubmissions','cbtAttempts','parentMessages','studentDocuments','certificates','transcripts','graduatedStudents','studentPromotions','studentTransfers'];
  const sharedCollections=['gradingSystem','affectiveDomain','feeSettings','feeStructure','elearningAssignments','learningMaterials','cbtPractice','cbtExams','classTimetables','examTimetables','academicCalendar','notices','noticeBoard'];
  const fetched={};
  for(const name of [...linkedCollections,...sharedCollections]){
