@@ -2641,6 +2641,10 @@ async function renderNafbaseFeesPayment(hostEl) {
     const logoHtml = logo
       ? `<img src="${logo}" alt="School logo" style="max-height:72px;max-width:120px;object-fit:contain">`
       : `<div style="width:72px;height:72px;border:1px dashed #aaa;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#666">LOGO</div>`;
+    const stamp = school.schoolStampDataUrl || school.stampDataUrl || school.stamp || "";
+    const stampHtml = stamp
+      ? `<img src="${stamp}" alt="School stamp" style="max-height:64px;max-width:96px;object-fit:contain">`
+      : "";
     const addr = [school.address, school.city, school.state].filter(Boolean).join(", ");
     const contact = [school.phone, school.email, school.supportPhone, school.supportEmail].filter(Boolean).join(" · ");
     const paidDate = payment.approvedAt
@@ -2684,7 +2688,7 @@ td:first-child{color:#5a6b61;width:38%}
 </table>
 <div class="footer">
 <div class="sign">Authorized Signature</div>
-<div class="sign">School Stamp</div>
+<div class="sign">${stampHtml || "School Stamp"}</div>
 </div>
 <div class="thanks">Thank you for your payment.</div>
 </div>
@@ -5260,16 +5264,9 @@ const L = (label, view, extra) => ({ label, live: true, view, ...extra });
 const MENU = [
   group("schools", "Schools Management", "school",
     "Register, review and control every school on the NAFBASE SCHOOLS ABJ platform.", [
-    L("All Schools", "list", { hint: "Every school registered on the platform. Open, edit, activate or suspend from the list." }),
+    L("All Schools", "all-schools", { hint: "Registered schools with their logos and names." }),
     L("Register New School", "register", { hint: "Add a new school. A unique School ID is created automatically." }),
-    L("School Directory", "list", { sort: "name", hint: "All schools listed A to Z." }),
-    L("School Profiles", "list", { sort: "name", hint: "Open a school to see its full profile and details." }),
-    L("Edit School Information", "list", { only: "none", hint: "Choose Edit on a school to change its name, state, type and status." }),
-    L("Activate School", "list", { filter: "inactive", only: "Activate", hint: "Inactive schools that can be activated." }),
-    L("Deactivate School", "list", { filter: "active", only: "Deactivate", hint: "Active schools that can be deactivated." }),
-    L("Suspend School", "list", { filter: "active", only: "Suspend", hint: "Active schools that can be suspended." }),
-    L("Restore School", "list", { filter: "suspended", only: "Restore", hint: "Suspended schools that can be restored to active." }),
-    L("Assign Subscription Plan", "assign-plan", { hint: "Choose a school and the subscription plan it should be on." }),
+    L("Edit School Information", "edit-school", { hint: "Select a school to update its information, logo, photo and official stamp." }),
     L("Monitoring Dashboard", "nk-monitor", { hint: "Schools, accounts, activity and audit logs from one place." }),
     L("Recycle Bin", "nk-bin", { hint: "Restore deleted school records or remove them permanently." })
   ], "Register, review and control schools."),
@@ -5293,7 +5290,8 @@ const MENU = [
     L("Student Profiles", "nk-students", { hint: "Open a student to see the full profile." }),
     L("Link Parent to Student", "nk-students", { hint: "Link an existing parent account to a student." }),
     L("Student Promotions", "nk-promotions", { hint: "Promote a whole class or an individual student to the next class." }),
-    L("Graduated Students", "ops", { ent: "graduates", hint: "Students who have completed the school. Records and history are preserved." })
+    L("Graduated Students", "ops", { ent: "graduates", hint: "Students who have completed the school. Records and history are preserved." }),
+    L("Student ID Cards", "nk-student-id-cards", { hint: "Preview, download and print student identity cards by class." })
   ], "Students records."),
 
   group("parents", "Parents & Guardians", "users",
@@ -5699,13 +5697,25 @@ function auditEntry(action, label, school) {
   };
 }
 function cleanSchoolFields(values) {
-  return {
+  const out = {
     name: values.name.trim(), nameLower: values.name.trim().toLowerCase(), type: values.type,
     address: values.address.trim(), state: values.state.trim(), phone: values.phone.trim(),
-    email: values.email.trim().toLowerCase(),
-    proprietorName: values.proprietorName.trim(), proprietorPhone: values.proprietorPhone.trim(),
+    email: (values.email || "").trim().toLowerCase(),
+    proprietorName: values.proprietorName.trim(), proprietorPhone: (values.proprietorPhone || "").trim(),
     ownerEmail: (values.ownerEmail || "").trim().toLowerCase()
   };
+  // Optional media — only write when provided so existing assets are not wiped accidentally
+  if (values.logoDataUrl !== undefined) out.logoDataUrl = values.logoDataUrl || "";
+  if (values.logo !== undefined) out.logo = values.logo || "";
+  if (values.schoolPhotoDataUrl !== undefined) out.schoolPhotoDataUrl = values.schoolPhotoDataUrl || "";
+  if (values.schoolStampDataUrl !== undefined) out.schoolStampDataUrl = values.schoolStampDataUrl || "";
+  return out;
+}
+function schoolLogoSrc(s) {
+  return (s && (s.logoDataUrl || s.logo || s.logoUrl || s.brandLogo)) || "";
+}
+function schoolStampSrc(s) {
+  return (s && (s.schoolStampDataUrl || s.stampDataUrl || s.stamp || s.officialStamp)) || "";
 }
 // School passwords are generated consistently from the school name.
 // Example: "Madrasatu Sabeelil-huda A-lislamiyyah" -> "Sabeelilhudaabj".
@@ -5902,6 +5912,8 @@ function renderLive(info) {
   $("liveDesc").textContent = item.hint || g.desc;
   const body = $("liveBody"); body.replaceChildren();
   if (item.view === "register") { loadSchools().catch(() => {}); body.append(schoolForm(null, item)); }
+  else if (item.view === "all-schools") renderAllSchools(item, token);
+  else if (item.view === "edit-school") renderEditSchoolInfo(item, token);
   else if (item.view === "list") renderSchoolList(item, token);
   else if (item.view === "audit") renderAudit(token);
   else if (item.view === "admin-list") renderAdminList(item, token);
@@ -5917,6 +5929,240 @@ function renderLive(info) {
 
 
 /* ----- school list ----- */
+
+async function renderAllSchools(item, token) {
+  const body = $("liveBody");
+  body.replaceChildren(el("p", { class: "empty", text: "Loading schools..." }));
+  try { await loadSchools(); }
+  catch (error) {
+    if (token !== renderToken) return;
+    body.replaceChildren(el("div", { class: "message error", text: explain(error) }),
+      el("button", { class: "btn-sm solid", style: "margin-top:12px", text: "Try again", onclick: () => renderAllSchools(item, token) }));
+    return;
+  }
+  if (token !== renderToken) return;
+
+  const search = el("input", { type: "search", placeholder: "Search schools by name or ID", "aria-label": "Search schools" });
+  const count = el("span", { class: "count" });
+  const refresh = el("button", { class: "btn-sm", text: "Refresh", onclick: () => renderAllSchools(item, renderToken) });
+  const holder = el("div", { class: "nfb-school-grid" });
+  body.replaceChildren(el("div", { class: "toolbar" }, search, refresh, count), holder);
+
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const rows = schools
+      .filter(s => !s.deletedAt && (!q || [s.name, s.id, s.state].some(v => String(v || "").toLowerCase().includes(q))))
+      .slice()
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+    count.textContent = rows.length + (rows.length === 1 ? " school" : " schools");
+    if (!schools.length) {
+      holder.replaceChildren(el("div", { class: "empty-box" }, "No schools have been registered yet.", el("br"),
+        el("button", { class: "btn-sm solid", text: "Register the first school", "data-key": "schools/register-new-school" })));
+      return;
+    }
+    if (!rows.length) {
+      holder.replaceChildren(el("div", { class: "empty-box", text: "No schools match this search." }));
+      return;
+    }
+    holder.replaceChildren(...rows.map(s => {
+      const logo = schoolLogoSrc(s);
+      const card = el("button", {
+        type: "button",
+        class: "nfb-school-card",
+        title: "Open " + (s.name || s.id)
+      },
+        logo
+          ? el("img", { class: "nfb-school-card-logo", src: logo, alt: s.name || "School logo" })
+          : el("div", { class: "nfb-school-card-logo nfb-school-card-logo-fallback", text: String(s.name || "?").slice(0, 1).toUpperCase() }),
+        el("div", { class: "nfb-school-card-name", text: s.name || "Unnamed school" }),
+        el("div", { class: "nfb-school-card-id", text: s.id || "" })
+      );
+      card.addEventListener("click", () => showSchoolDetails(s, item));
+      return card;
+    }));
+  };
+  search.addEventListener("input", draw);
+  draw();
+}
+
+function nkSchoolMediaPicker(label, currentSrc, onPicked, hint) {
+  const preview = el("div", { class: "nfb-media-preview" },
+    currentSrc
+      ? el("img", { src: currentSrc, alt: label })
+      : el("div", { class: "nfb-media-empty", text: "No image yet" })
+  );
+  const file = el("input", { type: "file", accept: "image/*", style: "display:none", "aria-label": label });
+  const pick = el("button", { type: "button", class: "btn-sm", text: currentSrc ? "Change image" : "Upload image" });
+  const clear = el("button", { type: "button", class: "btn-sm ghost", text: "Remove" });
+  pick.onclick = () => file.click();
+  clear.onclick = () => {
+    file.value = "";
+    preview.replaceChildren(el("div", { class: "nfb-media-empty", text: "No image yet" }));
+    onPicked("");
+  };
+  file.addEventListener("change", async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    try {
+      const dataUrl = await shrinkImage(f);
+      preview.replaceChildren(el("img", { src: dataUrl, alt: label }));
+      onPicked(dataUrl);
+    } catch (e) {
+      toast(explain(e) || "Could not read image.", "error");
+    }
+  });
+  return el("div", { class: "nfb-media-field" },
+    el("div", { class: "nfb-media-label", text: label }),
+    hint ? el("p", { class: "nk-note", style: "margin:0 0 6px", text: hint }) : null,
+    preview,
+    el("div", { class: "nk-bar", style: "margin-top:8px" }, pick, clear, file)
+  );
+}
+
+async function renderEditSchoolInfo(item, token) {
+  const body = $("liveBody");
+  body.replaceChildren(el("p", { class: "empty", text: "Loading schools..." }));
+  try { await loadSchools(); }
+  catch (error) {
+    if (token !== renderToken) return;
+    body.replaceChildren(el("div", { class: "message error", text: explain(error) }));
+    return;
+  }
+  if (token !== renderToken) return;
+
+  const options = [["", "Select a school"], ...schools
+    .filter(s => !s.deletedAt)
+    .slice()
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
+    .map(s => [s.id, (s.name || s.id) + " · " + s.id])];
+  const sel = el("select", { "aria-label": "Select school" },
+    ...options.map(([v, t]) => el("option", { value: v, text: t })));
+  const formHost = el("div");
+  body.replaceChildren(
+    el("div", { class: "nk-panel" },
+      el("p", { class: "nk-note", text: "Select a school to view and update its information, logo, campus photo and official stamp. Logo, photo and stamp are stored separately." }),
+      el("div", { class: "field", style: "max-width:420px" }, el("label", { text: "School" }), sel),
+      formHost
+    )
+  );
+
+  const drawForm = async () => {
+    formHost.replaceChildren();
+    if (!sel.value) {
+      formHost.append(el("p", { class: "nk-note", text: "Choose a school to begin editing." }));
+      return;
+    }
+    formHost.append(el("p", { class: "empty", text: "Loading school..." }));
+    let school = schools.find(s => s.id === sel.value);
+    try {
+      const snap = await getDoc(doc(db, "schools", sel.value));
+      if (snap.exists()) school = { id: sel.value, ...snap.data() };
+    } catch (e) { /* use cached */ }
+    if (!school) {
+      formHost.replaceChildren(el("div", { class: "message error", text: "School not found." }));
+      return;
+    }
+
+    let logoVal = schoolLogoSrc(school) || "";
+    let photoVal = school.schoolPhotoDataUrl || school.campusPhotoDataUrl || "";
+    let stampVal = schoolStampSrc(school) || "";
+
+    const input = (name, label, opts = {}) => el("div", { class: "field" + (opts.full ? " full" : "") },
+      el("label", { for: "es_" + name, text: label + (opts.required ? " *" : "") }),
+      el("input", { id: "es_" + name, name, type: opts.type || "text", value: school[name] || opts.value || "", placeholder: opts.placeholder || "", autocomplete: "off" }));
+    const typeSel = el("select", { id: "es_type", name: "type" }, SCHOOL_TYPES.map(t => el("option", { value: t, text: t })));
+    if (school.type) typeSel.value = school.type;
+    const statusSel = el("select", { id: "es_status", name: "status" },
+      Object.entries(STATUS_LABEL).map(([v, t]) => el("option", { value: v, text: t })));
+    if (school.status) statusSel.value = school.status;
+
+    const message = el("div");
+    const submit = el("button", { class: "btn", type: "submit", text: "Save changes" });
+    const form = el("form", { novalidate: true },
+      el("div", { class: "form-grid" },
+        input("name", "School name", { required: true, full: true }),
+        el("div", { class: "field" }, el("label", { for: "es_type", text: "School type *" }), typeSel),
+        input("state", "State", { required: true }),
+        input("address", "Address", { required: true, full: true }),
+        input("phone", "School phone", { required: true, type: "tel" }),
+        input("email", "School email (optional)", { type: "email" }),
+        input("proprietorName", "Proprietor name", { required: true }),
+        input("proprietorPhone", "Proprietor phone", { type: "tel" }),
+        input("ownerEmail", "School Owner Email (for login linking)", { type: "email", full: true }),
+        el("div", { class: "field" }, el("label", { for: "es_status", text: "Status" }), statusSel)
+      ),
+      el("div", { class: "nfb-media-grid" },
+        nkSchoolMediaPicker("School Logo", logoVal, v => { logoVal = v; }, "Shown on ID cards, receipts and school lists."),
+        nkSchoolMediaPicker("School Photo", photoVal, v => { photoVal = v; }, "Campus / building photo. Stored separately from the logo."),
+        nkSchoolMediaPicker("School Stamp", stampVal, v => { stampVal = v; }, "Official stamp used on documents and reports where a stamp is required.")
+      ),
+      message,
+      el("div", { class: "form-actions" }, submit)
+    );
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form).entries());
+      values.status = values.status || school.status || "active";
+      values.logoDataUrl = logoVal;
+      values.logo = logoVal;
+      values.schoolPhotoDataUrl = photoVal;
+      values.schoolStampDataUrl = stampVal;
+      const problem = validateSchool(values, school);
+      if (problem) { showMessage(message, problem, "error"); return; }
+      submit.disabled = true; submit.textContent = "Saving...";
+      try {
+        const payload = {
+          ...cleanSchoolFields(values),
+          status: values.status,
+          logoDataUrl: logoVal || "",
+          logo: logoVal || "",
+          schoolPhotoDataUrl: photoVal || "",
+          schoolStampDataUrl: stampVal || "",
+          updatedAt: serverTimestamp(),
+          updatedBy: currentOwner.uid
+        };
+        const batch = writeBatch(db);
+        batch.update(doc(db, "schools", school.id), payload);
+        try {
+          batch.set(doc(db, "schoolDirectory", school.id), directoryData(school.id, {
+            ...cleanSchoolFields(values), status: values.status
+          }), { merge: true });
+        } catch (e) { /* directory optional */ }
+        // owner email linking — reuse existing updateSchoolInfo path for email changes
+        const oldEmail = (school.ownerEmail || "").trim().toLowerCase();
+        const newEmail = (values.ownerEmail || "").trim().toLowerCase();
+        if (oldEmail && oldEmail !== newEmail) {
+          const oldRef = doc(db, "userLookup", oldEmail);
+          const oldSnap = await getDoc(oldRef);
+          if (oldSnap.exists() && oldSnap.data().schoolId === school.id) batch.delete(oldRef);
+        }
+        await batch.commit();
+        // If owner email changed, call full update path for lookup links when needed
+        if (newEmail && newEmail !== oldEmail) {
+          try { await updateSchoolInfo({ ...school, ...payload }, values); }
+          catch (e) { console.warn("Owner email link update:", e && e.message); }
+        }
+        toast("School information saved.");
+        await loadSchools();
+        // refresh local form state
+        Object.assign(school, payload);
+        showMessage(message, "Saved successfully.", "success");
+      } catch (error) {
+        showMessage(message, explain(error), "error");
+      } finally {
+        submit.disabled = false;
+        submit.textContent = "Save changes";
+      }
+    });
+
+    formHost.replaceChildren(form);
+  };
+
+  sel.addEventListener("change", () => { drawForm().catch(e => toast(explain(e), "error")); });
+  drawForm().catch(e => toast(explain(e), "error"));
+}
+
 async function renderSchoolList(item, token) {
   const body = $("liveBody");
   body.replaceChildren(el("p", { class: "empty", text: "Loading schools..." }));
@@ -12629,6 +12875,202 @@ async function nkPromotionsModule(ctx, host) {
   host.replaceChildren(root);
   render();
 }
+
+
+/* ---------- Shared ID Card builders (sample design; Teacher QR logic unchanged) ---------- */
+function nkNafbaseLogoSrc() {
+  try {
+    if (platformSettings && (platformSettings.logo || platformSettings.logoDataUrl || platformSettings.logoUrl)) {
+      return platformSettings.logo || platformSettings.logoDataUrl || platformSettings.logoUrl;
+    }
+  } catch (e) {}
+  try {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--logo").trim();
+    const m = raw.match(/url\(["']?(.*?)["']?\)/i);
+    if (m && m[1]) return m[1];
+  } catch (e) {}
+  return "";
+}
+function nkSchoolCardMeta(school) {
+  const s = school || {};
+  return {
+    id: s.id || "",
+    name: s.name || s.schoolName || "School",
+    address: s.address || s.location || [s.city, s.state, s.lga].filter(Boolean).join(", ") || s.town || "Abuja, Nigeria",
+    logo: s.logoDataUrl || s.logo || s.logoUrl || s.brandLogo || ""
+  };
+}
+function nkIdcPhoto(src, name) {
+  if (src) return el("img", { class: "nfb-idc-photo", src, alt: name || "Photo" });
+  const letter = String(name || "?").trim().slice(0, 1).toUpperCase() || "?";
+  return el("div", { class: "nfb-idc-photo nfb-idc-photo-fallback", text: letter });
+}
+function nkIdcRow(label, value) {
+  return el("div", { class: "nfb-idc-row" },
+    el("span", { class: "nfb-idc-k", text: label + ":" }),
+    el("span", { class: "nfb-idc-v", text: String(value == null || value === "" ? "—" : value) })
+  );
+}
+function nkIdcMosqueWatermark() {
+  // Decorative silhouette (inline SVG) — visual only
+  const node = el("div", { class: "nfb-idc-wm" });
+  node.innerHTML = '<svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="currentColor" opacity="0.14"><path d="M40 150 V95 h12 v-18 h10 v18 h12 v55 z"/><path d="M95 150 V70 c0-28 22-48 45-48 s45 20 45 48 v80 z"/><path d="M130 70 c0-20 12-34 25-34 s25 14 25 34"/><circle cx="155" cy="28" r="6"/><path d="M200 150 V88 h10 v-22 h8 v22 h10 v62 z"/><path d="M250 150 V100 h14 v50 z"/><path d="M20 150 h280"/></g></svg>';
+  return node;
+}
+function nkIdcFront(meta, title, rows, photoNode, qrNode) {
+  const logo = meta.logo
+    ? el("img", { class: "nfb-idc-logo", src: meta.logo, alt: meta.name })
+    : el("div", { class: "nfb-idc-logo nfb-idc-logo-fallback", text: "LOGO" });
+  return el("div", { class: "nfb-idc nfb-idc-front" },
+    nkIdcMosqueWatermark(),
+    el("div", { class: "nfb-idc-curve" }),
+    el("div", { class: "nfb-idc-top" },
+      logo,
+      el("div", { class: "nfb-idc-top-text" },
+        el("div", { class: "nfb-idc-school", text: String(meta.name || "").toUpperCase() }),
+        el("div", { class: "nfb-idc-loc" },
+          el("span", { class: "nfb-idc-pin", text: "📍" }),
+          el("span", { text: meta.address || "" })
+        )
+      )
+    ),
+    el("div", { class: "nfb-idc-badge", text: title }),
+    el("div", { class: "nfb-idc-content" },
+      photoNode,
+      el("div", { class: "nfb-idc-info" }, ...rows),
+      qrNode || null
+    )
+  );
+}
+function nkIdcBack(meta, propertyOf) {
+  const naf = nkNafbaseLogoSrc();
+  const nafImg = naf
+    ? el("img", { class: "nfb-idc-naf", src: naf, alt: "NAFBASE Schools ABJ" })
+    : el("div", { class: "nfb-idc-naf nfb-idc-naf-fallback", text: "NAFBASE" });
+  return el("div", { class: "nfb-idc nfb-idc-back" },
+    nkIdcMosqueWatermark(),
+    el("div", { class: "nfb-idc-curve" }),
+    el("div", { class: "nfb-idc-info-banner", text: "IMPORTANT INFORMATION" }),
+    el("ol", { class: "nfb-idc-olist" },
+      el("li", { text: "This card is the property of " + (propertyOf || meta.name || "the issuing school") + "." }),
+      el("li", { text: "It must be presented when requested by authorized school officials." }),
+      el("li", { text: "Lost cards should be reported to the school administration." }),
+      el("li", { text: "Any unauthorized alteration renders this card invalid." })
+    ),
+    el("div", { class: "nfb-idc-back-bottom" },
+      el("div", { class: "nfb-idc-addr" },
+        el("span", { class: "nfb-idc-pin", text: "📍" }),
+        el("div", null,
+          el("div", { class: "nfb-idc-addr-label", text: "School Address:" }),
+          el("div", { class: "nfb-idc-addr-val", text: meta.address || "—" })
+        )
+      ),
+      el("div", { class: "nfb-idc-brand" },
+        nafImg,
+        el("div", { class: "nfb-idc-brand-pill", text: "NAFBASE Schools ABJ" })
+      )
+    )
+  );
+}
+function nkBuildStudentIdCard(student, school) {
+  const meta = nkSchoolCardMeta(school);
+  const name = student.fullName || student.name || "Student";
+  const sid = student.admissionNo || student.studentId || student.id || "—";
+  const phone = student.parentPhone || student.guardianPhone || student.phone || student.parentWhatsapp || "—";
+  const photo = nkIdcPhoto(String(student.photoDataUrl || student.photo || "").trim(), name);
+  const front = nkIdcFront(meta, "STUDENT IDENTITY CARD", [
+    nkIdcRow("Name", name),
+    nkIdcRow("Student ID", sid),
+    nkIdcRow("Parent Phone", phone)
+  ], photo, null);
+  const back = nkIdcBack(meta, meta.name);
+  return { front, back, name };
+}
+function nkBuildTeacherIdCard(teacher, school, qrDataUrl) {
+  const meta = nkSchoolCardMeta(school);
+  const name = teacher.fullName || teacher.name || teacher.uid || "Teacher";
+  const tid = teacher.uid || teacher.teacherCode || "—";
+  const rank = teacher.rank || teacher.designation || teacher.roleLabel || "Teacher";
+  const photo = nkIdcPhoto(String(teacher.photoDataUrl || teacher.photo || "").trim(), name);
+  const qr = qrDataUrl
+    ? el("div", { class: "nfb-idc-qrbox" }, el("img", { class: "nfb-idc-qr", src: qrDataUrl, alt: "Teacher QR" }))
+    : null;
+  const front = nkIdcFront(meta, "TEACHER IDENTITY CARD", [
+    nkIdcRow("Name", name),
+    nkIdcRow("Teacher ID", tid),
+    nkIdcRow("Rank", rank)
+  ], photo, qr);
+  const back = nkIdcBack(meta, "NAFBASE Schools ABJ");
+  return { front, back, name };
+}
+function nkIdcPairNode(front, back) {
+  return el("div", { class: "nfb-idc-pair" }, front, back);
+}
+function nkIdcPrintNodes(nodes, title) {
+  const w = window.open("");
+  if (!w) { toast("Pop-up blocked. Allow pop-ups to print.", "error"); return; }
+  const list = Array.isArray(nodes) ? nodes : [nodes];
+  const parts = list.map(n => `<div class="nfb-idc-sheet">${n.outerHTML}</div>`).join("");
+  w.document.write(`<!doctype html><html><head><title>${title || "ID Cards"}</title>
+<style>
+@page{size:auto;margin:10mm}
+body{margin:0;padding:12px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef2ef}
+.nfb-idc-sheet{break-after:page;page-break-after:always;display:flex;flex-direction:column;gap:14px;align-items:center;padding:8px 0}
+.nfb-idc-pair{display:flex;flex-direction:column;gap:14px;align-items:center}
+.nfb-idc{width:540px;height:340px;position:relative;border-radius:18px;overflow:hidden;background:#fff;
+  border:2px solid #0b6b38;box-shadow:0 8px 20px rgba(0,40,20,.12);
+  -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+.nfb-idc-wm{position:absolute;right:8%;bottom:18%;width:46%;color:#0b6b38;pointer-events:none;z-index:0}
+.nfb-idc-wm svg{width:100%;height:auto}
+.nfb-idc-curve{position:absolute;left:0;right:0;bottom:0;height:78px;z-index:1;
+  background:linear-gradient(90deg,#0b6b38 0%,#0f8a48 55%,#0b6b38 100%);
+  clip-path:ellipse(120% 100% at 50% 100%);
+  box-shadow:inset 0 3px 0 #d4af37}
+.nfb-idc-curve:after{content:"";position:absolute;left:0;right:0;top:-6px;height:8px;
+  background:linear-gradient(90deg,transparent,#d4af37 20%,#f0d56a 50%,#d4af37 80%,transparent);opacity:.95}
+.nfb-idc-top,.nfb-idc-badge,.nfb-idc-content,.nfb-idc-info-banner,.nfb-idc-olist,.nfb-idc-back-bottom{position:relative;z-index:2}
+.nfb-idc-top{display:flex;gap:12px;align-items:center;padding:14px 16px 6px}
+.nfb-idc-logo{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#e8f6ee;border:3px solid #0b6b38;flex-shrink:0}
+.nfb-idc-logo-fallback{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#0b6b38}
+.nfb-idc-school{font-weight:800;color:#0b6b38;font-size:15px;line-height:1.15;letter-spacing:.02em}
+.nfb-idc-loc{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:12px;color:#4d5c54}
+.nfb-idc-badge{display:inline-block;margin:4px 16px 8px;background:linear-gradient(90deg,#0b6b38,#128a4d);color:#fff;
+  font-size:11px;font-weight:800;letter-spacing:.06em;padding:5px 14px;border-radius:999px}
+.nfb-idc-content{display:flex;gap:12px;align-items:center;padding:0 16px 18px}
+.nfb-idc-photo{width:108px;height:128px;object-fit:cover;object-position:center;border-radius:12px;border:2px solid #b7d7c4;background:#eaf4ee;flex-shrink:0}
+.nfb-idc-photo-fallback{display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#0b6b38}
+.nfb-idc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.nfb-idc-row{display:flex;flex-direction:column;gap:1px}
+.nfb-idc-k{font-size:12px;font-weight:700;color:#0b6b38}
+.nfb-idc-v{font-size:14px;font-weight:700;color:#142019}
+.nfb-idc-qrbox{flex-shrink:0;background:#fff;border:1px solid #cfe0d5;border-radius:8px;padding:4px}
+.nfb-idc-qr{width:92px;height:92px;display:block;object-fit:contain}
+.nfb-idc-info-banner{margin:14px 16px 8px;display:inline-block;background:#0b6b38;color:#fff;font-weight:800;
+  font-size:12px;letter-spacing:.04em;padding:6px 14px;border-radius:999px}
+.nfb-idc-olist{margin:0 18px 0 16px;padding-left:22px;color:#1a2a20;font-size:12.5px;line-height:1.45}
+.nfb-idc-olist li{margin-bottom:5px}
+.nfb-idc-olist li::marker{color:#0b6b38;font-weight:800}
+.nfb-idc-back-bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:8px 16px 22px}
+.nfb-idc-addr{display:flex;gap:6px;align-items:flex-start;max-width:58%}
+.nfb-idc-addr-label{font-size:11px;font-weight:700;color:#0b6b38}
+.nfb-idc-addr-val{font-size:12px;color:#1a2a20;font-weight:600}
+.nfb-idc-brand{display:flex;align-items:center;gap:8px}
+.nfb-idc-naf{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:8px}
+.nfb-idc-naf-fallback{width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:800;color:#0b6b38;background:#e8f6ee;border-radius:8px}
+.nfb-idc-brand-pill{background:#0b6b38;color:#fff;font-size:11px;font-weight:800;padding:6px 10px;border-radius:8px;white-space:nowrap}
+</style></head><body>${parts}</body></html>`);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 350);
+}
+function nkIdcPreviewDialog(title, pairNode, extraBtns) {
+  openDialog(title, el("div", { class: "nfb-idc-preview-host" }, pairNode,
+    el("div", { class: "nk-bar", style: "margin-top:14px;justify-content:center;flex-wrap:wrap" },
+      nkBtn("Print", () => nkIdcPrintNodes(pairNode, title), "sec"),
+      ...(extraBtns || [])
+    )
+  ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
+}
+
 /* ---------- Attendance Management (Platform Owner) ---------- */
 async function nkLoadQrLib() {
   if (window.__nfbQR) return window.__nfbQR;
@@ -12892,6 +13334,7 @@ async function nkAttendanceModule(ctx, host, o) {
     };
     const showCard = async teacher => {
       try {
+        // Existing QR credential path — do not change generation algorithm when a credential already exists.
         let credSnap = await getDoc(doc(db, "schools", ctx.schoolId, "teacherQrCredentials", teacher.uid));
         let payload = credSnap.exists() ? (credSnap.data().payload || "") : "";
         if (!payload) payload = await ensureCard(teacher);
@@ -12899,58 +13342,23 @@ async function nkAttendanceModule(ctx, host, o) {
         try { qr = await nkMakeQrDataUrl(payload, 220); } catch (qe) {
           throw new Error("Could not draw the QR code. Check your network and try again.");
         }
-        const photo = String(teacher.photoDataUrl || teacher.photo || "").trim();
-        const name = teacher.fullName || teacher.name || teacher.uid || "Teacher";
-        const designation = teacher.designation || teacher.rank || teacher.roleLabel || "Teacher";
-        const department = teacher.department || teacher.dept || "";
-        const card = el("div", {
-          class: "nfb-id-card",
-          style: "width:min(100%,420px);margin:0 auto;border:2px solid #006030;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 8px 28px rgba(0,48,24,.12)"
-        },
-          el("div", { style: "background:linear-gradient(135deg,#00391d,#006030);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px" },
-            el("div", null,
-              el("div", { style: "font-weight:800;letter-spacing:.02em", text: "NAFBASE SCHOOLS" }),
-              el("div", { style: "font-size:12px;opacity:.9", text: "Teacher Identity Card" })
-            ),
-            el("div", { style: "font-size:11px;background:rgba(255,255,255,.15);padding:4px 8px;border-radius:999px", text: "OFFICIAL" })
-          ),
-          el("div", { style: "padding:16px;display:flex;gap:14px;align-items:flex-start" },
-            photo
-              ? el("img", { src: photo, alt: name, style: "width:96px;height:96px;border-radius:12px;object-fit:cover;border:2px solid #d7e8dd;background:#eaf2ec;flex-shrink:0" })
-              : el("div", { style: "width:96px;height:96px;border-radius:12px;background:#dceee4;color:#08704f;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;flex-shrink:0", text: String(name).slice(0, 1).toUpperCase() }),
-            el("div", { style: "min-width:0;flex:1" },
-              el("div", { style: "font-size:1.2rem;font-weight:800;color:#0f2f22;line-height:1.25;word-break:break-word", text: name }),
-              el("div", { style: "margin-top:6px;font-size:13px;color:#5a6b60", text: "Teacher ID: " + (teacher.uid || "—") }),
-              el("div", { style: "font-size:13px;color:#5a6b60", text: "Designation: " + designation }),
-              department ? el("div", { style: "font-size:13px;color:#5a6b60", text: "Department: " + department }) : null,
-              el("div", { style: "font-size:13px;color:#5a6b60;margin-top:4px", text: ctx.schoolName || "" })
-            )
-          ),
-          el("div", { style: "padding:0 16px 16px;text-align:center;border-top:1px dashed #d7e3db;padding-top:14px" },
-            el("img", { src: qr, alt: "Teacher QR", style: "width:180px;height:180px;background:#fff;border:1px solid #e3ebe5;border-radius:12px;padding:8px" }),
-            el("p", { style: "margin:8px 0 0;font-size:11px;color:#66726a", text: "Unique teacher QR · does not contain passwords" })
-          ),
-          el("div", { style: "background:#f4f8f5;padding:8px 14px;font-size:11px;color:#5a6b60;text-align:center", text: "NAFBASE SCHOOLS ABJ · Verify on campus only" })
-        );
-        openDialog("Teacher ID Card · " + name, el("div", null, card,
-          el("div", { class: "nk-bar", style: "margin-top:14px;justify-content:center" },
-            nkBtn("Print ID Card", () => {
-              const w = window.open("");
-              if (!w) return;
-              w.document.write("<!doctype html><title>Teacher ID Card</title><body style='font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:24px'>" + card.outerHTML + "</body>");
-              w.document.close();
-              w.focus();
-              w.print();
-            }, "sec"),
-            nkBtn("Regenerate QR", async () => {
-              try {
-                await ensureCard(teacher);
-                toast("Teacher QR regenerated.");
-                showCard(teacher);
-              } catch (e) { toast(explain(e), "error"); }
-            })
-          )
-        ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
+        const school = { id: ctx.schoolId, name: ctx.schoolName, ...(ctx.school || {}) };
+        // Prefer live school document for logo/address when available on ctx
+        try {
+          const snap = await getDoc(doc(db, "schools", ctx.schoolId));
+          if (snap.exists()) Object.assign(school, snap.data(), { id: ctx.schoolId, name: snap.data().name || ctx.schoolName });
+        } catch (e) {}
+        const built = nkBuildTeacherIdCard(teacher, school, qr);
+        const pair = nkIdcPairNode(built.front, built.back);
+        nkIdcPreviewDialog("Teacher ID Card · " + built.name, pair, [
+          nkBtn("Regenerate QR", async () => {
+            try {
+              await ensureCard(teacher);
+              toast("Teacher QR regenerated.");
+              showCard(teacher);
+            } catch (e) { toast(explain(e), "error"); }
+          })
+        ]);
       } catch (e) { toast(explain(e), "error"); }
     };
     holder.replaceChildren(nkTable(["Teacher", "ID", "Status", ""], list.map(t => ({
@@ -13022,8 +13430,134 @@ const renderReports = () => {
 }
 function nkOwnerAttendance(item, token) {
   nkOwnerShell(item, token, async (ctx, school, holder) => {
-    try { await nkAttendanceModule(ctx, holder, { tab: item.tab || "teacher" }); }
-    catch (e) { holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+    try {
+      ctx.school = school;
+      await nkAttendanceModule(ctx, holder, { tab: item.tab || "teacher" });
+    } catch (e) { holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
+  });
+}
+
+
+/* ---------- Student ID Cards (Students Management) ---------- */
+async function nkStudentIdCardsModule(ctx, host) {
+  host.replaceChildren(el("p", { class: "nk-note", text: "Loading students..." }));
+  let students = [], school = { id: ctx.schoolId, name: ctx.schoolName };
+  try {
+    const [studs, schoolSnap] = await Promise.all([
+      nkRead(ctx, "students"),
+      getDoc(doc(db, "schools", ctx.schoolId))
+    ]);
+    students = (studs || []).filter(s => !s.deleted && (s.status || "active") !== "transferred");
+    if (schoolSnap.exists()) school = { id: ctx.schoolId, ...schoolSnap.data() };
+  } catch (e) {
+    host.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) }));
+    return;
+  }
+  const live = students.filter(s => (s.status || "active") === "active" || (s.status || "") === "inactive");
+  const classes = [...new Set(live.map(s => s.className).filter(Boolean))].sort();
+  const classSel = nkSelect("idcClass", [["", "Select class"], ...classes.map(c => [c, c])], "");
+  const listHost = el("div");
+  const selected = new Set();
+
+  const rowsForClass = () => {
+    const cn = classSel.value;
+    if (!cn) return [];
+    return live.filter(s => s.className === cn)
+      .sort((a, b) => String(a.fullName || a.name || "").localeCompare(String(b.fullName || b.name || ""), undefined, { sensitivity: "base" }));
+  };
+
+  const drawList = () => {
+    selected.clear();
+    const rows = rowsForClass();
+    if (!classSel.value) {
+      listHost.replaceChildren(el("p", { class: "nk-note", text: "Choose a class to list students." }));
+      return;
+    }
+    if (!rows.length) {
+      listHost.replaceChildren(el("p", { class: "nk-note", text: "No active students in this class." }));
+      return;
+    }
+    const tableRows = rows.map(s => {
+      const cb = el("input", { type: "checkbox", "aria-label": "Select " + (s.fullName || s.id) });
+      cb.addEventListener("change", () => { if (cb.checked) selected.add(s.id); else selected.delete(s.id); });
+      return {
+        cells: [
+          cb,
+          s.fullName || s.name || "—",
+          s.admissionNo || s.id || "—",
+          { act: [nkSmall("View card", () => {
+            const built = nkBuildStudentIdCard(s, school);
+            nkIdcPreviewDialog("Student ID Card · " + built.name, nkIdcPairNode(built.front, built.back));
+          })] }
+        ]
+      };
+    });
+    listHost.replaceChildren(
+      el("div", { class: "nk-bar", style: "margin-bottom:8px" },
+        nkBtn("Select all", () => {
+          rows.forEach(s => selected.add(s.id));
+          listHost.querySelectorAll('input[type="checkbox"]').forEach(c => { c.checked = true; });
+        }, "sec"),
+        nkBtn("Clear selection", () => {
+          selected.clear();
+          listHost.querySelectorAll('input[type="checkbox"]').forEach(c => { c.checked = false; });
+        }, "sec"),
+        nkBtn("Preview selected", () => {
+          const chosen = rows.filter(s => selected.has(s.id));
+          if (!chosen.length) { toast("Select at least one student.", "error"); return; }
+          const pairs = chosen.map(s => {
+            const b = nkBuildStudentIdCard(s, school);
+            return nkIdcPairNode(b.front, b.back);
+          });
+          const hostWrap = el("div", { class: "nfb-idc-preview-host" });
+          pairs.forEach((p, i) => {
+            hostWrap.append(el("div", { class: "nk-note", style: "margin:10px 0 4px;font-weight:700", text: (i + 1) + ". " + (chosen[i].fullName || chosen[i].admissionNo || "") }));
+            hostWrap.append(p);
+          });
+          openDialog("Student ID Cards (" + chosen.length + ")", hostWrap, [
+            el("button", { class: "btn-sm", text: "Print all", onclick: () => nkIdcPrintNodes(pairs, "Student ID Cards") }),
+            el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })
+          ]);
+        }),
+        nkBtn("Print selected", () => {
+          const chosen = rows.filter(s => selected.has(s.id));
+          if (!chosen.length) { toast("Select at least one student.", "error"); return; }
+          const pairs = chosen.map(s => {
+            const b = nkBuildStudentIdCard(s, school);
+            return nkIdcPairNode(b.front, b.back);
+          });
+          nkIdcPrintNodes(pairs, "Student ID Cards");
+        }, "sec"),
+        nkBtn("Print whole class", () => {
+          if (!rows.length) return;
+          const pairs = rows.map(s => {
+            const b = nkBuildStudentIdCard(s, school);
+            return nkIdcPairNode(b.front, b.back);
+          });
+          nkIdcPrintNodes(pairs, "Student ID Cards · " + classSel.value);
+        }, "sec")
+      ),
+      nkTable(["", "Name", "Student ID", ""], tableRows, "None.")
+    );
+  };
+
+  classSel.addEventListener("change", drawList);
+  host.replaceChildren(el("div", { class: "nk" },
+    el("div", { class: "nk-panel" },
+      el("h3", { style: "margin:0 0 8px", text: "Student ID Cards · " + (ctx.schoolName || "") }),
+      el("p", { class: "nk-note", text: "Front: school logo and student details (no QR). Back: important information, school stamp and NAFBASE logo. Data comes from existing student records." }),
+      el("div", { class: "nk-bar" }, classSel),
+      listHost
+    )
+  ));
+  drawList();
+}
+function nkOwnerStudentIdCards(item, token) {
+  nkOwnerShell(item, token, async (ctx, school, holder) => {
+    try {
+      ctx.school = school;
+      await nkStudentIdCardsModule(ctx, holder);
+    } catch (e) { holder.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
   });
 }
 
@@ -13173,12 +13707,14 @@ Object.assign(EXTRA, {
   "nk-accounts": nkOwnerAccounts, "nk-students": nkOwnerStudents, "nk-bin": nkOwnerBin,
   "nk-monitor": nkMonitor, "nk-results": nkOwnerResults, "nk-transfers": nkOwnerTransfers, "nk-subjects": nkOwnerSubjects,
   "nk-promotions": nkOwnerPromotions,
-  "nk-attendance": nkOwnerAttendance
+  "nk-attendance": nkOwnerAttendance,
+  "nk-student-id-cards": nkOwnerStudentIdCards
 });
 connect("students/all-students", "nk-students");
 connect("students/register-new-student", "nk-students", { create: true });
 connect("students/student-profiles", "nk-students");
 connect("students/student-promotions", "nk-promotions");
+connect("students/student-id-cards", "nk-student-id-cards");
 connect("attendance/teacher-attendance", "nk-attendance", { tab: "teacher" });
 connect("attendance/student-attendance", "nk-attendance", { tab: "student" });
 connect("attendance/school-qr-code", "nk-attendance", { tab: "school-qr" });
@@ -13200,6 +13736,57 @@ buildOverview();
 </script>
 
 <style>
+
+
+
+.nfb-school-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:12px}
+.nfb-school-card{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 12px;border:1px solid #d7e3db;border-radius:14px;background:#fff;cursor:pointer;text-align:center;box-shadow:0 4px 14px rgba(0,40,20,.06);transition:border-color .15s,box-shadow .15s}
+.nfb-school-card:hover{border-color:#0b6b38;box-shadow:0 8px 22px rgba(0,80,40,.12)}
+.nfb-school-card-logo{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid #0b6b38;background:#e8f6ee}
+.nfb-school-card-logo-fallback{display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#0b6b38}
+.nfb-school-card-name{font-weight:800;color:#0f2f22;font-size:14px;line-height:1.25}
+.nfb-school-card-id{font-size:11px;color:#66726a}
+.nfb-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+.nfb-media-field{border:1px solid #d7e3db;border-radius:12px;padding:12px;background:#f7faf8}
+.nfb-media-label{font-weight:800;color:#0b6b38;margin-bottom:4px}
+.nfb-media-preview{height:120px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px dashed #c5d6cb;border-radius:10px;overflow:hidden}
+.nfb-media-preview img{max-width:100%;max-height:120px;object-fit:contain}
+.nfb-media-empty{font-size:12px;color:#88948c}
+.nfb-idc-preview-host{max-width:580px;margin:0 auto;display:flex;flex-direction:column;gap:14px;align-items:center}
+.nfb-idc-pair{display:flex;flex-direction:column;gap:14px;align-items:center;width:100%}
+.nfb-idc{width:min(100%,540px);aspect-ratio:54/34;position:relative;border-radius:18px;overflow:hidden;background:#fff;border:2px solid #0b6b38;box-shadow:0 10px 28px rgba(0,40,20,.14);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.nfb-idc-wm{position:absolute;right:6%;bottom:16%;width:48%;color:#0b6b38;pointer-events:none;z-index:0}
+.nfb-idc-wm svg{width:100%;height:auto;display:block}
+.nfb-idc-curve{position:absolute;left:0;right:0;bottom:0;height:22%;z-index:1;background:linear-gradient(90deg,#0b6b38,#128a4d 55%,#0b6b38);clip-path:ellipse(120% 100% at 50% 100%)}
+.nfb-idc-curve:after{content:"";position:absolute;left:0;right:0;top:-5px;height:7px;background:linear-gradient(90deg,transparent,#d4af37 18%,#f0d56a 50%,#d4af37 82%,transparent)}
+.nfb-idc-top,.nfb-idc-badge,.nfb-idc-content,.nfb-idc-info-banner,.nfb-idc-olist,.nfb-idc-back-bottom{position:relative;z-index:2}
+.nfb-idc-top{display:flex;gap:10px;align-items:center;padding:12px 14px 4px}
+.nfb-idc-logo{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#e8f6ee;border:3px solid #0b6b38;flex-shrink:0}
+.nfb-idc-logo-fallback{display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#0b6b38}
+.nfb-idc-school{font-weight:800;color:#0b6b38;font-size:14px;line-height:1.15}
+.nfb-idc-loc{display:flex;align-items:center;gap:4px;margin-top:2px;font-size:11px;color:#4d5c54}
+.nfb-idc-badge{display:inline-block;margin:2px 14px 6px;background:linear-gradient(90deg,#0b6b38,#128a4d);color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;padding:4px 12px;border-radius:999px}
+.nfb-idc-content{display:flex;gap:10px;align-items:center;padding:0 14px 14px}
+.nfb-idc-photo{width:96px;height:114px;object-fit:cover;object-position:center;border-radius:12px;border:2px solid #b7d7c4;background:#eaf4ee;flex-shrink:0}
+.nfb-idc-photo-fallback{display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#0b6b38}
+.nfb-idc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.nfb-idc-k{font-size:11px;font-weight:700;color:#0b6b38}
+.nfb-idc-v{font-size:13px;font-weight:700;color:#142019;word-break:break-word}
+.nfb-idc-qrbox{flex-shrink:0;background:#fff;border:1px solid #cfe0d5;border-radius:8px;padding:3px}
+.nfb-idc-qr{width:84px;height:84px;display:block;object-fit:contain}
+.nfb-idc-info-banner{margin:12px 14px 6px;display:inline-block;background:#0b6b38;color:#fff;font-weight:800;font-size:11px;letter-spacing:.04em;padding:5px 12px;border-radius:999px}
+.nfb-idc-olist{margin:0 14px;padding-left:20px;color:#1a2a20;font-size:12px;line-height:1.4}
+.nfb-idc-olist li{margin-bottom:4px}
+.nfb-idc-olist li::marker{color:#0b6b38;font-weight:800}
+.nfb-idc-back-bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:6px 14px 16px}
+.nfb-idc-addr{display:flex;gap:6px;align-items:flex-start;max-width:58%}
+.nfb-idc-addr-label{font-size:10px;font-weight:700;color:#0b6b38}
+.nfb-idc-addr-val{font-size:11px;color:#1a2a20;font-weight:600}
+.nfb-idc-brand{display:flex;align-items:center;gap:6px}
+.nfb-idc-naf{width:36px;height:36px;object-fit:contain;background:#fff;border-radius:6px}
+.nfb-idc-naf-fallback{width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:800;color:#0b6b38;background:#e8f6ee;border-radius:6px}
+.nfb-idc-brand-pill{background:#0b6b38;color:#fff;font-size:10px;font-weight:800;padding:5px 8px;border-radius:7px;white-space:nowrap}
+@media print{.nfb-idc,.nfb-idc-curve{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
 .nfb-student-profile{max-width:560px;margin:0 auto}
 .nfb-profile-header{display:flex;gap:16px;align-items:center;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #e3e9e4}
 .nfb-profile-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:center;background:#eaf2ec;flex-shrink:0;border:3px solid #d7e8dd;display:block}
