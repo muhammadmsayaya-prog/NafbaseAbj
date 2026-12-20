@@ -3823,30 +3823,48 @@ async function renderParentSection(section) {
     parentSectionShell(section,root); return;
   }
   if (section === "fees") {
+    let accountLoadError = "";
     const [allPayments, structures, schoolSnap, accountDocs] = await Promise.all([
       parentReadLinked("feePayments", child),
       parentReadShared("feeStructure", child),
       getDoc(doc(db, "schools", schoolSession.school.id)).catch(() => null),
-      getDocs(collection(db, "schools", schoolSession.school.id, "paymentAccounts")).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => [])
+      getDocs(collection(db, "schools", schoolSession.school.id, "paymentAccounts"))
+        .then(s => s.docs.map(d => ({ id: d.id, ...d.data() })))
+        .catch(err => {
+          accountLoadError = (err && err.message) || "Permission or network error while loading payment accounts.";
+          console.warn("paymentAccounts load failed", err);
+          return [];
+        })
     ]);
     const paymentsAll = (allPayments || []).filter(x => !x.deleted);
     const schoolInfo = schoolSnap && schoolSnap.exists && schoolSnap.exists() ? schoolSnap.data() : (schoolSession.school || {});
     const childName = child.fullName || child.studentName || child.name || "—";
+    const childClassLabel = [child.className || child.class || "", child.sectionName || child.section || child.armName || child.arm || ""].filter(Boolean).join(" · ") || "—";
     const money = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-    const statusLabel = st => {
-      const s = String(st || "pending").toLowerCase();
-      if (s === "paid" || s === "approved") return "PAID";
-      if (s === "rejected") return "REJECTED";
-      return "PENDING";
+    const sid = schoolSession.school.id;
+    const parentKey = (schoolSession.access && (schoolSession.access.uid || schoolSession.access.code)) || auth.currentUser?.uid || "";
+
+    const isPaidStatus = st => {
+      const s = String(st || "").toLowerCase();
+      return s === "paid" || s === "approved";
     };
-    const statusClass = st => {
+    const isRejectedStatus = st => String(st || "").toLowerCase() === "rejected";
+    const isPendingStatus = st => {
       const s = String(st || "pending").toLowerCase();
-      if (s === "paid" || s === "approved") return "active";
-      if (s === "rejected") return "suspended";
+      return s === "pending" || s === "submitted" || s === "pending_verification";
+    };
+    const statusBadgeText = st => {
+      if (isPaidStatus(st)) return "PAID";
+      if (isRejectedStatus(st)) return "REJECTED";
+      return "PENDING VERIFICATION";
+    };
+    const statusBadgeClass = st => {
+      if (isPaidStatus(st)) return "active";
+      if (isRejectedStatus(st)) return "suspended";
       return "inactive";
     };
 
-    // Eligible fees: active, parent payment access on, matching class (and section when set)
+    // Eligible fees for this child only
     const childClass = String(child.className || child.class || "").trim().toLowerCase();
     const childClassId = String(child.classId || "").trim();
     const childSection = String(child.sectionName || child.section || child.armName || child.arm || "").trim().toLowerCase();
@@ -3865,197 +3883,366 @@ async function renderParentSection(section) {
       return true;
     });
 
-    const wrap = el("div");
-    // Available fees
-    if (availableFees.length) {
-      const cards = el("div", { class: "school-card-grid" });
-      availableFees.forEach(fee => {
-        cards.append(el("div", { class: "school-card" },
-          el("strong", { text: fee.title || fee.category || "Fee" }),
-          el("p", { text: money(fee.amount) }),
-          el("p", { class: "school-muted", text: (fee.session || "") + " · " + (fee.term || "") }),
-          el("p", { class: "school-muted", text: [fee.className, ...(fee.sections || [])].filter(Boolean).join(" · ") })
-        ));
-      });
-      wrap.append(parentPanel("Available Fees", cards));
-    } else {
-      wrap.append(parentPanel("Available Fees", el("div", { class: "school-empty", text: "No fees are open for payment for this child right now." })));
-    }
+    // Payment for this child+fee already PAID?
+    const paidFeeIds = new Set(paymentsAll.filter(p => isPaidStatus(p.status) && String(p.studentId || "") === String(child.id)).map(p => String(p.feeId || "")));
+    // Outstanding fees = available and not fully paid
+    const outstandingFees = availableFees.filter(f => !paidFeeIds.has(String(f.id)));
 
-    // Active payment accounts for this school (parents only see active)
-    const activeAccounts = (accountDocs || []).filter(a => !a.deleted && a.active !== false && String(a.status || "active").toLowerCase() !== "inactive" && String(a.status || "").toLowerCase() !== "deleted");
-    if (activeAccounts.length) {
-      const accCards = el("div", { class: "school-card-grid" });
-      activeAccounts.forEach(a => {
-        accCards.append(el("div", { class: "school-card" },
-          el("strong", { text: a.bankName || "Bank" }),
-          el("p", { text: a.accountName || "—" }),
-          el("p", { text: a.accountNumber || "—" }),
-          el("p", { class: "school-muted", text: a.paymentMethod || "Bank transfer" })
-        ));
-      });
-      wrap.append(parentPanel("Pay Into These Accounts", accCards));
-    } else {
-      wrap.append(parentPanel("Pay Into These Accounts", el("div", { class: "school-empty", text: "No active payment accounts have been published by the school yet." })));
-    }
+    // Active school payment accounts (parents only see non-deleted, active destinations)
+    const activeAccounts = (accountDocs || []).filter(a => {
+      if (!a || a.deleted === true) return false;
+      if (a.active === false) return false;
+      const st = String(a.status || "active").toLowerCase();
+      if (st === "inactive" || st === "deleted" || st === "disabled") return false;
+      return true;
+    });
+    const opayAccounts = activeAccounts.filter(a => {
+      const m = String(a.paymentMethod || "").toLowerCase();
+      const b = String(a.bankName || "").toLowerCase();
+      return m.includes("opay") || b.includes("opay");
+    });
+    const otherAccounts = activeAccounts.filter(a => !opayAccounts.includes(a));
 
-    // Submit payment — no photo/evidence upload
-    if (availableFees.length) {
-      const feeSel = el("select", null, el("option", { value: "", text: "Select fee" }),
-        ...availableFees.map(f => el("option", { value: f.id, text: (f.title || f.category || "Fee") + " — " + money(f.amount) })));
-      const acctSel = el("select", null, el("option", { value: "", text: activeAccounts.length ? "Select account paid into" : "No active account" }),
-        ...activeAccounts.map(a => el("option", { value: a.id, text: (a.bankName || "Bank") + " · " + (a.accountNumber || "") })));
-      const senderInp = el("input", { type: "text", placeholder: "Name on the account that sent the money", required: true });
+    const wrap = el("div", { class: "parent-stack" });
+    const flowHost = el("div"); // dynamic Make Payment workspace
+
+    // ---------- helpers ----------
+    const copyText = async (value) => {
+      try {
+        await navigator.clipboard.writeText(String(value || ""));
+        toast("Copied.");
+      } catch (e) {
+        toast("Could not copy. Long-press to copy manually.", "error");
+      }
+    };
+
+    const findPendingForFee = (feeId) => paymentsAll.find(p =>
+      String(p.feeId || "") === String(feeId)
+      && String(p.studentId || "") === String(child.id)
+      && isPendingStatus(p.status)
+    );
+
+    const openSubmitForm = (ctx) => {
+      // ctx: { fee, method, account, txnRef, existingPayment? }
+      flowHost.replaceChildren();
+      const senderInp = el("input", {
+        type: "text",
+        placeholder: "Account name that sent the money",
+        value: (ctx.existingPayment && ctx.existingPayment.senderName) || "",
+        required: true
+      });
       const childDisp = el("input", { type: "text", value: childName, readOnly: true });
-      const paidChk = el("input", { type: "checkbox", id: "parentPaidConfirm" });
+      const classDisp = el("input", { type: "text", value: childClassLabel, readOnly: true });
+      const refDisp = el("input", { type: "text", value: ctx.txnRef, readOnly: true });
+      const paidChk = el("input", { type: "checkbox", id: "parentPaidConfirm", checked: !!(ctx.existingPayment && ctx.existingPayment.paidConfirmed) });
       const msg = el("p", { class: "nk-note", text: "" });
-      const send = el("button", { type: "button", class: "school-btn", text: "Submit Payment" });
+      const send = el("button", { type: "button", class: "school-btn", text: ctx.existingPayment ? "Update Payment Details" : "Submit Payment" });
 
       send.onclick = async () => {
-        const fee = availableFees.find(f => f.id === feeSel.value);
-        if (!fee) { msg.textContent = "Select a fee."; return; }
-        if (fee.parentPaymentAccess === false) { msg.textContent = "Parent payment access is disabled for this fee."; return; }
-        const acct = activeAccounts.find(a => a.id === acctSel.value);
-        if (activeAccounts.length && !acct) { msg.textContent = "Select the account you paid into."; return; }
         const senderName = senderInp.value.trim();
-        if (!senderName) { msg.textContent = "Enter the sender's name."; return; }
+        if (!senderName || senderName.length < 2) { msg.textContent = "Enter the account name / sender's name."; return; }
         if (!paidChk.checked) { msg.textContent = "Confirm I Have Paid before submitting."; return; }
         send.disabled = true; send.textContent = "Submitting...";
         try {
-          const txnRef = "PAY-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
-          const payload = {
-            schoolId: schoolSession.school.id,
+          const basePayload = {
+            schoolId: sid,
             studentId: child.id,
             studentName: childName,
             admissionNo: child.admissionNo || child.admissionNumber || "",
             className: child.className || child.class || "",
             sectionName: child.sectionName || child.section || child.armName || child.arm || "",
-            parentUid: (schoolSession.access && (schoolSession.access.uid || schoolSession.access.code)) || auth.currentUser?.uid || "",
-            feeId: fee.id,
-            feeTitle: fee.title || fee.category || "School Fees",
-            category: fee.title || fee.category || "School Fees",
-            amount: Number(fee.amount) || 0,
-            session: fee.session || "",
-            term: fee.term || "",
+            parentUid: parentKey,
+            feeId: ctx.fee.id,
+            feeTitle: ctx.fee.title || ctx.fee.category || "School Fees",
+            category: ctx.fee.title || ctx.fee.category || "School Fees",
+            amount: Number(ctx.fee.amount) || 0,
+            session: ctx.fee.session || "",
+            term: ctx.fee.term || "",
             senderName,
             paidConfirmed: true,
-            paymentMethod: (acct && acct.paymentMethod) || "Other Bank",
-            bankName: (acct && acct.bankName) || "",
-            accountName: (acct && acct.accountName) || "",
-            accountNumber: (acct && acct.accountNumber) || "",
-            paymentAccountId: (acct && acct.id) || "",
-            transactionRef: txnRef,
-            reference: txnRef,
+            paymentMethod: ctx.method || (ctx.account && ctx.account.paymentMethod) || "Other Bank",
+            bankName: (ctx.account && ctx.account.bankName) || "",
+            accountName: (ctx.account && ctx.account.accountName) || "",
+            accountNumber: (ctx.account && ctx.account.accountNumber) || "",
+            paymentAccountId: (ctx.account && ctx.account.id) || "",
+            transactionRef: ctx.txnRef,
+            reference: ctx.txnRef,
             status: "pending",
             approved: false,
             verified: false,
             published: false,
             receiptImageDataUrl: "",
             receiptImage: "",
-            createdBy: auth.currentUser?.uid || "",
-            createdByRole: "parent",
-            createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
             deleted: false
           };
-          await setDoc(doc(collection(db, "schools", schoolSession.school.id, "feePayments")), payload);
-          msg.textContent = "Payment submitted for Admin verification. Status: PENDING VERIFICATION. Ref: " + txnRef;
-          toast("Payment submitted for verification.");
-          setTimeout(() => renderParentSection("fees"), 800);
+
+          if (ctx.existingPayment && ctx.existingPayment.id) {
+            // Update existing pending submission — no new transaction / no duplicate
+            // Only non-owner fields; keep amount/student/fee/status constraints safe
+            await updateDoc(doc(db, "schools", sid, "feePayments", ctx.existingPayment.id), {
+              senderName,
+              paidConfirmed: true,
+              paymentMethod: basePayload.paymentMethod,
+              bankName: basePayload.bankName,
+              accountName: basePayload.accountName,
+              accountNumber: basePayload.accountNumber,
+              paymentAccountId: basePayload.paymentAccountId,
+              transactionRef: ctx.txnRef,
+              reference: ctx.txnRef,
+              updatedAt: serverTimestamp()
+            });
+            msg.textContent = "Payment details updated. Still PENDING VERIFICATION. Ref: " + ctx.txnRef;
+            toast("Payment details updated.");
+          } else {
+            basePayload.createdBy = auth.currentUser?.uid || "";
+            basePayload.createdByRole = "parent";
+            basePayload.createdAt = serverTimestamp();
+            await setDoc(doc(collection(db, "schools", sid, "feePayments")), basePayload);
+            msg.textContent = "Payment submitted for Admin verification. Status: PENDING VERIFICATION. Ref: " + ctx.txnRef;
+            toast("Payment submitted for verification.");
+          }
+          setTimeout(() => renderParentSection("fees"), 700);
         } catch (e) {
           msg.textContent = (e && e.message) || "Could not submit payment.";
           toast((e && e.message) || "Submit failed", "error");
         } finally {
-          send.disabled = false; send.textContent = "Submit Payment";
+          send.disabled = false;
+          send.textContent = ctx.existingPayment ? "Update Payment Details" : "Submit Payment";
         }
       };
 
-      const form = el("div", { class: "school-panel" },
-        el("h3", { text: "Submit Payment Details" }),
-        el("p", { class: "school-muted", text: "Transfer the fee to one of the active school accounts above, then confirm your payment here. No photo upload is required." }),
-        el("div", { class: "school-field" }, el("label", { text: "Fee *" }), feeSel),
-        el("div", { class: "school-field" }, el("label", { text: "Account paid into *" }), acctSel),
-        el("div", { class: "school-field" }, el("label", { text: "Sender's Name *" }), senderInp),
+      flowHost.append(el("div", { class: "school-panel" },
+        el("h3", { text: "Step 4 — Submit Payment Details" }),
+        el("p", { class: "school-muted", text: "After transferring the fee, confirm the details below. Selecting I Have Paid is your declaration only — Admin verification sets the payment to PAID." }),
+        el("div", { class: "school-field" }, el("label", { text: "Fee" }), el("input", { type: "text", value: (ctx.fee.title || ctx.fee.category || "Fee") + " — " + money(ctx.fee.amount), readOnly: true })),
+        el("div", { class: "school-field" }, el("label", { text: "Payment method" }), el("input", { type: "text", value: ctx.method || "—", readOnly: true })),
+        el("div", { class: "school-field" }, el("label", { text: "Transaction Reference" }), refDisp),
+        el("div", { class: "school-field" }, el("label", { text: "Account Name / Sender's Name *" }), senderInp),
         el("div", { class: "school-field" }, el("label", { text: "Child's Name" }), childDisp),
+        el("div", { class: "school-field" }, el("label", { text: "Class" }), classDisp),
         el("label", { style: "display:flex;align-items:center;gap:8px;margin:10px 0", for: "parentPaidConfirm" },
           paidChk, el("span", { text: "I Have Paid — I confirm the transfer has already been made" })
         ),
         msg,
-        send
-      );
-      wrap.append(parentPanel("Submit Payment", form));
-    }
+        el("div", { class: "nk-bar", style: "margin-top:8px;gap:8px;display:flex;flex-wrap:wrap" },
+          send,
+          el("button", { type: "button", class: "btn-sm", text: "Back", onclick: () => openMethodChoice(ctx.fee, ctx.txnRef, ctx.existingPayment) })
+        )
+      ));
+    };
 
-    // Payment history
+    const showAccountDetails = (fee, method, accounts, txnRef, existingPayment) => {
+      flowHost.replaceChildren();
+      if (!accounts.length) {
+        flowHost.append(el("div", { class: "school-panel" },
+          el("h3", { text: "Step 3 — " + method }),
+          el("div", { class: "school-empty", text: "No active " + method + " accounts have been published by the school yet. Contact the school office." }),
+          el("button", { type: "button", class: "btn-sm", text: "Back", onclick: () => openMethodChoice(fee, txnRef, existingPayment) })
+        ));
+        return;
+      }
+      const list = el("div", { class: "school-card-grid" });
+      accounts.forEach(a => {
+        const card = el("div", { class: "school-card" },
+          el("strong", { text: a.bankName || method }),
+          el("p", { text: "Account Name: " + (a.accountName || "—") }),
+          el("p", { text: "Account Number: " + (a.accountNumber || "—") }),
+          el("p", { class: "school-muted", text: a.paymentMethod || method }),
+          el("div", { class: "nk-bar", style: "margin-top:8px;display:flex;gap:8px;flex-wrap:wrap" },
+            el("button", {
+              type: "button", class: "school-btn secondary", text: "Copy Account Number",
+              onclick: () => copyText(a.accountNumber || "")
+            }),
+            el("button", {
+              type: "button", class: "school-btn", text: "I paid into this account",
+              onclick: () => openSubmitForm({ fee, method, account: a, txnRef, existingPayment })
+            })
+          )
+        );
+        list.append(card);
+      });
+      flowHost.append(el("div", { class: "school-panel" },
+        el("h3", { text: "Step 3 — Pay with " + method }),
+        el("p", { class: "school-muted", text: "Transfer exactly " + money(fee.amount) + " using your Transaction Reference: " + txnRef + ". Then continue to submit payment details." }),
+        list,
+        el("button", { type: "button", class: "btn-sm", style: "margin-top:10px", text: "Back", onclick: () => openMethodChoice(fee, txnRef, existingPayment) })
+      ));
+    };
+
+    const openMethodChoice = (fee, txnRef, existingPayment) => {
+      flowHost.replaceChildren();
+      const box = el("div", { class: "school-panel" },
+        el("h3", { text: "Step 2 / 3 — Choose payment method" }),
+        el("p", { text: "Fee: " + (fee.title || fee.category || "Fee") + " · " + money(fee.amount) }),
+        el("p", { class: "school-muted", text: "Transaction Reference: " + txnRef + " · Child: " + childName }),
+        el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px" },
+          el("button", {
+            type: "button", class: "school-btn", text: "Pay with OPay",
+            onclick: () => showAccountDetails(fee, "OPay", opayAccounts.length ? opayAccounts : activeAccounts.filter(a => /opay/i.test(String(a.bankName || ""))), txnRef, existingPayment)
+          }),
+          el("button", {
+            type: "button", class: "school-btn secondary", text: "Pay with Other Bank",
+            onclick: () => showAccountDetails(fee, "Other Bank", otherAccounts.length ? otherAccounts : activeAccounts, txnRef, existingPayment)
+          })
+        ),
+        el("button", {
+          type: "button", class: "btn-sm", style: "margin-top:12px", text: "Cancel",
+          onclick: () => { flowHost.replaceChildren(); }
+        })
+      );
+      flowHost.append(box);
+    };
+
+    const generateTransaction = (fee, existingPayment) => {
+      // Reuse existing pending txn ref when updating; otherwise create a new one once
+      const txnRef = (existingPayment && (existingPayment.transactionRef || existingPayment.reference))
+        || ("PAY-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase());
+      openMethodChoice(fee, txnRef, existingPayment || null);
+    };
+
+    // ---------- A. Make Payment Fees ----------
+    const makeBox = el("div");
+    if (!outstandingFees.length) {
+      makeBox.append(el("div", { class: "school-empty", text: "No outstanding fees for this child right now. Paid fees appear under Payment History." }));
+    } else {
+      const rows = outstandingFees.map(f => {
+        const pending = findPendingForFee(f.id);
+        const actions = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" });
+        if (pending) {
+          actions.append(el("span", { class: "nk-badge inactive", text: "PENDING VERIFICATION" }));
+          actions.append(el("button", {
+            type: "button", class: "school-btn secondary", text: "Continue / Update details",
+            onclick: () => generateTransaction(f, pending)
+          }));
+        } else {
+          actions.append(el("button", {
+            type: "button", class: "school-btn", text: "Generate Transaction",
+            onclick: () => generateTransaction(f, null)
+          }));
+        }
+        return {
+          cells: [
+            f.title || f.category || "Fee",
+            f.session || "—",
+            f.term || "—",
+            childName,
+            childClassLabel,
+            money(f.amount),
+            pending ? el("span", { class: "nk-badge inactive", text: "PENDING VERIFICATION" }) : el("span", { class: "nk-badge suspended", text: "UNPAID" }),
+            actions
+          ]
+        };
+      });
+      makeBox.append(nkTable(
+        ["Fee Title", "Session", "Term", "Child's Name", "Class", "Amount to Pay", "Payment Status", ""],
+        rows,
+        "No fees."
+      ));
+    }
+    if (accountLoadError) {
+      makeBox.prepend(el("div", { class: "message error", text: "Could not load payment accounts: " + accountLoadError + " Deploy updated Firestore rules if this persists." }));
+    } else if (!activeAccounts.length) {
+      makeBox.prepend(el("div", { class: "nk-note", text: "No active payment account details have been published by the school yet. Ask Admin to add and Activate a bank account under Fees & Payment → Payment Account Details." }));
+    }
+    wrap.append(parentPanel("Make Payment Fees", makeBox));
+    wrap.append(flowHost);
+
+    // ---------- B. Payment History ----------
     const hist = el("div");
     if (!paymentsAll.length) {
       hist.append(el("div", { class: "school-empty", text: "No payment history yet for this child." }));
     } else {
-      paymentsAll.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).forEach(p => {
-        const st = String(p.status || "pending").toLowerCase();
-        const isPaid = st === "paid" || st === "approved";
-        const isRejected = st === "rejected";
-        const card = el("div", { class: "school-card", style: "margin-bottom:10px" });
-        card.append(
-          el("strong", { text: p.feeTitle || p.category || "Fee" }),
-          el("p", { text: "Child: " + (p.studentName || childName || "—") }),
-          el("p", { text: "Amount: " + money(p.amount) }),
-          el("p", { text: "Sender: " + (p.senderName || "—") }),
-          el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
-          el("p", { class: "school-muted", text: "Date: " + fmtDate(p.createdAt) }),
-          el("p", null, el("span", { class: "nk-badge " + statusClass(p.status), text: isPaid ? "PAID" : isRejected ? "REJECTED" : "PENDING VERIFICATION" }))
-        );
-        if (isRejected && p.rejectReason) {
-          card.append(el("p", { style: "color:#9b1c1c", text: "Rejection reason: " + p.rejectReason }));
-        }
-        const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" });
-        acts.append(el("button", {
-          type: "button", class: "school-btn secondary", text: "View Payment Details",
-          onclick: () => {
-            openDialog("Payment Details", el("div", null,
-              el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
-              el("p", { text: "Child: " + (p.studentName || "—") }),
-              el("p", { text: "Amount: " + money(p.amount) }),
-              el("p", { text: "Sender: " + (p.senderName || "—") }),
-              el("p", { text: "Method: " + (p.paymentMethod || p.bankName || "—") }),
-              el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
-              el("p", { text: "Date: " + fmtDate(p.createdAt) }),
-              el("p", { text: "Status: " + (isPaid ? "PAID" : isRejected ? "REJECTED" : "PENDING VERIFICATION") }),
-              isRejected && p.rejectReason ? el("p", { text: "Reason: " + p.rejectReason }) : null,
-              isPaid && p.officialReceiptNo ? el("p", { text: "Receipt: " + p.officialReceiptNo }) : null
-            ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
+      paymentsAll
+        .slice()
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+        .forEach(p => {
+          const st = String(p.status || "pending").toLowerCase();
+          const isPaid = isPaidStatus(st);
+          const isRejected = isRejectedStatus(st);
+          const isPending = isPendingStatus(st);
+          const card = el("div", { class: "school-card", style: "margin-bottom:10px" });
+          card.append(
+            el("strong", { text: p.feeTitle || p.category || "Fee" }),
+            el("p", { text: "Child: " + (p.studentName || childName || "—") }),
+            el("p", { text: "Amount: " + money(p.amount) }),
+            el("p", { text: "Sender: " + (p.senderName || "—") }),
+            el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
+            el("p", { class: "school-muted", text: "Date: " + fmtDate(p.createdAt) }),
+            el("p", null, el("span", { class: "nk-badge " + statusBadgeClass(p.status), text: statusBadgeText(p.status) }))
+          );
+          if (isRejected && p.rejectReason) {
+            card.append(el("p", { style: "color:#9b1c1c", text: "Rejection reason: " + p.rejectReason }));
           }
-        }));
-        if (isPaid && p.officialReceiptNo) {
+          const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" });
           acts.append(el("button", {
-            type: "button", class: "school-btn secondary", text: "Print Payment Receipt",
+            type: "button", class: "school-btn secondary", text: "View Payment Details",
             onclick: () => {
-              const html = (typeof buildParentOfficialReceiptHtml === "function"
-                ? buildParentOfficialReceiptHtml(p, child, schoolInfo)
-                : parentBuildFeeReceipt(p, child, schoolInfo, 0));
-              const w = window.open("", "_blank");
-              if (!w) { toast("Allow pop-ups to print the receipt.", "error"); return; }
-              if (typeof html === "string" && html.includes("<html")) { w.document.write(html); w.document.close(); }
-              else { w.document.write(String(html || "")); w.document.close(); }
+              openDialog("Payment Details", el("div", null,
+                el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
+                el("p", { text: "Child: " + (p.studentName || "—") }),
+                el("p", { text: "Class: " + ([p.className, p.sectionName].filter(Boolean).join(" · ") || "—") }),
+                el("p", { text: "Amount: " + money(p.amount) }),
+                el("p", { text: "Sender: " + (p.senderName || "—") }),
+                el("p", { text: "Method: " + (p.paymentMethod || p.bankName || "—") }),
+                el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
+                el("p", { text: "Date: " + fmtDate(p.createdAt) }),
+                el("p", { text: "Status: " + statusBadgeText(p.status) }),
+                isRejected && p.rejectReason ? el("p", { text: "Reason: " + p.rejectReason }) : null,
+                isPaid && p.officialReceiptNo ? el("p", { text: "Receipt: " + p.officialReceiptNo }) : null
+              ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
             }
           }));
-        }
-        if (isRejected && availableFees.length) {
-          acts.append(el("button", {
-            type: "button", class: "school-btn", text: "Resubmit payment",
-            onclick: () => {
-              toast("Select the fee above, confirm payment details, then Submit Payment again.");
-              try { document.querySelector("#parentPaidConfirm")?.scrollIntoView({ behavior: "smooth" }); } catch (e) {}
-            }
-          }));
-        }
-        card.append(acts);
-        hist.append(card);
-      });
+          if (isPaid && p.officialReceiptNo) {
+            acts.append(el("button", {
+              type: "button", class: "school-btn secondary", text: "Print Payment Receipt",
+              onclick: () => {
+                const html = (typeof buildParentOfficialReceiptHtml === "function"
+                  ? buildParentOfficialReceiptHtml(p, child, schoolInfo)
+                  : parentBuildFeeReceipt(p, child, schoolInfo, 0));
+                const w = window.open("", "_blank");
+                if (!w) { toast("Allow pop-ups to print the receipt.", "error"); return; }
+                if (typeof html === "string" && html.includes("<html")) { w.document.write(html); w.document.close(); }
+                else { w.document.write(String(html || "")); w.document.close(); }
+              }
+            }));
+          }
+          if (isPending) {
+            acts.append(el("button", {
+              type: "button", class: "school-btn", text: "Update payment details",
+              onclick: () => {
+                const fee = availableFees.find(f => f.id === p.feeId) || {
+                  id: p.feeId,
+                  title: p.feeTitle || p.category,
+                  category: p.category,
+                  amount: p.amount,
+                  session: p.session,
+                  term: p.term
+                };
+                generateTransaction(fee, p);
+                try { flowHost.scrollIntoView({ behavior: "smooth" }); } catch (e) {}
+              }
+            }));
+          }
+          if (isRejected) {
+            acts.append(el("button", {
+              type: "button", class: "school-btn", text: "Resubmit payment",
+              onclick: () => {
+                const fee = outstandingFees.find(f => f.id === p.feeId) || availableFees.find(f => f.id === p.feeId);
+                if (!fee) { toast("This fee is no longer open for payment.", "error"); return; }
+                // New transaction for rejected (previous was closed as rejected)
+                generateTransaction(fee, null);
+                try { flowHost.scrollIntoView({ behavior: "smooth" }); } catch (e) {}
+              }
+            }));
+          }
+          card.append(acts);
+          hist.append(card);
+        });
     }
     wrap.append(parentPanel("Payment History", hist));
-    
-parentSectionShell(section, wrap);
+
+    parentSectionShell(section, wrap);
     return;
   }
 
