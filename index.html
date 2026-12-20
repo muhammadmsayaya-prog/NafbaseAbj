@@ -2554,7 +2554,7 @@ async function renderNafbaseFeesPayment(hostEl) {
 
   host.replaceChildren(el("div", { class: "school-empty", text: "Loading Fees & Payment..." }));
 
-  let feeDocs = [], payDocs = [], classDocs = [], sectionDocs = [], studentDocs = [], academic = {}, schoolInfo = {};
+  let feeDocs = [], payDocs = [], classDocs = [], sectionDocs = [], studentDocs = [], paymentAccountDocs = [], academic = {}, schoolInfo = {};
   try {
     const results = await Promise.all([
       schoolReadCollection("feeStructure").catch(() => []),
@@ -2563,7 +2563,8 @@ async function renderNafbaseFeesPayment(hostEl) {
       schoolReadCollection("schoolSections").catch(() => []),
       schoolReadCollection("students").catch(() => []),
       getDoc(doc(db, "schools", sid, "academicState", "current")).catch(() => null),
-      getDoc(doc(db, "schools", sid)).catch(() => null)
+      getDoc(doc(db, "schools", sid)).catch(() => null),
+      schoolReadCollection("paymentAccounts").catch(() => [])
     ]);
     feeDocs = results[0] || [];
     payDocs = results[1] || [];
@@ -2574,6 +2575,7 @@ async function renderNafbaseFeesPayment(hostEl) {
     academic = academicSnap && academicSnap.exists && academicSnap.exists() ? academicSnap.data() : {};
     const schoolSnap = results[6];
     schoolInfo = schoolSnap && schoolSnap.exists && schoolSnap.exists() ? schoolSnap.data() : (schoolSession.school || {});
+    paymentAccountDocs = results[7] || [];
   } catch (e) {
     host.replaceChildren(el("div", { class: "message error", text: explain(e) }));
     return;
@@ -2592,6 +2594,7 @@ async function renderNafbaseFeesPayment(hostEl) {
 
   const fees = feeDocs.filter(f => !f.deleted).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   const payments = payDocs.filter(p => !p.deleted).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  let paymentAccounts = (paymentAccountDocs || []).filter(a => !a.deleted).sort((a, b) => String(a.bankName || "").localeCompare(String(b.bankName || "")));
   const classes = classDocs.filter(c => !c.deleted);
   const sections = sectionDocs.filter(s => !s.deleted);
   const students = studentDocs.filter(s => !s.deleted);
@@ -2612,7 +2615,11 @@ async function renderNafbaseFeesPayment(hostEl) {
   const tabs = [
     ["create", "Create Fee"],
     ["fees", "Published Fees (" + fees.length + ")"],
-    ["submissions", "Payment Submissions (" + payments.filter(p => String(p.status || "").toLowerCase() === "pending").length + ")"],
+    ["accounts", "Payment Account Details"],
+    ["submissions", "Payment Submissions (" + payments.filter(p => {
+      const s = String(p.status || "").toLowerCase();
+      return s === "pending" || s === "submitted" || s === "pending_verification";
+    }).length + ")"],
     ["records", "Payment Records (" + payments.length + ")"]
   ];
 
@@ -2881,6 +2888,29 @@ td:first-child{color:#5a6b61;width:38%}
             draw();
           } catch (e) { toast(explain(e), "error"); }
         }));
+        actions.push(nkSmall("Delete", async () => {
+          const title = f.title || f.category || "this fee";
+          if (!confirm("Delete fee setting \"" + title + "\"?\n\nParents will no longer see it. Existing payment records stay safe.")) return;
+          try {
+            await updateDoc(doc(db, "schools", sid, "feeStructure", f.id), {
+              deleted: true,
+              active: false,
+              status: "deleted",
+              parentPaymentAccess: false,
+              deletedAt: serverTimestamp(),
+              deletedBy: auth.currentUser.uid,
+              updatedAt: serverTimestamp(),
+              updatedBy: auth.currentUser.uid
+            });
+            f.deleted = true;
+            toast("Fee setting deleted.");
+            await refreshParentMirror();
+            // Remove from local list and refresh tabs/table
+            const ix = fees.findIndex(x => x.id === f.id);
+            if (ix >= 0) fees.splice(ix, 1);
+            draw();
+          } catch (e) { toast(explain(e), "error"); }
+        }));
       }
       return {
         cells: [
@@ -2909,6 +2939,10 @@ td:first-child{color:#5a6b61;width:38%}
       el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
       el("p", { text: "Session/Term: " + (p.session || "—") + " / " + (p.term || "—") }),
       el("p", { text: "Amount: " + money(p.amount) }),
+      el("p", { text: "Sender's Name: " + (p.senderName || "—") }),
+      el("p", { text: "Payment method: " + (p.paymentMethod || p.bankName || "—") }),
+      el("p", { text: "Account: " + [p.accountName, p.accountNumber].filter(Boolean).join(" · ") || "—" }),
+      el("p", { text: "Transaction Ref: " + (p.transactionRef || p.reference || "—") }),
       el("p", null, el("span", { text: "Status: " }), statusBadge(p.status)),
       p.officialReceiptNo ? el("p", { text: "Official Receipt: " + p.officialReceiptNo }) : null,
       p.rejectReason ? el("p", { text: "Rejection reason: " + p.rejectReason }) : null
@@ -2921,7 +2955,7 @@ td:first-child{color:#5a6b61;width:38%}
       box.append(el("div", null, el("strong", { text: "Payment evidence" }), img));
     }
     const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" });
-    if (isOwner && String(p.status || "").toLowerCase() === "pending") {
+    if (isOwner && ["pending","submitted","pending_verification"].includes(String(p.status || "").toLowerCase())) {
       acts.append(
         el("button", { type: "button", class: "school-btn", text: "Approve", onclick: () => approvePayment(p) }),
         el("button", { type: "button", class: "school-btn secondary", text: "Reject", onclick: () => rejectPayment(p) })
@@ -2934,22 +2968,174 @@ td:first-child{color:#5a6b61;width:38%}
     return box;
   }
 
+  function drawAccounts() {
+    if (!canManage && !isOwner) {
+      return el("div", { class: "school-empty", text: "Only authorized Admin can manage payment account details." });
+    }
+    const hostBox = el("div");
+    const listHost = el("div");
+
+    const refreshAccounts = async () => {
+      try {
+        paymentAccountDocs = await schoolReadCollection("paymentAccounts").catch(() => []);
+        paymentAccounts = (paymentAccountDocs || []).filter(a => !a.deleted)
+          .sort((a, b) => String(a.bankName || "").localeCompare(String(b.bankName || "")));
+      } catch (e) { toast(explain(e), "error"); }
+      renderList();
+    };
+
+    const saveAccount = async (existing, values) => {
+      const payload = {
+        schoolId: sid,
+        bankName: String(values.bankName || "").trim(),
+        accountName: String(values.accountName || "").trim(),
+        accountNumber: String(values.accountNumber || "").trim(),
+        paymentMethod: String(values.paymentMethod || "Other Bank").trim(),
+        status: values.status === "inactive" ? "inactive" : "active",
+        active: values.status !== "inactive",
+        deleted: false,
+        updatedAt: serverTimestamp(),
+        updatedBy: auth.currentUser.uid
+      };
+      if (!payload.bankName || !payload.accountName || !payload.accountNumber) {
+        throw new Error("Bank name, account name and account number are required.");
+      }
+      if (existing && existing.id) {
+        await updateDoc(doc(db, "schools", sid, "paymentAccounts", existing.id), payload);
+        toast("Account updated.");
+      } else {
+        payload.createdAt = serverTimestamp();
+        payload.createdBy = auth.currentUser.uid;
+        await setDoc(doc(collection(db, "schools", sid, "paymentAccounts")), payload);
+        toast("Account added.");
+      }
+      await refreshAccounts();
+    };
+
+    const openEditor = (existing) => {
+      const bankName = el("input", { value: (existing && existing.bankName) || "", placeholder: "Bank name", required: true });
+      const accountName = el("input", { value: (existing && existing.accountName) || "", placeholder: "Account name", required: true });
+      const accountNumber = el("input", { value: (existing && existing.accountNumber) || "", placeholder: "Account number", required: true });
+      const method = el("select", null,
+        el("option", { value: "OPay", text: "OPay" }),
+        el("option", { value: "Other Bank", text: "Other Bank" })
+      );
+      method.value = (existing && existing.paymentMethod) || "Other Bank";
+      const status = el("select", null,
+        el("option", { value: "active", text: "Active" }),
+        el("option", { value: "inactive", text: "Inactive / Deactivated" })
+      );
+      status.value = (existing && (existing.status || (existing.active === false ? "inactive" : "active"))) || "active";
+      const msg = el("p", { class: "nk-note" });
+      const saveBtn = el("button", { type: "button", class: "school-btn", text: existing ? "Save changes" : "Add account" });
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        try {
+          await saveAccount(existing, {
+            bankName: bankName.value, accountName: accountName.value, accountNumber: accountNumber.value,
+            paymentMethod: method.value, status: status.value
+          });
+          editor.replaceChildren(el("p", { class: "nk-note", text: "Saved." }));
+        } catch (e) { msg.textContent = explain(e); }
+        finally { saveBtn.disabled = false; }
+      };
+      editor.replaceChildren(
+        el("h3", { text: existing ? "Edit Payment Account" : "Add New Bank Account" }),
+        el("div", { class: "form-grid" },
+          el("div", { class: "field" }, el("label", { text: "Bank Name *" }), bankName),
+          el("div", { class: "field" }, el("label", { text: "Account Name *" }), accountName),
+          el("div", { class: "field" }, el("label", { text: "Account Number *" }), accountNumber),
+          el("div", { class: "field" }, el("label", { text: "Payment Method *" }), method),
+          el("div", { class: "field" }, el("label", { text: "Status *" }), status)
+        ),
+        msg,
+        el("div", { class: "nk-bar", style: "margin-top:10px" }, saveBtn,
+          el("button", { type: "button", class: "btn-sm", text: "Cancel", onclick: () => editor.replaceChildren() }))
+      );
+    };
+
+    const renderList = () => {
+      const rows = paymentAccounts.map(a => ({
+        cells: [
+          a.bankName || "—",
+          a.accountName || "—",
+          a.accountNumber || "—",
+          a.paymentMethod || "—",
+          el("span", { class: "nk-badge " + (a.active === false || a.status === "inactive" ? "suspended" : "active"),
+            text: (a.active === false || a.status === "inactive") ? "Inactive" : "Active" }),
+          { act: [
+            nkSmall("Edit", () => openEditor(a)),
+            nkSmall((a.active === false || a.status === "inactive") ? "Activate" : "Deactivate", async () => {
+              try {
+                const nextActive = (a.active === false || a.status === "inactive");
+                await updateDoc(doc(db, "schools", sid, "paymentAccounts", a.id), {
+                  active: nextActive,
+                  status: nextActive ? "active" : "inactive",
+                  updatedAt: serverTimestamp(),
+                  updatedBy: auth.currentUser.uid
+                });
+                toast(nextActive ? "Account activated." : "Account deactivated.");
+                await refreshAccounts();
+              } catch (e) { toast(explain(e), "error"); }
+            }),
+            nkSmall("Delete", async () => {
+              if (!confirm("Permanently delete this payment account configuration?\n\nHistorical payments that referenced it will keep their saved bank details. Continue?")) return;
+              try {
+                // Soft-delete so historical payment snapshots remain understandable; hide from admin list.
+                await updateDoc(doc(db, "schools", sid, "paymentAccounts", a.id), {
+                  deleted: true,
+                  active: false,
+                  status: "deleted",
+                  deletedAt: serverTimestamp(),
+                  deletedBy: auth.currentUser.uid,
+                  updatedAt: serverTimestamp()
+                });
+                toast("Account deleted from active configuration.");
+                await refreshAccounts();
+              } catch (e) { toast(explain(e), "error"); }
+            })
+          ] }
+        ]
+      }));
+      listHost.replaceChildren(
+        el("div", { class: "nk-bar", style: "margin-bottom:10px" },
+          el("button", { type: "button", class: "school-btn", text: "Add New Bank Account", onclick: () => openEditor(null) })
+        ),
+        nkTable(["Bank", "Account Name", "Account No.", "Method", "Status", ""], rows, "No payment accounts configured yet.")
+      );
+    };
+
+    const editor = el("div", { class: "school-panel", style: "margin-top:12px" });
+    hostBox.append(
+      el("h3", { text: "PAYMENT ACCOUNT DETAILS" }),
+      el("p", { class: "nk-note", text: "Active accounts are shown to parents for payment. Deactivated accounts stay visible here but are hidden from parents. Deleting removes the account from configuration without erasing historical payment records." }),
+      listHost,
+      editor
+    );
+    renderList();
+    return hostBox;
+  }
+
   function drawSubmissions() {
-    const pending = payments.filter(p => String(p.status || "pending").toLowerCase() === "pending");
+    const pending = payments.filter(p => {
+      const s = String(p.status || "pending").toLowerCase();
+      return s === "pending" || s === "submitted" || s === "pending_verification";
+    });
     if (!pending.length) return el("div", { class: "school-empty", text: "No pending payment submissions." });
     const detailHost = el("div");
     const rows = pending.map(p => ({
       cells: [
         p.studentName || "—",
+        p.senderName || "—",
         p.feeTitle || p.category || "—",
         money(p.amount),
-        (p.session || "—") + " / " + (p.term || "—"),
+        p.transactionRef || p.reference || "—",
         statusBadge(p.status),
         fmtDate(p.createdAt),
         { act: [nkSmall("Review", () => { detailHost.replaceChildren(paymentDetailPanel(p)); })] }
       ]
     }));
-    return el("div", null, nkTable(["Student", "Fee", "Amount", "Session / Term", "Status", "Submitted", ""], rows, "None."), detailHost);
+    return el("div", null, nkTable(["Child", "Sender", "Fee", "Amount", "Txn Ref", "Status", "Submitted", ""], rows, "None."), detailHost);
   }
 
   function drawRecords() {
@@ -2981,6 +3167,7 @@ td:first-child{color:#5a6b61;width:38%}
     let content;
     if (tab === "create") content = drawCreate();
     else if (tab === "fees") content = drawFees();
+    else if (tab === "accounts") content = drawAccounts();
     else if (tab === "submissions") content = drawSubmissions();
     else content = drawRecords();
     view.replaceChildren(content);
@@ -3636,13 +3823,15 @@ async function renderParentSection(section) {
     parentSectionShell(section,root); return;
   }
   if (section === "fees") {
-    const [allPayments, structures, schoolSnap] = await Promise.all([
+    const [allPayments, structures, schoolSnap, accountDocs] = await Promise.all([
       parentReadLinked("feePayments", child),
       parentReadShared("feeStructure", child),
-      getDoc(doc(db, "schools", schoolSession.school.id)).catch(() => null)
+      getDoc(doc(db, "schools", schoolSession.school.id)).catch(() => null),
+      getDocs(collection(db, "schools", schoolSession.school.id, "paymentAccounts")).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => [])
     ]);
     const paymentsAll = (allPayments || []).filter(x => !x.deleted);
     const schoolInfo = schoolSnap && schoolSnap.exists && schoolSnap.exists() ? schoolSnap.data() : (schoolSession.school || {});
+    const childName = child.fullName || child.studentName || child.name || "—";
     const money = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const statusLabel = st => {
       const s = String(st || "pending").toLowerCase();
@@ -3693,65 +3882,51 @@ async function renderParentSection(section) {
       wrap.append(parentPanel("Available Fees", el("div", { class: "school-empty", text: "No fees are open for payment for this child right now." })));
     }
 
-    // Submit payment evidence
+    // Active payment accounts for this school (parents only see active)
+    const activeAccounts = (accountDocs || []).filter(a => !a.deleted && a.active !== false && String(a.status || "active").toLowerCase() !== "inactive" && String(a.status || "").toLowerCase() !== "deleted");
+    if (activeAccounts.length) {
+      const accCards = el("div", { class: "school-card-grid" });
+      activeAccounts.forEach(a => {
+        accCards.append(el("div", { class: "school-card" },
+          el("strong", { text: a.bankName || "Bank" }),
+          el("p", { text: a.accountName || "—" }),
+          el("p", { text: a.accountNumber || "—" }),
+          el("p", { class: "school-muted", text: a.paymentMethod || "Bank transfer" })
+        ));
+      });
+      wrap.append(parentPanel("Pay Into These Accounts", accCards));
+    } else {
+      wrap.append(parentPanel("Pay Into These Accounts", el("div", { class: "school-empty", text: "No active payment accounts have been published by the school yet." })));
+    }
+
+    // Submit payment — no photo/evidence upload
     if (availableFees.length) {
       const feeSel = el("select", null, el("option", { value: "", text: "Select fee" }),
         ...availableFees.map(f => el("option", { value: f.id, text: (f.title || f.category || "Fee") + " — " + money(f.amount) })));
-      const file = el("input", { type: "file", accept: "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png" });
-      const preview = el("div");
+      const acctSel = el("select", null, el("option", { value: "", text: activeAccounts.length ? "Select account paid into" : "No active account" }),
+        ...activeAccounts.map(a => el("option", { value: a.id, text: (a.bankName || "Bank") + " · " + (a.accountNumber || "") })));
+      const senderInp = el("input", { type: "text", placeholder: "Name on the account that sent the money", required: true });
+      const childDisp = el("input", { type: "text", value: childName, readOnly: true });
+      const paidChk = el("input", { type: "checkbox", id: "parentPaidConfirm" });
       const msg = el("p", { class: "nk-note", text: "" });
-      const send = el("button", { type: "button", class: "school-btn", text: "Submit payment evidence" });
-      let dataUrl = "";
-
-      file.onchange = async () => {
-        preview.replaceChildren(); dataUrl = "";
-        const f = file.files && file.files[0];
-        if (!f) return;
-        const okType = /image\/(jpeg|jpg|png)/i.test(f.type) || /\.(jpe?g|png)$/i.test(f.name || "");
-        if (!okType) { msg.textContent = "Only JPG, JPEG or PNG images are accepted."; file.value = ""; return; }
-        if (f.size > 2.5 * 1024 * 1024) { msg.textContent = "Image must be under 2.5 MB."; file.value = ""; return; }
-        try {
-          dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ""));
-            reader.onerror = () => reject(new Error("Could not read image."));
-            reader.readAsDataURL(f);
-          });
-          // Compress large images into JPEG data URL under ~350KB for Firestore
-          if (dataUrl.length > 350000) {
-            dataUrl = await new Promise((resolve, reject) => {
-              const img = new Image();
-              img.onload = () => {
-                const canvas = document.createElement("canvas");
-                let w = img.width, h = img.height;
-                const max = 1280;
-                if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
-                canvas.width = w; canvas.height = h;
-                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                let q = 0.85, out = canvas.toDataURL("image/jpeg", q);
-                while (out.length > 350000 && q > 0.4) { q -= 0.1; out = canvas.toDataURL("image/jpeg", q); }
-                resolve(out);
-              };
-              img.onerror = () => reject(new Error("Invalid image."));
-              img.src = dataUrl;
-            });
-          }
-          preview.replaceChildren(el("img", { src: dataUrl, alt: "Preview", style: "max-width:100%;max-height:220px;border-radius:8px;border:1px solid #dbe8df" }));
-          msg.textContent = "";
-        } catch (e) { msg.textContent = e.message || "Could not process image."; dataUrl = ""; }
-      };
+      const send = el("button", { type: "button", class: "school-btn", text: "Submit Payment" });
 
       send.onclick = async () => {
         const fee = availableFees.find(f => f.id === feeSel.value);
         if (!fee) { msg.textContent = "Select a fee."; return; }
         if (fee.parentPaymentAccess === false) { msg.textContent = "Parent payment access is disabled for this fee."; return; }
-        if (!dataUrl) { msg.textContent = "Upload a JPG, JPEG or PNG image of your payment evidence."; return; }
+        const acct = activeAccounts.find(a => a.id === acctSel.value);
+        if (activeAccounts.length && !acct) { msg.textContent = "Select the account you paid into."; return; }
+        const senderName = senderInp.value.trim();
+        if (!senderName) { msg.textContent = "Enter the sender's name."; return; }
+        if (!paidChk.checked) { msg.textContent = "Confirm I Have Paid before submitting."; return; }
         send.disabled = true; send.textContent = "Submitting...";
         try {
+          const txnRef = "PAY-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
           const payload = {
             schoolId: schoolSession.school.id,
             studentId: child.id,
-            studentName: child.fullName || child.studentName || child.name || "",
+            studentName: childName,
             admissionNo: child.admissionNo || child.admissionNumber || "",
             className: child.className || child.class || "",
             sectionName: child.sectionName || child.section || child.armName || child.arm || "",
@@ -3762,14 +3937,21 @@ async function renderParentSection(section) {
             amount: Number(fee.amount) || 0,
             session: fee.session || "",
             term: fee.term || "",
-            receiptImageDataUrl: dataUrl,
-            receiptImage: dataUrl,
-            receiptImageType: dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg",
-            receiptImageStorage: "firestore-inline",
+            senderName,
+            paidConfirmed: true,
+            paymentMethod: (acct && acct.paymentMethod) || "Other Bank",
+            bankName: (acct && acct.bankName) || "",
+            accountName: (acct && acct.accountName) || "",
+            accountNumber: (acct && acct.accountNumber) || "",
+            paymentAccountId: (acct && acct.id) || "",
+            transactionRef: txnRef,
+            reference: txnRef,
             status: "pending",
             approved: false,
             verified: false,
             published: false,
+            receiptImageDataUrl: "",
+            receiptImage: "",
             createdBy: auth.currentUser?.uid || "",
             createdByRole: "parent",
             createdAt: serverTimestamp(),
@@ -3777,24 +3959,31 @@ async function renderParentSection(section) {
             deleted: false
           };
           await setDoc(doc(collection(db, "schools", schoolSession.school.id, "feePayments")), payload);
-          msg.textContent = "Payment evidence submitted. Status: PENDING.";
-          toast("Payment submitted for review.");
-          setTimeout(() => renderParentSection("fees"), 700);
+          msg.textContent = "Payment submitted for Admin verification. Status: PENDING VERIFICATION. Ref: " + txnRef;
+          toast("Payment submitted for verification.");
+          setTimeout(() => renderParentSection("fees"), 800);
         } catch (e) {
           msg.textContent = (e && e.message) || "Could not submit payment.";
           toast((e && e.message) || "Submit failed", "error");
         } finally {
-          send.disabled = false; send.textContent = "Submit payment evidence";
+          send.disabled = false; send.textContent = "Submit Payment";
         }
       };
-const form = el("div", { class: "school-panel" },
-        el("h3", { text: "Upload Payment Evidence" }),
-        el("p", { class: "school-muted", text: "Select the fee and upload a clear photo of your payment evidence (JPG, JPEG or PNG only). No transaction ID is required." }),
+
+      const form = el("div", { class: "school-panel" },
+        el("h3", { text: "Submit Payment Details" }),
+        el("p", { class: "school-muted", text: "Transfer the fee to one of the active school accounts above, then confirm your payment here. No photo upload is required." }),
         el("div", { class: "school-field" }, el("label", { text: "Fee *" }), feeSel),
-        el("div", { class: "school-field" }, el("label", { text: "Payment evidence (JPG / JPEG / PNG) *" }), file),
-        preview, send, msg
+        el("div", { class: "school-field" }, el("label", { text: "Account paid into *" }), acctSel),
+        el("div", { class: "school-field" }, el("label", { text: "Sender's Name *" }), senderInp),
+        el("div", { class: "school-field" }, el("label", { text: "Child's Name" }), childDisp),
+        el("label", { style: "display:flex;align-items:center;gap:8px;margin:10px 0", for: "parentPaidConfirm" },
+          paidChk, el("span", { text: "I Have Paid — I confirm the transfer has already been made" })
+        ),
+        msg,
+        send
       );
-      wrap.append(parentPanel("Pay a fee", form));
+      wrap.append(parentPanel("Submit Payment", form));
     }
 
     // Payment history
@@ -3803,16 +3992,42 @@ const form = el("div", { class: "school-panel" },
       hist.append(el("div", { class: "school-empty", text: "No payment history yet for this child." }));
     } else {
       paymentsAll.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).forEach(p => {
+        const st = String(p.status || "pending").toLowerCase();
+        const isPaid = st === "paid" || st === "approved";
+        const isRejected = st === "rejected";
         const card = el("div", { class: "school-card", style: "margin-bottom:10px" });
         card.append(
           el("strong", { text: p.feeTitle || p.category || "Fee" }),
-          el("p", { text: money(p.amount) + " · " + (p.session || "") + " / " + (p.term || "") }),
-          el("p", null, el("span", { class: "nk-badge " + statusClass(p.status), text: statusLabel(p.status) })),
-          p.officialReceiptNo ? el("p", { text: "Official Receipt: " + p.officialReceiptNo }) : null,
-          el("p", { class: "school-muted", text: fmtDate(p.createdAt) })
+          el("p", { text: "Child: " + (p.studentName || childName || "—") }),
+          el("p", { text: "Amount: " + money(p.amount) }),
+          el("p", { text: "Sender: " + (p.senderName || "—") }),
+          el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
+          el("p", { class: "school-muted", text: "Date: " + fmtDate(p.createdAt) }),
+          el("p", null, el("span", { class: "nk-badge " + statusClass(p.status), text: isPaid ? "PAID" : isRejected ? "REJECTED" : "PENDING VERIFICATION" }))
         );
-        if (String(p.status || "").toLowerCase() === "paid" && p.officialReceiptNo) {
-          card.append(el("button", {
+        if (isRejected && p.rejectReason) {
+          card.append(el("p", { style: "color:#9b1c1c", text: "Rejection reason: " + p.rejectReason }));
+        }
+        const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" });
+        acts.append(el("button", {
+          type: "button", class: "school-btn secondary", text: "View Payment Details",
+          onclick: () => {
+            openDialog("Payment Details", el("div", null,
+              el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
+              el("p", { text: "Child: " + (p.studentName || "—") }),
+              el("p", { text: "Amount: " + money(p.amount) }),
+              el("p", { text: "Sender: " + (p.senderName || "—") }),
+              el("p", { text: "Method: " + (p.paymentMethod || p.bankName || "—") }),
+              el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
+              el("p", { text: "Date: " + fmtDate(p.createdAt) }),
+              el("p", { text: "Status: " + (isPaid ? "PAID" : isRejected ? "REJECTED" : "PENDING VERIFICATION") }),
+              isRejected && p.rejectReason ? el("p", { text: "Reason: " + p.rejectReason }) : null,
+              isPaid && p.officialReceiptNo ? el("p", { text: "Receipt: " + p.officialReceiptNo }) : null
+            ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })]);
+          }
+        }));
+        if (isPaid && p.officialReceiptNo) {
+          acts.append(el("button", {
             type: "button", class: "school-btn secondary", text: "Print Payment Receipt",
             onclick: () => {
               const html = (typeof buildParentOfficialReceiptHtml === "function"
@@ -3825,11 +4040,22 @@ const form = el("div", { class: "school-panel" },
             }
           }));
         }
+        if (isRejected && availableFees.length) {
+          acts.append(el("button", {
+            type: "button", class: "school-btn", text: "Resubmit payment",
+            onclick: () => {
+              toast("Select the fee above, confirm payment details, then Submit Payment again.");
+              try { document.querySelector("#parentPaidConfirm")?.scrollIntoView({ behavior: "smooth" }); } catch (e) {}
+            }
+          }));
+        }
+        card.append(acts);
         hist.append(card);
       });
     }
     wrap.append(parentPanel("Payment History", hist));
-    parentSectionShell(section, wrap);
+    
+parentSectionShell(section, wrap);
     return;
   }
 
@@ -5336,14 +5562,7 @@ const MENU = [
     L("Student Warnings", "ops", { ent: "warnings", hint: "Verbal and written warnings." })
   ], "Attendance and related records."),
 
-  group("schoolinfo", "Schools Information", "school",
-    "Public and internal school information and branding. Choose a school at the top of each page.", [
-    L("School Info", "ops", { ent: "schoolInfo", hint: "About the school, address, contacts and public details." }),
-    L("School Branding", "ops", { ent: "schoolBranding", hint: "Logo, colours and display name for the school portal." }),
-    L("School Branches", "ops", { ent: "schoolBranches", hint: "Campuses or branches of the school." }),
-    L("School Settings", "ops", { ent: "schoolSettings", hint: "Operational settings for the selected school." })
-  ], "School information and branding."),
-
+  
   group("announcement", "Announcement", "bell",
     "Platform announcements and school notices.", [
     L("Create Announcement", "compose", { audience: "announcement", hint: "Write and send a platform announcement." }),
@@ -5352,31 +5571,11 @@ const MENU = [
     L("School Notice Board", "ops", { ent: "noticeBoard", hint: "Notices published inside a selected school." })
   ], "Announcements and notices."),
 
-  group("examtt", "Examination Time Table", "calendar",
-    "Examination and class timetables. Choose a school at the top of each page.", [
-    L("Examination Timetable", "ops", { ent: "examTimetables", hint: "Exam dates, papers and venues." }),
-    L("Class Timetables", "ops", { ent: "classTimetables", hint: "Weekly class timetables." }),
-    L("Teacher Timetables", "ops", { ent: "teacherTimetables", hint: "Timetables for individual teachers." }),
-    L("Timetable Periods", "ops", { ent: "timetablePeriods", hint: "Period times used by the school." })
-  ], "Exam and class timetables."),
+  
 
 
-
-  group("graduated", "Certificates & Alumni", "receipt",
-    "Certificates, alumni and transfer documents. Choose a school at the top of each page.", [
-    L("Generate Certificates", "ops", { ent: "certificates", hint: "Certificate records for graduates." }),
-    L("Alumni Records", "ops", { ent: "alumni", hint: "Former students directory." }),
-    L("Transfers, Alumni & Official Documents", "nk-transfers", { hint: "Review internal/external transfer requests, build alumni records, issue leaving certificates and generate academic transcripts from published results." })
-  ], "Certificates and alumni."),
-
-  group("messages", "Messages", "bell",
-    "Platform messages and school messaging.", [
-    L("Send Notification", "compose", { hint: "Compose and send a platform message or notification." }),
-    L("Parent Messages", "ops", { ent: "parentMessages", hint: "Messages between school and parents." }),
-    L("Staff Messages", "ops", { ent: "staffMessages", hint: "Messages from the school to teachers and staff." }),
-    L("Staff Inbox", "ops", { ent: "staffOutbox", hint: "Messages teachers and staff sent to the school." })
-  ], "Messaging."),
-
+  
+  
   group("fees", "Fees & Payment", "card",
     "Publish class fees, bank details, verify receipts and view payments for the selected school.", [
     L("Fees & Payment", "ops", { ent: "nfbFees", hint: "Open the school Fees & Payment workspace." })
