@@ -411,6 +411,251 @@ dialog::backdrop{background:#000a}
 .nafbase-print-document{background:#fff;color:#17251c;border:1px solid #dce7df;border-radius:12px;padding:24px;margin:12px 0;max-width:900px}.nafbase-print-head{text-align:center;border-bottom:2px solid #07552c;padding-bottom:14px;margin-bottom:16px}.nafbase-print-head h2{margin:0 0 5px;color:#07552c}.nafbase-print-head p{margin:3px 0;color:#52645a;font-size:12px}.nafbase-print-title{text-align:center;margin:14px 0;font-weight:800;letter-spacing:.5px}.nafbase-print-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;margin:12px 0 16px;font-size:12px}.nafbase-print-meta div{border-bottom:1px solid #e6eee8;padding:5px 0}.nafbase-print-meta b{color:#315440}.nafbase-print-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.nafbase-print-summary div{border:1px solid #dce7df;border-radius:7px;padding:9px;text-align:center}.nafbase-print-summary small{display:block;color:#66786d;font-size:10px}.nafbase-print-summary strong{display:block;margin-top:4px;color:#07552c}.nafbase-print-remarks{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.nafbase-print-remarks div{border-top:1px solid #7d8b82;padding-top:7px;font-size:11px;min-height:40px}.nafbase-print-signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}.nafbase-print-signatures div{border-top:1px solid #68766d;text-align:center;padding-top:6px;font-size:11px}@page{size:A4 portrait;margin:12mm}
 @media print{body.nafbase-printing *{visibility:hidden!important}body.nafbase-printing .nafbase-print-target,body.nafbase-printing .nafbase-print-target *{visibility:visible!important}body.nafbase-printing .nafbase-print-target{display:block!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;break-inside:avoid!important}body.nafbase-printing .nafbase-print-target .parent-table-wrap{overflow:visible!important;border:0!important}body.nafbase-printing .nafbase-print-target .parent-table{min-width:0!important;width:100%!important;font-size:10px!important}body.nafbase-printing .nafbase-print-target .parent-table th,body.nafbase-printing .nafbase-print-target .parent-table td{padding:6px 5px!important}body.nafbase-printing .nafbase-print-target .parent-actions{display:none!important}.nafbase-print-document{padding:0!important}.nafbase-print-summary{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 </style>
+
+<style id="tp-klacify-css">
+
+.pp-mode #tpHeader,
+.pp-mode #tpShortcuts,
+.pp-mode #tpDrawer,
+.pp-mode #ppTopBar{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;pointer-events:none!important}
+.tp-mode #ppHeader,
+.tp-mode #ppShortcuts,
+.tp-mode #ppDrawer,
+.tp-mode #ppTopBar{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;pointer-events:none!important}
+/* only the first parent header/shortcuts row may show */
+.pp-mode #ppHeader ~ #ppHeader,
+.pp-mode #ppShortcuts ~ #ppShortcuts{display:none!important}
+
+
+/* ===== Parent Portal full chrome (all schools) ===== */
+.pp-mode #schoolSidebar,
+.pp-mode #schoolSidebar.pp-hide-legacy{display:none!important;visibility:hidden!important}
+.pp-mode.school-app{display:flex;flex-direction:column;min-height:100vh;background:#f3f6f4}
+.pp-mode.school-app.menu-open #schoolSidebar{display:none!important}
+.pp-mode .school-main{flex:1;width:100%;margin:0;padding:0 0 28px}
+.pp-mode .school-topbar{display:none!important}
+.pp-mode #schoolMenuToggle{display:none!important}
+.pp-mode #ppTopBar{display:none!important}
+.pp-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#0b0f0d;color:#fff;position:sticky;top:0;z-index:40}
+.pp-header-left,.pp-header-right{display:flex;align-items:center;gap:10px}
+.pp-hamburger{border:0;background:#1a2220;color:#fff;width:40px;height:40px;border-radius:10px;font-size:18px;cursor:pointer}
+.pp-brand{display:flex;align-items:center;gap:8px}
+.pp-brand strong{font-size:15px;font-weight:800;letter-spacing:.3px}
+.pp-logo{width:34px;height:34px;border-radius:50%}
+.pp-school-logo{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #f8d000;background:#fff}
+.pp-school-logo.fallback{display:flex;align-items:center;justify-content:center;font-weight:800;color:#0b6b38;background:#e8f6ee;border:2px solid #f8d000}
+.pp-shortcuts{display:flex;gap:6px;overflow:auto;padding:8px 10px;background:#fff;border-bottom:1px solid #e3e9e4;position:sticky;top:60px;z-index:35}
+.pp-short{border:0;background:transparent;min-width:76px;padding:8px 6px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#4d5c54;cursor:pointer}
+.pp-short span{font-size:18px}
+.pp-short small{font-size:11px;font-weight:700}
+.pp-short.on{background:#e8f6ee;color:#0b6b38}
+.pp-drawer{position:fixed;top:0;left:0;bottom:0;width:min(88vw,330px);background:#fff;z-index:60;transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 28px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.pp-mode.pp-drawer-open .pp-drawer{transform:translateX(0)}
+.pp-mode.pp-drawer-open #schoolMenuShade{display:block;opacity:1}
+.pp-drawer-head{position:relative;padding:16px 16px 14px;background:#0b0f0d;color:#fff}
+.pp-drawer-brandrow{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-right:28px}
+.pp-drawer-brandrow strong{display:block;font-size:15px}
+.pp-drawer-brandrow small{display:block;opacity:.9;font-size:12px}
+.pp-drawer-crest{width:42px;height:42px;border-radius:50%}
+.pp-drawer-close{position:absolute;top:12px;right:12px;border:0;background:#1a2220;color:#fff;width:32px;height:32px;border-radius:8px;cursor:pointer}
+.pp-drawer-meta strong{display:block;font-size:15px;margin-top:4px}
+.pp-drawer-meta small{display:block;opacity:.9;font-size:12px;margin-top:2px}
+.pp-drawer-nav{padding:10px;overflow:auto;flex:1}
+.pp-drawer-item{width:100%;border:0;background:#f7faf8;margin:0 0 8px;padding:12px;border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;font-weight:700;color:#123b27}
+.pp-drawer-item.on{background:#e8f6ee;color:#0b6b38;border:1px solid #cfe8d8}
+.pp-drawer-item.danger{color:#9b1c1c;background:#fff5f5}
+.pp-di{width:22px;text-align:center;flex:0 0 22px}
+.pp-collapse-head{position:relative}
+.pp-chev{margin-left:auto;transition:transform .2s ease;opacity:.7}
+.pp-collapse.open .pp-chev{transform:rotate(180deg)}
+.pp-collapse-body{display:none;padding:0 0 6px 12px}
+.pp-collapse.open .pp-collapse-body{display:block}
+.pp-collapse-body .pp-drawer-item{background:#f3f7f4;font-weight:600}
+.pp-drawer-foot{padding:12px;border-top:1px solid #e5ece7}
+.pp-school-chip{display:flex;align-items:center;gap:8px;background:#f4f8f5;border-radius:12px;padding:10px;margin-bottom:8px}
+.pp-school-chip strong,.pp-school-chip small{display:block}
+.pp-foot-logo{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.pp-drawer-nfb-foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #e5ece7;color:#0b6b38}
+.pp-dashboard{padding:12px 14px 24px;max-width:1100px;margin:0 auto}
+.pp-page-title{margin-bottom:12px}
+.pp-page-title h2{margin:0 0 4px;color:#0b6b38;font-size:1.2rem}
+.pp-page-title p{margin:0;color:#66726a;font-size:13px}
+.pp-page-title.slim{margin-bottom:8px}
+.pp-mode .parent-overview-layout{display:grid;gap:14px}
+.pp-mode .parent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.pp-mode .parent-stat-card{background:#fff;border:1px solid #e1e9e3;border-radius:14px;padding:14px;box-shadow:0 4px 14px rgba(0,40,20,.05)}
+.pp-mode .parent-child-card{width:100%;text-align:left}
+@media (min-width:900px){
+  .pp-mode .school-workspace{max-width:1100px;margin:0 auto}
+}
+
+
+.tp-class-chart-wrap{margin-bottom:14px}
+.tp-chart-card{background:#fff;border:1px solid #e1e9e3;border-radius:16px;padding:14px;box-shadow:0 6px 16px rgba(0,40,20,.05)}
+.tp-chart-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:12px}
+.tp-chart-head strong{color:#0b6b38}
+.tp-chart-head small{color:#66726a}
+.tp-bars{display:flex;align-items:flex-end;gap:10px;overflow-x:auto;min-height:200px;padding:8px 4px 0;border-bottom:1px solid #edf2ee}
+.tp-bar-col{display:flex;flex-direction:column;align-items:center;min-width:56px;flex:0 0 auto}
+.tp-bar-val{font-size:11px;font-weight:800;color:#24352c;margin-bottom:4px}
+.tp-bar{width:28px;border-radius:8px 8px 4px 4px;min-height:4px}
+.tp-bar-label{margin-top:8px;font-size:10px;color:#4d5c54;text-align:center;max-width:72px;line-height:1.2;word-break:break-word}
+.tp-chart-legend{display:flex;align-items:center;gap:6px;margin-top:10px}
+.tp-leg{width:12px;height:12px;border-radius:3px;display:inline-block}
+.tp-leg.g{background:#22c55e}.tp-leg.y{background:#eab308}.tp-leg.r{background:#ef4444}.tp-leg.b{background:#3b82f6}
+.tp-id-official{overflow:auto}
+.tp-id-official .nfb-idc{transform-origin:top center}
+@media (max-width:640px){.tp-id-official .nfb-idc{transform:scale(.62);margin-bottom:-120px}}
+
+.tp-mode #schoolSidebar,
+.tp-mode #schoolSidebar.tp-hide-legacy{display:none!important;visibility:hidden!important;width:0!important;left:-9999px!important}
+.tp-mode.school-app{display:flex;flex-direction:column;min-height:100vh;background:#f3f6f4}
+.tp-mode.school-app.menu-open #schoolSidebar{display:none!important;left:-9999px!important}
+.tp-mode .school-main{flex:1;width:100%;margin:0;padding:0 0 28px}
+.tp-mode .school-topbar{display:none!important}
+.tp-mode #schoolMenuToggle{display:none!important}
+.tp-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#0b0f0d;color:#fff;position:sticky;top:0;z-index:40}
+.tp-header-left,.tp-header-right{display:flex;align-items:center;gap:10px}
+.tp-hamburger{border:0;background:#1a2220;color:#fff;width:40px;height:40px;border-radius:10px;font-size:18px;cursor:pointer}
+.tp-brand{display:flex;align-items:center;gap:8px}
+.tp-brand strong{display:block;font-size:14px;line-height:1.1}
+
+.tp-brand-only{font-size:15px;font-weight:800;letter-spacing:.3px;color:#fff}
+.tp-brand small{display:none!important}
+.tp-school-logo{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #f8d000;background:#fff}
+.tp-school-logo.fallback{display:flex;align-items:center;justify-content:center;font-weight:800;color:#0b6b38;background:#e8f6ee;border:2px solid #f8d000}
+.tp-drawer-brandrow{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.tp-drawer-brandrow strong{font-size:16px;letter-spacing:.4px}
+.tp-drawer-nfb{width:36px;height:36px;border-radius:50%;flex:0 0 auto}
+.tp-drawer-name{font-size:16px;margin-top:6px}
+.tp-checkin{display:inline-block;margin-top:6px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.16);font-size:11px}
+.tp-foot-school-logo{width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;vertical-align:middle}
+.tp-school-chip{display:flex;align-items:center;gap:8px}
+.tp-drawer-nfb-foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #e5ece7;color:#0b6b38}
+.tp-foot-nfb{width:22px;height:22px;border-radius:50%}
+.tp-drawer-nfb-foot strong{font-size:13px;letter-spacing:.6px}
+
+.tp-brand small{display:block;font-size:11px;color:#b7c7be}
+.tp-logo{width:34px;height:34px;border-radius:50%}
+.tp-user-meta{text-align:right}
+.tp-user-meta strong{display:block;font-size:13px}
+.tp-user-meta small{display:block;font-size:11px;color:#b7c7be}
+.tp-avatar-btn{border:0;background:transparent;padding:0;cursor:pointer}
+.tp-avatar-btn img,.tp-avatar-btn span{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;object-fit:cover;background:#0b6b38;color:#fff;font-weight:800}
+.tp-shortcuts{display:flex;gap:6px;overflow:auto;padding:8px 10px;background:#fff;border-bottom:1px solid #e3e9e4;position:sticky;top:60px;z-index:35}
+.tp-short{border:0;background:transparent;min-width:72px;padding:8px 6px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#4d5c54;cursor:pointer}
+.tp-short span{font-size:18px}
+.tp-short small{font-size:11px;font-weight:700}
+.tp-short.on{background:#e8f6ee;color:#0b6b38}
+.tp-drawer{position:fixed;top:0;left:0;bottom:0;width:min(86vw,320px);background:#fff;z-index:60;transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 28px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.tp-mode.tp-drawer-open .tp-drawer{transform:translateX(0)}
+.tp-mode.tp-drawer-open #schoolMenuShade{display:block;opacity:1}
+.tp-drawer-profile{padding:0;background:#0b0f0d;color:#fff}
+.tp-drawer-idrow{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 10px}
+.tp-drawer-crest{width:56px;height:56px;border-radius:50%;flex:0 0 auto;background:#111 center/contain no-repeat}
+.tp-drawer-idmeta{min-width:0;flex:1}
+.tp-drawer-idmeta strong,.tp-drawer-name{display:block;font-size:15px;font-weight:800;letter-spacing:.2px;line-height:1.2}
+.tp-drawer-idmeta small{display:block;opacity:.92;font-size:12px;margin-top:3px;color:#d7e0da}
+.tp-drawer-email{opacity:.85!important;word-break:break-all}
+.tp-checkin{opacity:.95!important}
+.tp-drawer-wordmark{padding:4px 16px 14px;border-bottom:1px solid #1c2420}
+.tp-drawer-wordmark .nfb-word{font-size:22px;font-weight:900;letter-spacing:.5px;line-height:1}
+.tp-drawer-wordmark .nfb-naf{color:#fff}
+.tp-drawer-wordmark .nfb-base{color:#22c55e}
+.tp-drawer-profile strong{display:block}
+.tp-drawer-profile small{display:block;opacity:.9;font-size:12px}
+.tp-drawer-nav{padding:10px;overflow:auto;flex:1}
+.tp-drawer-item{width:100%;border:0;background:#f7faf8;margin:0 0 8px;padding:12px;border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;font-weight:700;color:#123b27}
+.tp-drawer-item.danger{color:#9b1c1c;background:#fff5f5}
+.tp-soon{margin-left:auto;background:#e8f6ee;color:#0b6b38;font-size:10px;padding:3px 8px;border-radius:999px;font-style:normal}
+.tp-drawer-foot{padding:12px;border-top:1px solid #e5ece7}
+.tp-school-chip{background:#f4f8f5;border-radius:12px;padding:10px;margin-bottom:8px}
+.tp-school-chip strong,.tp-school-chip small{display:block}
+.tp-home{padding:14px}
+.tp-welcome{position:relative;overflow:hidden;background:linear-gradient(135deg,#00391d,#0b6b38 55%,#128a4d);color:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 10px 24px rgba(0,40,20,.16);display:flex;align-items:stretch;justify-content:space-between;gap:12px;min-height:120px}
+.tp-welcome-text{position:relative;z-index:1;max-width:70%}
+.tp-welcome h2{margin:0 0 6px;font-size:1.35rem}
+.tp-welcome p{margin:0 0 10px;opacity:.95}
+.tp-welcome-meta{display:flex;flex-wrap:wrap;gap:8px}
+.tp-welcome-meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);padding:5px 10px;border-radius:999px;font-size:12px}
+.tp-welcome-art{position:absolute;right:0;bottom:0;top:0;width:42%;opacity:.35;background:
+  radial-gradient(circle at 70% 80%, rgba(248,208,0,.35), transparent 45%),
+  linear-gradient(180deg, transparent 20%, rgba(0,0,0,.12));
+  pointer-events:none}
+.tp-welcome-art:after{content:"🕌";position:absolute;right:12px;bottom:8px;font-size:64px;opacity:.55;filter:grayscale(.1)}
+.tp-home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tp-card{background:#fff;border:1px solid #e1e9e3;border-radius:16px;padding:14px;box-shadow:0 6px 18px rgba(0,40,20,.05)}
+.tp-card-head{margin-bottom:8px}
+.tp-card-btn,.tp-chip{border:0;border-radius:999px;padding:8px 12px;background:#0b6b38;color:#fff;font-weight:700;cursor:pointer}
+.tp-quick{display:flex;flex-wrap:wrap;gap:8px}
+.tp-chip{background:#e8f6ee;color:#0b6b38}
+.tp-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.tp-stat{background:#fff;border:1px solid #e1e9e3;border-radius:14px;padding:12px;text-align:center}
+.tp-stat strong{display:block;font-size:1.3rem;color:#0b6b38}
+.tp-stat span{font-size:12px;color:#66726a}
+.tp-announce-list{display:flex;flex-direction:column;gap:12px}
+.tp-announce-card{background:#fff;border:1px solid #e1e9e3;border-radius:14px;padding:14px;box-shadow:0 4px 14px rgba(0,40,20,.05)}
+.tp-announce-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:8px}
+.tp-announce-top strong{color:#0b6b38}
+.tp-announce-top small{color:#66726a}
+.tp-announce-card p{margin:0;color:#24352c;line-height:1.45;white-space:pre-wrap}
+.tp-clockin{margin-top:14px}
+.tp-clockin-btn{width:100%;border:0;border-radius:16px;padding:14px;background:linear-gradient(90deg,#e8f6ee,#f7fff9);color:#0b6b38;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;cursor:pointer;border:1px dashed #b7d7c4}
+.tp-cpanel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.tp-tile{border:1px solid #e1e9e3;background:#fff;border-radius:16px;padding:16px 12px;text-align:center;cursor:pointer;box-shadow:0 6px 16px rgba(0,40,20,.05)}
+.tp-tile-icon{width:48px;height:48px;margin:0 auto 8px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--tp-accent,#0b6b38) 14%, #fff);font-size:22px}
+.tp-tile strong{display:block;color:#123b27;font-size:13px}
+.tp-tile small{display:block;color:#66726a;font-size:11px;margin-top:4px}
+.tp-list{display:flex;flex-direction:column;gap:8px}
+.tp-list-row{background:#f7faf8;border:1px solid #e5ece7;border-radius:12px;padding:10px}
+.tp-list-row.compact{padding:8px 10px}
+.tp-list-row strong{display:block}
+.tp-list-row small{color:#66726a}
+.tp-list-row p{margin:6px 0 0;color:#334}
+.tp-resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tp-resource-cat{background:#fff;border:1px solid #e1e9e3;border-radius:14px;padding:12px}
+.tp-resource-cat strong{display:block;color:#0b6b38;margin-bottom:4px}
+.tp-ai-hero{margin:18px auto;max-width:560px;background:linear-gradient(180deg,#e8f6ee,#fff);border:1px solid #d7e8dd;border-radius:22px;padding:28px 18px;text-align:center;box-shadow:0 12px 28px rgba(0,40,20,.08)}
+.tp-ai-badge{display:inline-block;background:#0b6b38;color:#fff;font-weight:800;padding:6px 12px;border-radius:999px;margin-bottom:12px}
+.tp-ai-btn{margin-top:12px;border:0;background:#f8d000;color:#00391d;font-weight:800;padding:12px 18px;border-radius:12px}
+.tp-id-card{max-width:420px;margin:0 auto;border:2px solid #0b6b38;border-radius:18px;overflow:hidden;background:#fff}
+.tp-id-top{display:flex;gap:10px;align-items:center;padding:12px;background:#f4f8f5}
+.tp-id-logo{width:42px;height:42px;border-radius:50%}
+.tp-id-badge{display:inline-block;margin:0 12px 8px;background:#0b6b38;color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px}
+.tp-id-body{display:flex;gap:12px;padding:0 12px 14px;align-items:center}
+.tp-id-photo{width:96px;height:112px;object-fit:cover;border-radius:12px;border:2px solid #cfe0d5;background:#eaf4ee}
+.tp-id-photo.fallback{display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#0b6b38}
+.tp-id-meta{flex:1;display:flex;flex-direction:column;gap:6px}
+.tp-id-meta small{display:block;color:#66726a;font-size:11px}
+.tp-id-meta strong{display:block;color:#123b27}
+.tp-id-foot{text-align:center;font-size:11px;color:#66726a;padding:0 12px 12px}
+@media (min-width:900px){
+  .tp-mode .school-workspace{max-width:1100px;margin:0 auto;padding:0 16px}
+}
+
+/* Parent portal modern chrome — all schools */
+.pp-mode .school-side-head.pp-side-head{background:#0b0f0d;color:#fff;padding:14px 14px 10px;display:flex;gap:10px;align-items:flex-start}
+.pp-mode .school-side-head .logo-mark{width:52px;height:52px;border-radius:50%;flex:0 0 auto}
+.pp-mode .school-side-user strong{color:#fff}
+.pp-mode .school-side-user small,.pp-mode .school-side-user .clocked{color:#d7e0da}
+.pp-mode .pp-wordmark{background:#0b0f0d;padding:0 16px 14px;border-bottom:1px solid #1c2420;font-size:22px;font-weight:900;letter-spacing:.5px}
+.pp-mode .pp-wordmark .nfb-naf{color:#fff}
+.pp-mode .pp-wordmark .nfb-base{color:#22c55e}
+.pp-mode .school-side-brand{background:#0b0f0d;padding:0}
+.pp-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#0b0f0d;color:#fff;position:sticky;top:0;z-index:25}
+.pp-topbar-left{display:flex;align-items:center;gap:8px}
+.pp-topbar-left strong{font-size:14px;font-weight:800}
+.pp-top-logo{width:32px;height:32px;border-radius:50%}
+.pp-school-logo{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #f8d000;background:#fff}
+.pp-school-logo.fallback{display:flex;align-items:center;justify-content:center;font-weight:800;color:#0b6b38;background:#e8f6ee}
+.pp-mode .school-topbar{border-bottom:1px solid #e5ece7}
+.pp-welcome{margin-bottom:4px}
+.pp-mode .parent-page-top{background:linear-gradient(180deg,#f3faf5,#f7f9f7);border:1px solid #e1e9e3;border-radius:16px;padding:14px 16px}
+.pp-mode .parent-stat-card{border-radius:14px;box-shadow:0 4px 14px rgba(0,40,20,.05)}
+.pp-mode .parent-child-card,.pp-mode .parent-notice{border-radius:14px}
+
+</style>
+
 </head>
 <body>
 
@@ -1379,13 +1624,39 @@ const ROLE_TITLES = { head: "Teacher", principal: "Teacher", vice_principal: "Te
    ===================================================================== */
 const TEACHER_ROLES = ["teacher", "form_master", "head", "principal", "vice_principal", "accountant", "librarian"];
 const TEACHER_ITEMS = [
-  { id: "t-overview", label: "Overview" }, { id: "t-classes", label: "Classes & Subjects" }, { id: "t-marks", label: "Marks" },
-  { id: "t-results", label: "My Results" }, { id: "t-reports", label: "Reports", fm: true },
+  { id: "t-overview", label: "Home" },
+  { id: "t-events", label: "Events" },
+  { id: "t-resources", label: "Resources" },
+  { id: "t-messages", label: "Messages" },
+  { id: "t-notifications", label: "Notifications" },
+  { id: "t-profile", label: "My Profile" },
+  { id: "t-cpanel", label: "cPanel" },
+  { id: "t-ai", label: "NAFBASE AI" },
+  { id: "t-school-portal", label: "School Portal" },
+  { id: "t-classes", label: "Classes & Subjects" },
+  { id: "t-marks", label: "Marks" },
+  { id: "t-results", label: "My Results" },
+  { id: "t-reports", label: "Reports", fm: true },
   { id: "t-attendance", label: "My Attendance" },
   { id: "t-student-attendance", label: "Student Attendance", fm: true },
-  { id: "t-messages", label: "Messages" }, { id: "t-profile", label: "My Profile" }, { id: "t-bank", label: "My Bank Details" }, { id: "t-logout", label: "Logout", logout: true }
+  { id: "t-students", label: "Student List" },
+  { id: "t-classes-list", label: "Classes List" },
+  { id: "t-subjects-list", label: "Subjects List" },
+  { id: "t-bank", label: "My Bank Details" },
+  { id: "t-id-card", label: "School ID Card" },
+  { id: "t-stats", label: "Personal Statistics" },
+  { id: "t-att-summary", label: "Attendance Summary" },
+  { id: "t-class-summary", label: "Assigned Classes Summary" },
+  { id: "t-subject-summary", label: "Assigned Subjects Summary" },
+  { id: "t-logout", label: "Logout", logout: true }
 ];
-Object.assign(SCHOOL_ICONS, { "t-overview": "🏠", "t-classes": "🏫", "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-student-attendance": "📋", "t-messages": "✉", "t-profile": "👤", "t-bank": "🏦", "t-logout": "⏻" });
+Object.assign(SCHOOL_ICONS, {
+  "t-overview": "🏠", "t-events": "📅", "t-resources": "📚", "t-messages": "✉", "t-notifications": "🔔",
+  "t-profile": "👤", "t-cpanel": "▣", "t-ai": "✨", "t-school-portal": "🏛", "t-classes": "🏫",
+  "t-marks": "💯", "t-results": "📊", "t-reports": "📄", "t-attendance": "✅", "t-student-attendance": "📋",
+  "t-students": "👥", "t-classes-list": "📋", "t-subjects-list": "📖", "t-bank": "🏦", "t-id-card": "🪪",
+  "t-stats": "📈", "t-att-summary": "✔", "t-class-summary": "🏫", "t-subject-summary": "📙", "t-logout": "⏻"
+});
 const isTeacherSession = () => !!(schoolSession && schoolSession.access && (schoolSession.access.role === "teacher" || TEACHER_ROLES.includes(schoolSession.access.role)));
 const T = {
   sid: () => schoolSession.school.id, auth: () => auth.currentUser.uid, code: () => schoolSession.access.uid,
@@ -1506,28 +1777,673 @@ function tGradeFromRules(percent, rules) {
 }
 async function teacherRender(id) {
   const host = $("schoolWorkspace");
-  const map = { "t-overview": tOverview, "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports, "t-attendance": tAttendance, "t-student-attendance": tStudentAttendance, "t-messages": tMessages, "t-profile": tProfile, "t-bank": tBank };
+  nfbTeacherSyncChrome(id);
+  const map = {
+    "t-overview": tOverview, "t-events": tEvents, "t-resources": tResourcesHub, "t-notifications": tNotifications,
+    "t-messages": tMessages, "t-profile": tProfile, "t-cpanel": tCpanel, "t-ai": tNafbaseAI, "t-school-portal": tSchoolPortalHub,
+    "t-classes": tClasses, "t-marks": tMarks, "t-results": tResults, "t-reports": tReports,
+    "t-attendance": tAttendance, "t-student-attendance": tStudentAttendance, "t-students": tStudentsList,
+    "t-classes-list": tClassesListAll, "t-subjects-list": tSubjectsListAll, "t-bank": tBank, "t-id-card": tTeacherIdCard,
+    "t-stats": tPersonalStats, "t-att-summary": tAttendanceSummary, "t-class-summary": tAssignedClassesSummary,
+    "t-subject-summary": tAssignedSubjectsSummary
+  };
   try { await (map[id] || tOverview)(host); }
   catch (error) { host.replaceChildren(tNote("Could not load this page: " + explain(error), true)); }
 }
 
-/* ---- Overview ---- */
-async function tOverview(host) {
-  const a = schoolSession.access, me = await tLoadMe(), ac = await tAcademic();
-  let students = 0, marks = 0, registers = 0;
-  try { for (const c of me.assignments) students += (await tStudents(c.classId, c)).length; } catch (e) { /* 0 */ }
-  try { for (const n of ["caMarks", "examMarks"]) marks += (await getCountFromServer(query(T.col(n), where("createdBy", "==", T.auth())))).data().count; } catch (e) { /* 0 */ }
-  try { registers = new Set(tRows(await getDocs(query(T.col("studentAttendance"), where("createdBy", "==", T.auth())))).map(r => r.date + "|" + r.classId)).size; } catch (e) { /* 0 */ }
-  const subjects = new Set(me.assignments.flatMap(c => c.subjectIds || [])).size;
-  host.replaceChildren(
-    el("div", { class: "school-welcome" }, el("h2", { text: "Welcome, " + (a.fullName || a.uid) }),
-      el("p", { text: (ROLE_TITLES[a.role] || "Staff") + " · " + a.uid }),
-      el("p", { class: "school-muted", text: "Current academic session: " + (ac.sessionName || "Not set") + (ac.termName ? " · " + ac.termName : "") })),
-    el("div", { class: "school-stat-grid" }, tStat("My classes", me.assignments.length), tStat("My subjects", T.isFM() && !subjects ? "—" : subjects), tStat("My students", students), tStat("Marks I entered", marks), tStat("Registers I took", registers)),
-    tPanel("What you can do", null, el("p", { class: "school-muted", style: "line-height:1.6", text: "Use Marks to enter CA and exam scores for your subjects, Attendance to take the daily register, My Results to see how your classes performed" + (T.isFM() ? ", and Reports for the full report of your form class." : ".") + " You only see your own classes and your own records." })));
+
+/* ---- Klacify-style Teacher Portal chrome & hubs ---- */
+function nfbTeacherApplyShell() {
+  const portal = $("schoolPortal");
+  if (!portal || !isTeacherSession()) return;
+  portal.classList.add("tp-mode");
+  portal.classList.remove("menu-open", "pp-mode", "pp-drawer-open");
+  // Remove Parent chrome so headers never stack
+  ["#ppHeader", "#ppShortcuts", "#ppDrawer", "#ppTopBar"].forEach(sel => {
+    portal.querySelectorAll(sel).forEach(n => n.remove());
+  });
+  const extraH = portal.querySelectorAll("#tpHeader");
+  extraH.forEach((n, i) => { if (i > 0) n.remove(); });
+  const extraS = portal.querySelectorAll("#tpShortcuts");
+  extraS.forEach((n, i) => { if (i > 0) n.remove(); });
+  const a = schoolSession.access || {};
+  const school = schoolSession.school || {};
+  const user = schoolSession.user || {};
+  const name = sessionStorage.getItem("nfbSchoolDisplayName") || a.fullName || a.displayName || user.displayName || "Teacher";
+  const code = a.uid || "—";
+  const email = (
+    a.email || a.authEmail || a.loginEmail ||
+    user.email ||
+    (typeof auth !== "undefined" && auth.currentUser && auth.currentUser.email) ||
+    sessionStorage.getItem("nfbSchoolEmail") ||
+    sessionStorage.getItem("nfbLoginEmail") ||
+    ""
+  ).trim() || "—";
+  const photo = a.photoDataUrl || a.photo || "";
+  const schoolLogo = (typeof schoolLogoSrc === "function" ? schoolLogoSrc(school) : "") || school.logoDataUrl || school.logo || school.logoUrl || school.brandLogo || "";
+  // Check-in time (session clock)
+  let checkIn = "";
+  try {
+    const elClock = $("schoolClockedIn");
+    if (elClock && elClock.textContent) checkIn = String(elClock.textContent).replace(/^Clocked-in\s*[·•-]?\s*/i, "").trim();
+  } catch (e) {}
+  if (!checkIn) {
+    const now = new Date();
+    checkIn = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // Force-hide legacy sidebar
+  const side = portal.querySelector("#schoolSidebar");
+  if (side) {
+    side.classList.add("tp-hide-legacy");
+    side.style.display = "none";
+    const nav = side.querySelector("#schoolNav");
+    if (nav) nav.replaceChildren();
+  }
+
+  // ===== Sticky public header =====
+  let header = portal.querySelector("#tpHeader");
+  if (!header) {
+    header = document.createElement("header");
+    header.id = "tpHeader";
+    header.className = "tp-header";
+    portal.insertBefore(header, portal.firstChild);
+  }
+  header.innerHTML = "";
+  const left = el("div", { class: "tp-header-left" });
+  left.append(
+    el("button", { type: "button", class: "tp-hamburger", "aria-label": "Open menu", text: "☰",
+      onclick: () => { portal.classList.remove("menu-open"); portal.classList.toggle("tp-drawer-open"); } }),
+    el("div", { class: "tp-brand" },
+      el("span", { class: "logo-mark tp-logo", role: "img", "aria-label": "NAFBASE" }),
+      el("strong", { class: "tp-brand-only", text: "NAFBASE ABJ" })
+    )
+  );
+  const right = el("div", { class: "tp-header-right" });
+  // School logo on the right (each school sees its own)
+  if (schoolLogo) {
+    right.append(el("img", {
+      class: "tp-school-logo",
+      src: schoolLogo,
+      alt: school.name || "School logo",
+      title: school.name || "School"
+    }));
+  } else {
+    right.append(el("div", {
+      class: "tp-school-logo fallback",
+      text: String(school.name || "S").slice(0, 1).toUpperCase(),
+      title: school.name || "School"
+    }));
+  }
+  header.append(left, right);
+
+  // ===== Sticky horizontal shortcuts (stay while navigating) =====
+  let shortcuts = portal.querySelector("#tpShortcuts");
+  if (!shortcuts) {
+    shortcuts = document.createElement("nav");
+    shortcuts.id = "tpShortcuts";
+    shortcuts.className = "tp-shortcuts";
+    header.insertAdjacentElement("afterend", shortcuts);
+  }
+  const shortItems = [
+    ["t-overview", "Home", "🏠"],
+    ["t-events", "Events", "📅"],
+    ["t-resources", "Resources", "📚"],
+    ["t-messages", "Messages", "✉"],
+    ["t-notifications", "Notifications", "🔔"],
+    ["t-profile", "My Profile", "👤"]
+  ];
+  shortcuts.replaceChildren(...shortItems.map(([id, label, icon]) =>
+    el("button", { type: "button", class: "tp-short", "data-tp": id, onclick: () => openSchoolWorkspace(id, true) },
+      el("span", { text: icon }), el("small", { text: label }))
+  ));
+
+  // ===== Drawer =====
+  let drawer = portal.querySelector("#tpDrawer");
+  if (!drawer) {
+    drawer = document.createElement("aside");
+    drawer.id = "tpDrawer";
+    drawer.className = "tp-drawer";
+    portal.appendChild(drawer);
+  }
+  const shade = portal.querySelector("#schoolMenuShade");
+  if (shade) {
+    shade.onclick = () => {
+      portal.classList.remove("tp-drawer-open");
+      portal.classList.remove("menu-open");
+    };
+  }
+
+  drawer.replaceChildren(
+    // Top identity bar — matches classic NAFBASE staff header
+    el("div", { class: "tp-drawer-profile" },
+      el("div", { class: "tp-drawer-idrow" },
+        el("span", { class: "logo-mark tp-drawer-crest", role: "img", "aria-label": "NAFBASE" }),
+        el("div", { class: "tp-drawer-idmeta" },
+          el("strong", { class: "tp-drawer-name", text: String(name).toUpperCase() }),
+          el("small", { text: "Teacher · " + code }),
+          el("small", { class: "tp-checkin", text: "Clocked-in · " + checkIn }),
+          email && email !== "—" ? el("small", { class: "tp-drawer-email", text: email }) : null
+        )
+      ),
+      el("div", { class: "tp-drawer-wordmark" },
+        el("span", { class: "nfb-word" }, 
+          // NAF white + BASE green via nested spans when possible
+          el("span", { class: "nfb-naf", text: "NAF" }),
+          el("span", { class: "nfb-base", text: "BASE" })
+        )
+      )
+    ),
+    el("nav", { class: "tp-drawer-nav" },
+      ...[
+        ["t-cpanel", "cPanel", "▣"],
+        ["t-ai", "NAFBASE AI", "✨", true],
+        ["t-school-portal", "School Portal", "🏛"],
+        ["t-resources", "Resources", "📚"]
+      ].map(([id, label, icon, soon]) =>
+        el("button", { type: "button", class: "tp-drawer-item",
+          onclick: () => { portal.classList.remove("tp-drawer-open"); openSchoolWorkspace(id, true); } },
+          el("span", { text: icon }), el("span", { text: label }),
+          soon ? el("em", { class: "tp-soon", text: "Coming Soon" }) : null)
+      )
+    ),
+    el("div", { class: "tp-drawer-foot" },
+      el("div", { class: "tp-school-chip" },
+        schoolLogo
+          ? el("img", { class: "tp-foot-school-logo", src: schoolLogo, alt: "" })
+          : null,
+        el("div", null,
+          el("strong", { text: school.name || "School" }),
+          el("small", { text: "School ID: " + (school.id || "—") })
+        )
+      ),
+      el("button", { type: "button", class: "tp-drawer-item", onclick: () => $("schoolSwitchAccountBtn")?.click() },
+        el("span", { text: "⇄" }), el("span", { text: "Switch Account / School" })),
+      el("button", { type: "button", class: "tp-drawer-item danger", onclick: () => $("schoolLogoutBtn")?.click() },
+        el("span", { text: "⏻" }), el("span", { text: "Logout" })),
+      el("div", { class: "tp-drawer-nfb-foot" },
+        el("span", { class: "logo-mark tp-foot-nfb", role: "img", "aria-label": "NAFBASE" }),
+        el("strong", { text: "NAFBASE" })
+      )
+    )
+  );
+
+  const legacyToggle = $("schoolMenuToggle");
+  if (legacyToggle) {
+    legacyToggle.onclick = (e) => {
+      e.preventDefault();
+      portal.classList.remove("menu-open");
+      portal.classList.toggle("tp-drawer-open");
+    };
+  }
 }
 
-/* ---- Classes & Subjects ---- */
+function nfbTeacherSyncChrome(activeId) {
+  if (!isTeacherSession()) return;
+  nfbTeacherApplyShell();
+  const portal = $("schoolPortal");
+  portal?.querySelectorAll(".tp-short").forEach(b => b.classList.toggle("on", b.getAttribute("data-tp") === activeId));
+  const titles = {
+    "t-overview": ["Home", "Teacher Dashboard"],
+    "t-events": ["Events", "School events & calendar"],
+    "t-resources": ["Resources", "Teaching & academic materials"],
+    "t-messages": ["Messages", "Staff messaging"],
+    "t-notifications": ["Notifications", "Updates for you"],
+    "t-profile": ["My Profile", "Your account"],
+    "t-cpanel": ["cPanel", "Teacher Control Panel"],
+    "t-ai": ["NAFBASE AI", "Coming soon"],
+    "t-school-portal": ["School Portal", "Academic workspace"],
+    "t-marks": ["Marks", "CA & examination entry"],
+    "t-attendance": ["My Attendance", "Clock-in & records"],
+    "t-id-card": ["School ID Card", "Your official ID"]
+  };
+  const t = titles[activeId] || [document.getElementById("schoolTopTitle")?.textContent || "Teacher", schoolSession.school?.name || ""];
+  const topTitle = $("schoolTopTitle");
+  const topSub = $("schoolTopSub");
+  if (topTitle) topTitle.textContent = t[0];
+  if (topSub) topSub.textContent = t[1];
+}
+
+function tpTile(icon, title, sub, onClick, color) {
+  return el("button", { type: "button", class: "tp-tile", style: color ? ("--tp-accent:" + color) : "", onclick: onClick },
+    el("span", { class: "tp-tile-icon", text: icon }),
+    el("strong", { text: title }),
+    sub ? el("small", { text: sub }) : null
+  );
+}
+function tpCard(title, body, actionLabel, onClick) {
+  const card = el("div", { class: "tp-card" });
+  card.append(el("div", { class: "tp-card-head" }, el("strong", { text: title })));
+  card.append(typeof body === "string" ? el("p", { text: body }) : body);
+  if (actionLabel && onClick) card.append(el("button", { type: "button", class: "tp-card-btn", text: actionLabel, onclick: onClick }));
+  return card;
+}
+
+async function tEvents(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading events..." }));
+  let rows = [];
+  try {
+    const names = ["academicCalendar", "notices", "noticeBoard"];
+    for (const n of names) {
+      try {
+        const snap = await getDocs(T.col(n));
+        tRows(snap).filter(r => !r.deleted).forEach(r => rows.push({ ...r, _src: n }));
+      } catch (e) { /* skip */ }
+    }
+  } catch (e) { /* empty */ }
+  rows.sort((a, b) => String(b.date || b.startDate || b.updatedAt || "").localeCompare(String(a.date || a.startDate || a.updatedAt || "")));
+  const list = rows.slice(0, 40).map(r => el("div", { class: "tp-list-row" },
+    el("strong", { text: r.title || r.name || r.eventTitle || "Event" }),
+    el("small", { text: [r.date || r.startDate || "", r.term || r.session || "", r._src].filter(Boolean).join(" · ") }),
+    r.body || r.description || r.message ? el("p", { text: String(r.body || r.description || r.message).slice(0, 220) }) : null
+  ));
+  host.replaceChildren(tPanel("Events & Academic Calendar", "Published school events and calendar items",
+    list.length ? el("div", { class: "tp-list" }, ...list) : el("div", { class: "school-empty", text: "No events have been published yet." })
+  ));
+}
+
+async function tResourcesHub(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading resources..." }));
+  const cats = [
+    ["Teaching Materials", "materials"], ["Lesson Notes", "notes"], ["Lesson Plans", "plans"],
+    ["Schemes of Work", "schemes"], ["Curriculum", "curriculum"], ["Syllabus", "syllabus"],
+    ["Academic Calendar", "calendar"], ["Examination Guidelines", "exam"], ["School Policies", "policy"],
+    ["Official Documents", "docs"], ["Important Announcements", "announce"]
+  ];
+  let materials = [];
+  try { materials = tRows(await getDocs(T.col("learningMaterials"))).filter(r => !r.deleted && r.active !== false); } catch (e) { materials = []; }
+  let notices = [];
+  try { notices = tRows(await getDocs(T.col("notices"))).filter(r => !r.deleted); } catch (e) { notices = []; }
+  const grid = el("div", { class: "tp-resource-grid" });
+  cats.forEach(([label, key]) => {
+    const matched = materials.filter(m => String(m.category || m.type || m.kind || "").toLowerCase().includes(key)
+      || String(m.title || "").toLowerCase().includes(key));
+    const nMatch = key === "announce" || key === "calendar" ? notices.slice(0, 5) : [];
+    const count = matched.length || nMatch.length;
+    grid.append(el("div", { class: "tp-resource-cat" },
+      el("strong", { text: label }),
+      el("small", { text: count ? (count + " item(s)") : "No published items yet" }),
+      ...(matched.slice(0, 6).map(m => el("div", { class: "tp-list-row compact" },
+        el("strong", { text: m.title || m.name || "Resource" }),
+        el("small", { text: [m.subject, m.className, m.type].filter(Boolean).join(" · ") })
+      ))),
+      ...(nMatch.slice(0, 3).map(n => el("div", { class: "tp-list-row compact" },
+        el("strong", { text: n.title || "Notice" }),
+        el("small", { text: n.date || "" })
+      )))
+    ));
+  });
+  host.replaceChildren(tPanel("Resources", "Teaching & academic materials for your school", grid));
+}
+
+async function tNotifications(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading notifications..." }));
+  const rows = [];
+  for (const n of ["staffMessages", "notices", "noticeBoard"]) {
+    try {
+      tRows(await getDocs(T.col(n))).filter(r => !r.deleted).forEach(r => rows.push({ ...r, _src: n }));
+    } catch (e) { /* skip */ }
+  }
+  rows.sort((a, b) => (b.createdAt?.seconds || b.updatedAt || 0) - (a.createdAt?.seconds || a.updatedAt || 0));
+  const list = rows.slice(0, 30).map(r => el("div", { class: "tp-list-row" },
+    el("strong", { text: r.title || r.subject || "Update" }),
+    el("small", { text: [r._src, r.date || ""].filter(Boolean).join(" · ") }),
+    el("p", { text: String(r.message || r.body || r.content || "").slice(0, 240) || "—" })
+  ));
+  host.replaceChildren(tPanel("Notifications", "Messages and school updates",
+    list.length ? el("div", { class: "tp-list" }, ...list) : el("div", { class: "school-empty", text: "No notifications yet." })
+  ));
+}
+
+async function tCpanel(host) {
+  const me = await tLoadMe().catch(() => ({ assignments: [] }));
+  const asg = me.assignments || [];
+  const hasClasses = asg.some(c => c.classId || c.className || c.name);
+  const hasSubjects = asg.some(c => c.subjectName || c.subject || c.subjectId);
+  const grid = el("div", { class: "tp-cpanel-grid" });
+  // Only show tiles the signed-in teacher can use
+  const items = [
+    ["✅", "My Attendance", "Clock-in and attendance history", "t-attendance", "#0b6b38", true],
+    ["👤", "My Profile", "Name, contact and photo", "t-profile", "#128a4d", true],
+    ["🏦", "My Bank Details", "Salary account details", "t-bank", "#0a5c32", true],
+    ["🪪", "School ID Card", "Your official staff ID", "t-id-card", "#c9a227", true],
+    ["📈", "Personal Statistics", "Your activity summary", "t-stats", "#1a73e8", true],
+    ["✔", "Attendance Summary", "Attendance overview", "t-att-summary", "#08704f", true],
+    ["🏫", "Assigned Classes Summary", "Classes assigned to you", "t-class-summary", "#006030", hasClasses],
+    ["📙", "Assigned Subjects Summary", "Subjects assigned to you", "t-subject-summary", "#3d5a80", hasSubjects]
+  ].filter(x => x[5]);
+  if (!items.length) {
+    host.replaceChildren(tPanel("cPanel", "Teacher Control Panel",
+      el("div", { class: "school-empty", text: "No control-panel tools are available on this account yet." })));
+    return;
+  }
+  items.forEach(([icon, title, sub, id, color]) => grid.append(tpTile(icon, title, sub, () => openSchoolWorkspace(id, true), color)));
+  host.replaceChildren(tPanel("cPanel", "Teacher Control Panel — only tools available to your account", grid));
+}
+
+async function tSchoolPortalHub(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading School Portal..." }));
+  const me = await tLoadMe().catch(() => ({ assignments: [] }));
+  const asg = me.assignments || [];
+  const hasClasses = asg.some(c => c.classId || c.className || c.name);
+  const isFM = T.isFM() || /form\s*master/i.test(String(schoolSession.access?.rank || ""));
+
+  // Class statistics for the teacher
+  let totalStudents = 0;
+  const classStats = [];
+  const seen = new Set();
+  for (const c of asg) {
+    const key = String(c.classId || c.className || c.name || "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    let count = 0;
+    try { count = (await tStudents(c.classId, c)).length; } catch (e) { count = 0; }
+    totalStudents += count;
+    classStats.push({
+      name: c.className || c.name || c.classId || "Class",
+      arm: c.arm || c.sectionName || "",
+      subject: c.subjectName || c.subject || "",
+      students: count
+    });
+  }
+
+  const statsBox = el("div", { class: "tp-stat-grid", style: "margin-bottom:14px" },
+    el("div", { class: "tp-stat" }, el("strong", { text: String(classStats.length) }), el("span", { text: "Assigned classes" })),
+    el("div", { class: "tp-stat" }, el("strong", { text: String(totalStudents) }), el("span", { text: "Students in your classes" })),
+    el("div", { class: "tp-stat" }, el("strong", { text: String(new Set(asg.map(c => c.subjectName || c.subject || c.subjectId || "").filter(Boolean)).size) }), el("span", { text: "Subjects" }))
+  );
+
+  const detail = classStats.length
+    ? el("div", { class: "tp-list", style: "margin-bottom:14px" },
+        ...classStats.map(c => el("div", { class: "tp-list-row" },
+          el("strong", { text: c.name + (c.arm ? " · " + c.arm : "") }),
+          el("small", { text: [c.subject, c.students + " student(s)"].filter(Boolean).join(" · ") })
+        ))
+      )
+    : el("div", { class: "school-empty", style: "margin-bottom:14px", text: "No class assignments on this account yet." });
+
+  const grid = el("div", { class: "tp-cpanel-grid" });
+  const items = [
+    ["🏫", "Classes & Subjects", "Your assignments", "t-classes", "#0b6b38", hasClasses],
+    ["💯", "Marks", "CA & exam entry", "t-marks", "#1a73e8", hasClasses],
+    ["📊", "My Results (Form Master)", "Class results workspace", "t-results", "#7b2cbf", isFM],
+    ["📄", "Reports", "Form Master reports", "t-reports", "#d97706", isFM],
+    ["📋", "Student Attendance", "Class attendance", "t-student-attendance", "#0b6b38", isFM],
+    ["👥", "Student List", "Students in your classes", "t-students", "#0a5c32", hasClasses],
+    ["📋", "Classes List", "School classes", "t-classes-list", "#128a4d", true],
+    ["📖", "Subjects List", "School subjects", "t-subjects-list", "#c9a227", true]
+  ].filter(x => x[5]);
+
+  items.forEach(([icon, title, sub, id, color]) => grid.append(tpTile(icon, title, sub, () => openSchoolWorkspace(id, true), color)));
+
+  const root = el("div", null,
+    tPanel("Class Statistics", "Live counts from your assigned classes", statsBox, detail),
+    tPanel("School Portal", "Only sections available for your role and assignments",
+      items.length ? grid : el("div", { class: "school-empty", text: "No academic tools are assigned to this teacher account yet." })
+    )
+  );
+  host.replaceChildren(root);
+}
+
+async function tNafbaseAI(host) {
+  host.replaceChildren(el("div", { class: "tp-ai-hero" },
+    el("div", { class: "tp-ai-badge", text: "NAFBASE AI" }),
+    el("h2", { text: "Your intelligent teaching assistant is currently under development." }),
+    el("p", { text: "This workspace will help with lesson support, planning tips and classroom productivity — without replacing your professional judgment." }),
+    el("button", { type: "button", class: "tp-ai-btn", text: "Coming Soon!", disabled: true })
+  ));
+}
+
+async function tTeacherIdCard(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading official school ID card..." }));
+  const a = schoolSession.access || {};
+  const school = { ...(schoolSession.school || {}) };
+  // Live school doc for exact logo/address used on official cards
+  try {
+    const snap = await getDoc(doc(db, "schools", T.sid()));
+    if (snap.exists()) Object.assign(school, snap.data(), { id: T.sid(), name: snap.data().name || school.name });
+  } catch (e) { /* use session school */ }
+  let me = {};
+  try { me = await tLoadMe(); } catch (e) { me = {}; }
+  // Only the signed-in teacher
+  const teacher = {
+    fullName: me.fullName || a.fullName || a.displayName || "Teacher",
+    uid: a.uid || me.uid || T.code() || "—",
+    rank: a.rank || me.rank || ROLE_TITLES[a.role] || "Teacher",
+    roleLabel: a.rank || ROLE_TITLES[a.role] || "Teacher",
+    photoDataUrl: me.photoDataUrl || me.photo || a.photoDataUrl || a.photo || "",
+    photo: me.photoDataUrl || me.photo || a.photoDataUrl || a.photo || ""
+  };
+  // Prefer existing teacher QR credential if present (same as official admin cards)
+  let qrDataUrl = "";
+  try {
+    const credId = String(teacher.uid || T.code() || "").trim();
+    if (credId) {
+      const credSnap = await getDoc(doc(db, "schools", T.sid(), "attendanceCredentials", "teacher_" + credId));
+      let payload = credSnap.exists() ? (credSnap.data().payload || "") : "";
+      if (!payload) {
+        const alt = await getDoc(doc(db, "schools", T.sid(), "teacherQrCredentials", credId)).catch(() => null);
+        if (alt && alt.exists()) payload = alt.data().payload || alt.data().token || "";
+      }
+      if (payload && typeof nkMakeQrDataUrl === "function") {
+        qrDataUrl = await nkMakeQrDataUrl(payload, 220);
+      }
+    }
+  } catch (e) { qrDataUrl = ""; }
+
+  if (typeof nkBuildTeacherIdCard !== "function") {
+    host.replaceChildren(tNote("Official ID card builder is unavailable.", true));
+    return;
+  }
+  const built = nkBuildTeacherIdCard(teacher, school, qrDataUrl || null);
+  const pair = typeof nkIdcPairNode === "function" ? nkIdcPairNode(built.front, built.back) : el("div", null, built.front, built.back);
+  const wrap = el("div", { class: "tp-id-official" },
+    el("p", { class: "nk-note", text: "Official school ID card for " + teacher.fullName + " only. Other teachers' cards are not accessible here." }),
+    pair,
+    el("div", { class: "nk-bar", style: "margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" },
+      el("button", { type: "button", class: "school-btn secondary", text: "Print ID Card",
+        onclick: () => {
+          if (typeof nkIdcPrintNodes === "function") nkIdcPrintNodes([pair], "Teacher ID Card · " + teacher.fullName);
+          else window.print();
+        } })
+    )
+  );
+  host.replaceChildren(tPanel("School ID Card", school.name || "Official staff identity", wrap));
+}
+
+async function tPersonalStats(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading statistics..." }));
+  const me = await tLoadMe();
+  let students = 0, marks = 0, att = 0;
+  try { for (const c of me.assignments || []) students += (await tStudents(c.classId, c)).length; } catch (e) {}
+  try { for (const n of ["caMarks", "examMarks"]) marks += (await getCountFromServer(query(T.col(n), where("createdBy", "==", T.auth())))).data().count; } catch (e) {}
+  try { att = (await getCountFromServer(query(T.col("teacherAttendance"), where("teacherUid", "==", T.auth())))).data().count; } catch (e) {
+    try { att = tRows(await getDocs(query(T.col("teacherAttendance"), where("teacherCode", "==", T.code())))).filter(r => !r.deleted).length; } catch (e2) {}
+  }
+  host.replaceChildren(tPanel("Personal Statistics", "Based on your live school records",
+    el("div", { class: "tp-stat-grid" },
+      el("div", { class: "tp-stat" }, el("strong", { text: String((me.assignments || []).length) }), el("span", { text: "Assignments" })),
+      el("div", { class: "tp-stat" }, el("strong", { text: String(students) }), el("span", { text: "Students in assigned classes" })),
+      el("div", { class: "tp-stat" }, el("strong", { text: String(marks) }), el("span", { text: "Mark records you entered" })),
+      el("div", { class: "tp-stat" }, el("strong", { text: String(att) }), el("span", { text: "Attendance check-ins" }))
+    )
+  ));
+}
+
+async function tAttendanceSummary(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading attendance summary..." }));
+  let rows = [];
+  try {
+    rows = tRows(await getDocs(query(T.col("teacherAttendance"), where("teacherUid", "==", T.auth())))).filter(r => !r.deleted);
+  } catch (e) {
+    try { rows = tRows(await getDocs(query(T.col("teacherAttendance"), where("teacherCode", "==", T.code())))).filter(r => !r.deleted); } catch (e2) { rows = []; }
+  }
+  rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const present = rows.filter(r => String(r.status || "").toLowerCase() === "present").length;
+  const late = rows.filter(r => String(r.status || "").toLowerCase() === "late").length;
+  host.replaceChildren(tPanel("Attendance Summary", "Your teacher attendance records",
+    el("div", { class: "tp-stat-grid" },
+      el("div", { class: "tp-stat" }, el("strong", { text: String(rows.length) }), el("span", { text: "Total records" })),
+      el("div", { class: "tp-stat" }, el("strong", { text: String(present) }), el("span", { text: "Present" })),
+      el("div", { class: "tp-stat" }, el("strong", { text: String(late) }), el("span", { text: "Late" }))
+    ),
+    tBtn("Open My Attendance", () => openSchoolWorkspace("t-attendance", true), true)
+  ));
+}
+
+async function tAssignedClassesSummary(host) {
+  const me = await tLoadMe();
+  const asg = me.assignments || [];
+  const list = asg.length ? el("div", { class: "tp-list" }, ...asg.map(c => el("div", { class: "tp-list-row" },
+    el("strong", { text: c.className || c.name || c.classId || "Class" }),
+    el("small", { text: [c.arm || c.sectionName || "", c.subjectName || c.subject || ""].filter(Boolean).join(" · ") })
+  ))) : el("div", { class: "school-empty", text: "No classes assigned to your account." });
+  host.replaceChildren(tPanel("Assigned Classes Summary", "From your teacher assignment records", list,
+    tBtn("Open Classes & Subjects", () => openSchoolWorkspace("t-classes", true), true)
+  ));
+}
+
+async function tAssignedSubjectsSummary(host) {
+  const me = await tLoadMe();
+  const asg = me.assignments || [];
+  const subjects = [...new Set(asg.map(c => c.subjectName || c.subject || c.subjectId || "").filter(Boolean))];
+  const list = subjects.length ? el("div", { class: "tp-list" }, ...subjects.map(s => el("div", { class: "tp-list-row" }, el("strong", { text: s }))))
+    : el("div", { class: "school-empty", text: "No subjects assigned to your account." });
+  host.replaceChildren(tPanel("Assigned Subjects Summary", "From your teacher assignment records", list,
+    tBtn("Open Classes & Subjects", () => openSchoolWorkspace("t-classes", true), true)
+  ));
+}
+
+async function tStudentsList(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading students..." }));
+  const me = await tLoadMe();
+  const all = [];
+  for (const c of me.assignments || []) {
+    try {
+      const rows = await tStudents(c.classId, c);
+      rows.forEach(s => all.push({ ...s, _class: c.className || c.name || c.classId }));
+    } catch (e) { /* skip */ }
+  }
+  const table = all.length ? nkTable(["Name", "Admission No.", "Class", "Status"], all.slice(0, 300).map(s => ({
+    cells: [s.fullName || s.name || "—", s.admissionNo || s.admissionNumber || "—", s._class || s.className || "—", s.status || "active"]
+  })), "No students in your assigned classes.") : el("div", { class: "school-empty", text: "No students available for your assignments." });
+  host.replaceChildren(tPanel("Student List", "Students in classes assigned to you", table));
+}
+
+async function tClassesListAll(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading classes..." }));
+  let classes = [];
+  try { classes = tRows(await getDocs(T.col("schoolClasses"))).filter(r => !r.deleted); } catch (e) { classes = []; }
+  let students = [];
+  try { students = tRows(await getDocs(T.col("students"))).filter(r => !r.deleted); } catch (e) { students = []; }
+  const countFor = c => students.filter(s => String(s.classId || "") === String(c.id) || String(s.className || "").toLowerCase() === String(c.name || c.className || "").toLowerCase()).length;
+  const table = classes.length ? nkTable(["Class", "Section / Arm", "Students"], classes.map(c => ({
+    cells: [c.name || c.className || c.id, c.arm || c.sectionName || "—", String(countFor(c))]
+  })), "No classes found.") : el("div", { class: "school-empty", text: "No classes published for this school." });
+  host.replaceChildren(tPanel("Classes List", "School-wide class list", table));
+}
+
+async function tSubjectsListAll(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading subjects..." }));
+  let subjects = [];
+  try { subjects = tRows(await getDocs(T.col("subjects"))).filter(r => !r.deleted); } catch (e) {
+    try { subjects = tRows(await getDocs(T.col("classSubjects"))).filter(r => !r.deleted); } catch (e2) { subjects = []; }
+  }
+  const table = subjects.length ? nkTable(["Subject", "Code", "Class"], subjects.slice(0, 300).map(s => ({
+    cells: [s.name || s.subjectName || s.title || "—", s.code || s.subjectCode || "—", s.className || s.classId || "—"]
+  })), "No subjects found.") : el("div", { class: "school-empty", text: "No subjects published for this school." });
+  host.replaceChildren(tPanel("Subjects List", "School-wide subject list", table));
+}
+
+/* ---- Overview ---- */
+async function tOverview(host) {
+  host.replaceChildren(el("div", { class: "school-empty", text: "Loading announcements..." }));
+  const a = schoolSession.access || {};
+  const school = schoolSession.school || {};
+  const me = await tLoadMe().catch(() => ({}));
+  const ac = await tAcademic().catch(() => ({}));
+  const name = me.fullName || a.fullName || a.displayName || sessionStorage.getItem("nfbSchoolDisplayName") || "Teacher";
+  const code = a.uid || me.uid || "—";
+
+  // Public announcements for this school (Admin posts via Communications → Announcements)
+  const isPublished = (r) => {
+    if (!r || r.deleted) return false;
+    if (r.published === true || r.isPublished === true) return true;
+    const st = String(r.status || "").toLowerCase();
+    return !st || st === "published" || st === "active" || st === "sent" || st === "approved";
+  };
+  const audienceOk = (r) => {
+    const aud = String(r.audience || r.target || r.forRole || "all").toLowerCase();
+    if (!aud || aud === "all" || aud === "everyone" || aud === "public") return true;
+    if (aud.includes("teacher") || aud.includes("staff") || aud.includes("form")) return true;
+    return false;
+  };
+
+  let announcements = [];
+  for (const colName of ["notices", "noticeBoard"]) {
+    try {
+      tRows(await getDocs(T.col(colName)))
+        .filter(r => isPublished(r) && audienceOk(r))
+        .forEach(r => announcements.push({ ...r, _src: colName }));
+    } catch (e) { /* skip */ }
+  }
+  announcements.sort((a, b) => {
+    const da = a.date || a.publishedAt?.seconds || a.createdAt?.seconds || 0;
+    const db = b.date || b.publishedAt?.seconds || b.createdAt?.seconds || 0;
+    return String(db).localeCompare(String(da));
+  });
+
+  const root = el("div", { class: "tp-home" });
+  // Time-based greeting on public Home
+  const hour = new Date().getHours();
+  let greet = "Welcome";
+  let bless = "May Allah make your work easy.";
+  if (hour >= 5 && hour < 12) { greet = "Good morning"; bless = "May Allah make your work easy."; }
+  else if (hour >= 12 && hour < 16) { greet = "Good afternoon"; bless = "May Allah ease the rest of your day."; }
+  else if (hour >= 16 && hour < 20) { greet = "Good evening"; bless = "May Allah accept your efforts today."; }
+  else { greet = "Good evening"; bless = "May Allah grant you peaceful rest."; }
+
+  const sessionLabel = [ac.sessionName || ac.session || "", ac.termName || ac.term || ""].filter(Boolean).join(" · ") || "";
+
+  root.append(el("section", { class: "tp-welcome" },
+    el("div", { class: "tp-welcome-text" },
+      el("h2", { text: greet + ", " + name + "!" }),
+      el("p", { text: bless }),
+      sessionLabel
+        ? el("div", { class: "tp-welcome-meta" },
+            el("span", { text: "📅 " + sessionLabel })
+          )
+        : null
+    ),
+    el("div", { class: "tp-welcome-art", "aria-hidden": "true" })
+  ));
+
+  const listHost = el("div", { class: "tp-announce-list" });
+  if (!announcements.length) {
+    listHost.append(el("div", { class: "school-empty", text: "No public announcements have been published yet. School Admin can post from Communications → Announcements." }));
+  } else {
+    announcements.slice(0, 50).forEach(r => {
+      listHost.append(el("article", { class: "tp-announce-card" },
+        el("div", { class: "tp-announce-top" },
+          el("strong", { text: r.title || "Announcement" }),
+          el("small", { text: [r.date || "", r.audience || "All"].filter(Boolean).join(" · ") })
+        ),
+        el("p", { text: String(r.message || r.body || r.content || r.description || "").trim() || "—" })
+      ));
+    });
+  }
+
+  root.append(tPanel("Public Announcements", "Official notices published for teachers and staff", listHost));
+
+  // Clock-in remains available from Home
+  root.append(el("div", { class: "tp-clockin" },
+    el("button", { type: "button", class: "tp-clockin-btn", onclick: () => openSchoolWorkspace("t-attendance", true) },
+      el("span", { text: "👆" }), el("strong", { text: "Swipe to Clock-In" }), el("span", { text: ">>>" }))
+  ));
+
+  host.replaceChildren(root);
+}
+
 async function tClasses(host) {
   const me = await tLoadMe(); let csRows = [];
   if (T.isFM()) { try { csRows = tRows(await getDocs(T.col("classSubjects"))).filter(r => !r.deleted); } catch (e) { /* none */ } }
@@ -1575,7 +2491,66 @@ async function tClasses(host) {
         } catch (e) { out.replaceChildren(tNote(explain(e), true)); }
       }, true), out);
   });
-  host.replaceChildren(...(panels.length ? panels : [tNote("No class has been assigned to you yet. Ask the Platform Owner to assign your classes and subjects.")]));
+  // Class distribution statistics (bar chart) — live student counts
+  const chartHost = el("div", { class: "tp-class-chart-wrap" });
+  try {
+    const stats = [];
+    const seen = new Set();
+    for (const c of (me.assignments || [])) {
+      const key = String(c.classId || c.className || c.name || "");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      let n = 0;
+      try { n = (await tStudents(c.classId, c)).length; } catch (e) { n = 0; }
+      stats.push({ label: c.className || c.name || c.classId || "Class", count: n });
+    }
+    // If no assignments, try school-wide classes the teacher can list (still scoped)
+    if (!stats.length) {
+      try {
+        const all = tRows(await getDocs(T.col("schoolClasses"))).filter(r => !r.deleted);
+        for (const c of all.slice(0, 12)) {
+          let n = 0;
+          try {
+            const st = tRows(await getDocs(query(T.col("students"), where("classId", "==", c.id)))).filter(s => !s.deleted);
+            n = st.length;
+          } catch (e) { n = 0; }
+          stats.push({ label: c.name || c.className || c.id, count: n });
+        }
+      } catch (e) {}
+    }
+    const max = Math.max(1, ...stats.map(s => s.count));
+    const colors = ["#22c55e", "#eab308", "#ef4444", "#3b82f6", "#22c55e", "#eab308", "#ef4444", "#3b82f6", "#22c55e", "#3b82f6"];
+    const bars = el("div", { class: "tp-bars" });
+    stats.forEach((s, i) => {
+      const h = Math.max(4, Math.round((s.count / max) * 160));
+      bars.append(el("div", { class: "tp-bar-col" },
+        el("div", { class: "tp-bar-val", text: String(s.count) }),
+        el("div", { class: "tp-bar", style: "height:" + h + "px;background:" + colors[i % colors.length] }),
+        el("div", { class: "tp-bar-label", text: s.label })
+      ));
+    });
+    chartHost.append(
+      el("div", { class: "tp-chart-card" },
+        el("div", { class: "tp-chart-head" },
+          el("strong", { text: "Class distribution" }),
+          el("small", { text: "Students in your assigned classes" })
+        ),
+        stats.length ? bars : el("div", { class: "school-empty", text: "No class statistics available yet." }),
+        el("div", { class: "tp-chart-legend" },
+          el("span", { class: "tp-leg g" }), el("span", { class: "tp-leg y" }),
+          el("span", { class: "tp-leg r" }), el("span", { class: "tp-leg b" }),
+          el("small", { text: "Class distribution" })
+        )
+      )
+    );
+  } catch (e) {
+    chartHost.append(el("div", { class: "school-empty", text: "Could not load class statistics." }));
+  }
+
+  host.replaceChildren(
+    chartHost,
+    ...(panels.length ? panels : [tNote("No class has been assigned to you yet. Ask the Platform Owner to assign your classes and subjects.")])
+  );
 }
 
 /* ---- Marks: session/term, class & subject, load students, CA (30) + Exam (70) + automatic total, draft / submit / correct when returned ---- */
@@ -2449,8 +3424,11 @@ function openSchoolPortal(school, access, user) {
   $("schoolPortalName").textContent = school.name || "School Portal";
   $("schoolPortalMeta").textContent = "School ID: " + school.id;
   $("schoolPortalRole").textContent = (ROLE_TITLES[access.role] || "School user") + (access.uid ? " · " + access.uid : "");
-  const displayName = sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || user.displayName || school.name || "School user";
+  const displayName = sessionStorage.getItem("nfbSchoolDisplayName") || access.displayName || access.fullName || user.displayName || school.name || "School user";
   $("schoolUserChip").textContent = displayName;
+  const liveEmail = (access.email || access.authEmail || user.email || (auth.currentUser && auth.currentUser.email) || "").trim();
+  if (liveEmail) sessionStorage.setItem("nfbSchoolEmail", liveEmail);
+  if (access.fullName || access.displayName) sessionStorage.setItem("nfbSchoolDisplayName", access.fullName || access.displayName);
   $("schoolTopChip").textContent = (school.name || "NAFBASE").slice(0, 22);
   const now = new Date();
   $("schoolClockedIn").textContent = "Clocked-in · " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -2473,8 +3451,24 @@ function openSchoolPortal(school, access, user) {
       nav.append(btn);
     });
   });
-  $("schoolMenuToggle").onclick = () => $("schoolPortal").classList.toggle("menu-open");
-  $("schoolMenuShade").onclick = () => $("schoolPortal").classList.remove("menu-open");
+  $("schoolMenuToggle").onclick = () => {
+    const p = $("schoolPortal");
+    if (isTeacherSession()) {
+      p.classList.remove("menu-open");
+      p.classList.toggle("tp-drawer-open");
+    } else if (access.role === "parent") {
+      p.classList.remove("menu-open");
+      p.classList.toggle("pp-drawer-open");
+    } else {
+      p.classList.toggle("menu-open");
+    }
+  };
+  $("schoolMenuShade").onclick = () => {
+    const p = $("schoolPortal");
+    p.classList.remove("menu-open");
+    p.classList.remove("tp-drawer-open");
+    p.classList.remove("pp-drawer-open");
+  };
   $("schoolBackBtn").onclick = () => schoolGoBack();
   $("schoolSwitchAccountBtn").onclick = async () => {
     clearInterval(roleWatch); sessionStorage.removeItem("nfbUid"); resetUidStep();
@@ -2482,12 +3476,36 @@ function openSchoolPortal(school, access, user) {
     sessionStorage.removeItem("nfbActiveSchoolId");
     sessionStorage.removeItem("nfbLogin");
     schoolSession = null;
+    const sp = $("schoolPortal");
+    if (sp) { sp.classList.remove("tp-mode", "pp-mode", "tp-drawer-open", "pp-drawer-open", "menu-open"); }
     try { await signOut(auth); } finally { showPage(landingPage); showWelcomeStep && showWelcomeStep(); }
   };
   $("schoolOpenSettingsBtn").onclick = () => openSchoolWorkspace("set-general", true);
   // Open portal immediately — do not wait on dashboard data.
   showPage($("schoolPortal"));
-  openSchoolWorkspace("overview", false);
+  if (isTeacherSession()) {
+    const portal = $("schoolPortal");
+    portal.classList.remove("pp-mode");
+    nfbTeacherApplyShell();
+    schoolNavHistory = ["t-overview"];
+    openSchoolWorkspace("t-overview", false);
+  } else if (access.role === "parent") {
+    const portal = $("schoolPortal");
+    portal.classList.remove("tp-mode", "tp-drawer-open");
+    ["#tpHeader", "#tpShortcuts", "#tpDrawer"].forEach(sel => {
+      portal.querySelectorAll(sel).forEach(n => n.remove());
+    });
+    nfbParentApplyShell("overview");
+    schoolNavHistory = ["overview"];
+    openSchoolWorkspace("overview", false);
+  } else {
+    const portal = $("schoolPortal");
+    portal.classList.remove("tp-mode", "pp-mode", "tp-drawer-open", "pp-drawer-open");
+    ["#tpHeader", "#tpShortcuts", "#tpDrawer", "#ppHeader", "#ppShortcuts", "#ppDrawer", "#ppTopBar"].forEach(sel => {
+      portal.querySelectorAll(sel).forEach(n => n.remove());
+    });
+    openSchoolWorkspace("overview", false);
+  }
   if (sessionStorage.getItem("nfbLogin") === "school") {
     sessionStorage.removeItem("nfbLogin");
     writeSchoolLoginAudit(school, user).catch(() => {});
@@ -3268,7 +4286,9 @@ async function renderSabeelFeeManagement() {
 async function openSchoolWorkspace(id, pushHistory) {
   let item;
   if (isTeacherSession()) {
-    item = TEACHER_ITEMS.find(x => x.id === id && !x.logout && (!x.fm || schoolSession.access.role === "form_master")) || TEACHER_ITEMS[0];
+    if (id === "overview") id = "t-overview";
+    const isFM = schoolSession.access.role === "form_master" || /form\s*master/i.test(String(schoolSession.access.rank || ""));
+    item = TEACHER_ITEMS.find(x => x.id === id && !x.logout && (!x.fm || isFM)) || TEACHER_ITEMS.find(x => x.id === "t-overview") || TEACHER_ITEMS[0];
     id = item.id;
   } else {
     item = SCHOOL_WORKSPACES.find(x => x.id === id) || SCHOOL_WORKSPACES[0];
@@ -3648,18 +4668,279 @@ function parentChildPicker() {
   select.onchange = () => { parentSelectedStudentId = select.value; const active = document.querySelector("[data-parent-section]")?.getAttribute("data-parent-section") || "overview"; renderParentSection(active); };
   return select;
 }
+
+/* ---- Parent portal chrome (all schools) ---- */
+
+function nfbIsParentSession() {
+  return !!(schoolSession && schoolSession.access && schoolSession.access.role === "parent");
+}
+
+function nfbParentGo(section, opts) {
+  const map = {
+    overview: "parent-overview",
+    children: "parent-children",
+    performance: "parent-performance",
+    reports: "parent-reports",
+    fees: "parent-fees",
+    assignments: "parent-assignments",
+    cbt: "parent-cbt",
+    timetable: "parent-timetable",
+    school: "parent-school",
+    communication: "parent-communication",
+    account: "parent-account",
+    notifications: "parent-communication"
+  };
+  const id = map[section] || "parent-overview";
+  const portal = $("schoolPortal");
+  if (portal) portal.classList.remove("pp-drawer-open", "menu-open");
+  if (opts && opts.feesTab) sessionStorage.setItem("nfbParentFeesTab", opts.feesTab);
+  else sessionStorage.removeItem("nfbParentFeesTab");
+  openSchoolWorkspace(id, true);
+}
+
+function nfbParentApplyShell(activeSection) {
+  const portal = $("schoolPortal");
+  if (!portal || !nfbIsParentSession()) return;
+  portal.classList.add("pp-mode");
+  portal.classList.remove("tp-mode", "menu-open", "tp-drawer-open");
+
+  // Remove Teacher chrome completely so it never stacks under Parent header
+  ["#tpHeader", "#tpShortcuts", "#tpDrawer", "#ppTopBar"].forEach(sel => {
+    portal.querySelectorAll(sel).forEach(n => n.remove());
+  });
+  // Ensure only one Parent header / shortcuts exist
+  const extraHeaders = portal.querySelectorAll("#ppHeader");
+  extraHeaders.forEach((n, i) => { if (i > 0) n.remove(); });
+  const extraShort = portal.querySelectorAll("#ppShortcuts");
+  extraShort.forEach((n, i) => { if (i > 0) n.remove(); });
+  const extraDrawers = portal.querySelectorAll("#ppDrawer");
+  extraDrawers.forEach((n, i) => { if (i > 0) n.remove(); });
+
+  const a = schoolSession.access || {};
+  const school = schoolSession.school || {};
+  const user = schoolSession.user || {};
+  const name = sessionStorage.getItem("nfbSchoolDisplayName") || a.fullName || a.displayName || user.displayName || "Parent";
+  const code = a.uid || "—";
+  const schoolLogo = (typeof schoolLogoSrc === "function" ? schoolLogoSrc(school) : "") || school.logoDataUrl || school.logo || school.logoUrl || school.brandLogo || "";
+
+  // Hide legacy sidebar completely for parents
+  const side = portal.querySelector("#schoolSidebar");
+  if (side) {
+    side.classList.add("pp-hide-legacy");
+    side.style.display = "none";
+    const nav = side.querySelector("#schoolNav");
+    if (nav) nav.replaceChildren();
+  }
+
+  // ===== Header (single) =====
+  let header = portal.querySelector("#ppHeader");
+  if (!header) {
+    header = document.createElement("header");
+    header.id = "ppHeader";
+    header.className = "pp-header";
+    portal.insertBefore(header, portal.firstChild);
+  }
+  header.replaceChildren(
+    el("div", { class: "pp-header-left" },
+      el("button", { type: "button", class: "pp-hamburger", "aria-label": "Open menu", text: "☰",
+        onclick: () => { portal.classList.remove("menu-open"); portal.classList.toggle("pp-drawer-open"); } }),
+      el("div", { class: "pp-brand" },
+        el("span", { class: "logo-mark pp-logo", role: "img", "aria-label": "NAFBASE" }),
+        el("strong", { text: "NAFBASE ABJ" })
+      )
+    ),
+    el("div", { class: "pp-header-right" },
+      schoolLogo
+        ? el("img", { class: "pp-school-logo", src: schoolLogo, alt: school.name || "School", title: school.name || "School" })
+        : el("div", { class: "pp-school-logo fallback", text: String(school.name || "S").slice(0, 1).toUpperCase(), title: school.name || "School" })
+    )
+  );
+
+  // ===== Horizontal shortcuts =====
+  let shortcuts = portal.querySelector("#ppShortcuts");
+  if (!shortcuts) {
+    shortcuts = document.createElement("nav");
+    shortcuts.id = "ppShortcuts";
+    shortcuts.className = "pp-shortcuts";
+    header.insertAdjacentElement("afterend", shortcuts);
+  }
+  const shortItems = [
+    ["overview", "Home", "🏠"],
+    ["children", "My Children", "👨‍👩‍👧"],
+    ["performance", "Performance", "📈"],
+    ["communication", "Communication", "✉"],
+    ["notifications", "Notifications", "🔔"],
+    ["account", "My Account", "👤"]
+  ];
+  const active = activeSection || "overview";
+  shortcuts.replaceChildren(...shortItems.map(([sec, label, icon]) =>
+    el("button", {
+      type: "button",
+      class: "pp-short" + (sec === active || (active === "communication" && sec === "notifications" && false) ? " on" : "") + (sec === active ? " on" : ""),
+      onclick: () => nfbParentGo(sec)
+    }, el("span", { text: icon }), el("small", { text: label }))
+  ));
+  // fix double on class
+  shortcuts.querySelectorAll(".pp-short").forEach((b, i) => {
+    const sec = shortItems[i][0];
+    b.classList.toggle("on", sec === active || (active === "notifications" && sec === "notifications"));
+  });
+
+  // ===== Drawer =====
+  let drawer = portal.querySelector("#ppDrawer");
+  if (!drawer) {
+    drawer = document.createElement("aside");
+    drawer.id = "ppDrawer";
+    drawer.className = "pp-drawer";
+    portal.appendChild(drawer);
+  }
+  const shade = portal.querySelector("#schoolMenuShade");
+  if (shade) {
+    shade.onclick = () => {
+      portal.classList.remove("pp-drawer-open", "menu-open", "tp-drawer-open");
+    };
+  }
+
+  const isActive = (sec) => sec === active;
+  const groupOpen = (keys) => keys.includes(active);
+
+  const itemBtn = (label, sec, icon) => el("button", {
+    type: "button",
+    class: "pp-drawer-item" + (isActive(sec) ? " on" : ""),
+    onclick: () => nfbParentGo(sec)
+  }, el("span", { class: "pp-di", text: icon || "•" }), el("span", { text: label }));
+
+  const collapsible = (title, icon, keys, children) => {
+    const open = groupOpen(keys);
+    const box = el("div", { class: "pp-collapse" + (open ? " open" : "") });
+    const head = el("button", {
+      type: "button",
+      class: "pp-drawer-item pp-collapse-head",
+      onclick: () => box.classList.toggle("open")
+    },
+      el("span", { class: "pp-di", text: icon }),
+      el("span", { text: title }),
+      el("span", { class: "pp-chev", text: "▾" })
+    );
+    const body = el("div", { class: "pp-collapse-body" }, ...children);
+    box.append(head, body);
+    return box;
+  };
+
+  drawer.replaceChildren(
+    // Header — NO parent photo
+    el("div", { class: "pp-drawer-head" },
+      el("div", { class: "pp-drawer-brandrow" },
+        el("span", { class: "logo-mark pp-drawer-crest", role: "img", "aria-label": "NAFBASE" }),
+        el("div", null,
+          el("strong", { text: "NAFBASE ABJ" }),
+          el("small", { text: "Parent Portal" })
+        )
+      ),
+      el("button", { type: "button", class: "pp-drawer-close", "aria-label": "Close menu", text: "✕",
+        onclick: () => portal.classList.remove("pp-drawer-open") }),
+      el("div", { class: "pp-drawer-meta" },
+        el("strong", { text: name }),
+        el("small", { text: "Parent / Sponsor · " + code }),
+        el("small", { text: school.name || "School" }),
+        el("small", { text: "School ID: " + (school.id || "—") })
+      )
+    ),
+    el("nav", { class: "pp-drawer-nav" },
+      itemBtn("Dashboard Overview", "overview", "🏠"),
+      itemBtn("My Children", "children", "👨‍👩‍👧"),
+      collapsible("Academic", "📚", ["performance", "reports"], [
+        itemBtn("Academic Performance", "performance", "📈"),
+        itemBtn("Report Cards", "reports", "📄")
+      ]),
+      collapsible("School Fees & Payments", "💳", ["fees"], [
+        el("button", {
+          type: "button", class: "pp-drawer-item" + (active === "fees" ? " on" : ""),
+          onclick: () => nfbParentGo("fees", { feesTab: "make" })
+        }, el("span", { class: "pp-di", text: "💰" }), el("span", { text: "Make Payment" })),
+        el("button", {
+          type: "button", class: "pp-drawer-item",
+          onclick: () => nfbParentGo("fees", { feesTab: "history" })
+        }, el("span", { class: "pp-di", text: "🧾" }), el("span", { text: "Payment History" }))
+      ]),
+      collapsible("Learning", "🎓", ["assignments", "cbt", "timetable"], [
+        itemBtn("Assignments & Homework", "assignments", "📝"),
+        itemBtn("CBT & Practice Questions", "cbt", "💻"),
+        itemBtn("Timetable", "timetable", "📅")
+      ]),
+      itemBtn("School Information", "school", "🏫"),
+      itemBtn("Communication", "communication", "✉"),
+      itemBtn("My Account", "account", "👤")
+    ),
+    el("div", { class: "pp-drawer-foot" },
+      el("div", { class: "pp-school-chip" },
+        schoolLogo ? el("img", { class: "pp-foot-logo", src: schoolLogo, alt: "" }) : null,
+        el("div", null,
+          el("strong", { text: school.name || "School" }),
+          el("small", { text: "School ID: " + (school.id || "—") })
+        )
+      ),
+      el("button", { type: "button", class: "pp-drawer-item", onclick: () => $("schoolSwitchAccountBtn")?.click() },
+        el("span", { class: "pp-di", text: "⇄" }), el("span", { text: "Switch School / Account" })),
+      el("button", { type: "button", class: "pp-drawer-item", onclick: () => openSchoolWorkspace("set-general", true) },
+        el("span", { class: "pp-di", text: "⚙" }), el("span", { text: "School Settings" })),
+      el("button", { type: "button", class: "pp-drawer-item danger", onclick: () => $("schoolLogoutBtn")?.click() },
+        el("span", { class: "pp-di", text: "⏻" }), el("span", { text: "Logout" })),
+      el("div", { class: "pp-drawer-nfb-foot" },
+        el("span", { class: "logo-mark", style: "width:22px;height:22px;border-radius:50%" }),
+        el("strong", { text: "NAFBASE" })
+      )
+    )
+  );
+
+  // Legacy menu toggle → parent drawer
+  const legacyToggle = $("schoolMenuToggle");
+  if (legacyToggle) {
+    legacyToggle.onclick = (e) => {
+      e.preventDefault();
+      portal.classList.remove("menu-open");
+      portal.classList.toggle("pp-drawer-open");
+    };
+  }
+}
+
 function parentSectionShell(section, body, childRequired = true) {
+  nfbParentApplyShell(section);
   const host = $("schoolWorkspace"), child = parentCurrentChild();
-  const top = el("div", { class: "parent-page-top" },
-    el("div", null, el("span", { class: "parent-eyebrow", text: "NAFBASE SCHOOLS ABJ · PARENT PORTAL" }),
+  const school = schoolSession.school || {};
+  const wrap = el("div", { class: "parent-dashboard pp-dashboard", "data-parent-section": section });
+  // Compact page title (not the old heavy portal chrome)
+  if (section !== "overview") {
+    wrap.append(el("div", { class: "pp-page-title" },
       el("h2", { text: PARENT_SECTIONS[section] || "Parent Dashboard" }),
-      el("p", { text: child ? "Viewing information for " + (child.fullName || child.id) : "Your linked children and school updates." })),
-    parentChildrenCache.length > 1 ? parentChildPicker() : null);
-  const wrap = el("div", { class: "parent-dashboard", "data-parent-section": section }, top);
+      child ? el("p", { text: "Viewing: " + (child.fullName || child.id) }) : null,
+      parentChildrenCache.length > 1 ? parentChildPicker() : null
+    ));
+  } else if (parentChildrenCache.length > 1) {
+    wrap.append(el("div", { class: "pp-page-title slim" }, parentChildPicker()));
+  }
   if (childRequired && !child) {
     wrap.append(parentPanel("No linked child found", el("div", { class: "school-empty", text: "No student is currently linked to this Parent / Sponsor UID. Contact the school administrator and ask them to link your account to your child." })));
   } else if (body) wrap.append(body);
   host.replaceChildren(wrap);
+
+  // Fees tab focus
+  if (section === "fees") {
+    const tab = sessionStorage.getItem("nfbParentFeesTab");
+    sessionStorage.removeItem("nfbParentFeesTab");
+    if (tab) {
+      setTimeout(() => {
+        try {
+          const panels = host.querySelectorAll("h3, .school-panel h3, .parent-panel h3");
+          panels.forEach(h => {
+            const t = (h.textContent || "").toLowerCase();
+            if (tab === "history" && t.includes("payment history")) h.scrollIntoView({ behavior: "smooth", block: "start" });
+            if (tab === "make" && (t.includes("make payment") || t.includes("payment"))) h.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        } catch (e) {}
+      }, 200);
+    }
+  }
   return wrap;
 }
 async function renderParentOverview() { return renderParentSection("overview"); }
@@ -3683,6 +4964,28 @@ async function renderParentSection(section) {
     const [announcements, academicState] = await Promise.all([parentReadAnnouncements(child), parentReadAcademicState()]);
     const recent = announcements.filter(n => parentAnnouncementAudienceAllowed(n) &&
       (parentAnnouncementIsPublished(n) || !n.status)).slice(0, 5);
+
+    const parentName = sessionStorage.getItem("nfbSchoolDisplayName") || a.fullName || a.displayName || "Parent";
+    const hour = new Date().getHours();
+    let greet = "Welcome", bless = "May Allah make parenting easy and rewarding.";
+    if (hour >= 5 && hour < 12) { greet = "Good morning"; bless = "May Allah make your day easy."; }
+    else if (hour >= 12 && hour < 16) { greet = "Good afternoon"; bless = "May Allah ease the rest of your day."; }
+    else if (hour >= 16 && hour < 20) { greet = "Good evening"; bless = "May Allah accept your efforts today."; }
+    else { greet = "Good evening"; bless = "May Allah grant you and your family peaceful rest."; }
+    const sessionLabel = [academicState.sessionName || school.currentSession || school.academicSession || "", academicState.termName || school.currentTerm || ""].filter(Boolean).join(" · ");
+
+    const welcome = el("section", { class: "tp-welcome pp-welcome" },
+      el("div", { class: "tp-welcome-text" },
+        el("h2", { text: greet + ", " + parentName + "!" }),
+        el("p", { text: bless }),
+        el("div", { class: "tp-welcome-meta" },
+          el("span", { text: "ID · " + (a.uid || "—") }),
+          sessionLabel ? el("span", { text: "📅 " + sessionLabel }) : null
+        )
+      ),
+      el("div", { class: "tp-welcome-art", "aria-hidden": "true" })
+    );
+
     const content = el("div", { class: "parent-grid" });
     [
       ["Linked children", kids.length, "👨‍👩‍👧"],
@@ -3709,9 +5012,14 @@ async function renderParentSection(section) {
       el("p", { text: parentAnnouncementText(n) }),
       el("small", { text: parentDate(n.date || n.createdAt || n.updatedAt) }))));
     if (!recent.length) noticeBox.append(el("div", { class: "school-empty", text: "No parent announcements are available yet." }));
+    // Public announcements only (title as in design)
+    const announcePanel = parentPanel("Public Announcements", noticeBox);
+    const kidsPanel = parentPanel("Your Children", kidsBox);
     const root = parentSectionShell("overview", el("div", { class: "parent-overview-layout" },
-      parentPanel("Your children", kidsBox),
-      parentPanel("School announcements", noticeBox)));
+      welcome,
+      content,
+      kidsPanel,
+      announcePanel));
     if (!kids.length) root.append(el("div", { class: "parent-help-note", text: "Your account is active, but the school has not linked a student to it yet." }));
     root.insertBefore(content, root.children.length > 1 ? root.children[1] : null);
     return;
@@ -5709,7 +7017,7 @@ async function showSchoolRecordForm(item, existing = null) {
 async function writeSchoolLoginAudit(school,user) {
   await setDoc(doc(collection(db,"schools",school.id,"auditLogs")),{action:"auth.login",label:"School user signed in",byUid:user.uid,byEmail:user.email||"",schoolId:school.id,at:serverTimestamp()});
 }
-$("schoolLogoutBtn").addEventListener("click",async()=>{clearInterval(roleWatch);sessionStorage.removeItem("nfbUid");resetUidStep();sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;try{await signOut(auth);}finally{showPage(landingPage);}});
+$("schoolLogoutBtn").addEventListener("click",async()=>{clearInterval(roleWatch);sessionStorage.removeItem("nfbUid");resetUidStep();sessionStorage.removeItem("nfbSelectedSchoolId");sessionStorage.removeItem("nfbActiveSchoolId");sessionStorage.removeItem("nfbLogin");schoolSession=null;const sp=$("schoolPortal");if(sp){sp.classList.remove("tp-mode","pp-mode","tp-drawer-open","pp-drawer-open","menu-open");}try{await signOut(auth);}finally{showPage(landingPage);}});
 // Hardware / browser back: step to the previous screen of whichever portal is open; only leave the app from the first screen.
 window.addEventListener("popstate", event => {
   const st = (event && event.state) || {};
