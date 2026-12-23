@@ -15129,6 +15129,167 @@ async function nkAttendanceModule(ctx, host, o) {
 
   const renderSchoolQr = async () => {
     const panel = el("div", { class: "nk-panel" });
+    const buildPosterHtml = (schoolName, schoolId, imgUrl, payload) => {
+      const safeName = String(schoolName || "SCHOOL").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeId = String(schoolId || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const qrImg = imgUrl
+        ? `<img class="nfb-sqr-qr" src="${imgUrl}" alt="School Attendance QR" />`
+        : `<div class="nfb-sqr-qr-fallback">${String(payload || "").replace(/</g, "&lt;")}</div>`;
+      return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>School Attendance QR · ${safeName}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background: #fff;
+    color: #0b2f1c;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .nfb-sqr-page {
+    width: 100%;
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8mm;
+  }
+  .nfb-sqr-frame {
+    width: min(100%, 190mm);
+    background:
+      radial-gradient(circle at 12% 18%, rgba(255,255,255,.06) 0 2px, transparent 3px),
+      radial-gradient(circle at 78% 72%, rgba(255,255,255,.05) 0 2px, transparent 3px),
+      linear-gradient(145deg, #00391d 0%, #006030 48%, #00391d 100%);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 10px 28px rgba(0,40,20,.18);
+  }
+  .nfb-sqr-card {
+    background: #faf8ef;
+    border: 3px solid #d4af37;
+    border-radius: 14px;
+    padding: 18px 18px 16px;
+    outline: 2px solid rgba(212,175,55,.35);
+    outline-offset: 4px;
+    text-align: center;
+  }
+  .nfb-sqr-header {
+    background: linear-gradient(180deg, #006030 0%, #00391d 100%);
+    border: 2px solid #d4af37;
+    border-radius: 12px;
+    padding: 14px 16px 12px;
+    margin-bottom: 18px;
+  }
+  .nfb-sqr-school {
+    color: #fff;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: .04em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+  .nfb-sqr-subtitle {
+    margin-top: 8px;
+    color: #f8d000;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .nfb-sqr-scan {
+    color: #006030;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: .04em;
+    margin: 4px 0 4px;
+  }
+  .nfb-sqr-hint {
+    color: #66726a;
+    font-size: 12px;
+    margin-bottom: 16px;
+  }
+  .nfb-sqr-qrbox {
+    display: inline-block;
+    background: #fff;
+    border: 3px solid #d4af37;
+    border-radius: 14px;
+    padding: 14px;
+    margin: 0 auto 16px;
+  }
+  .nfb-sqr-qr {
+    width: 260px;
+    height: 260px;
+    display: block;
+    object-fit: contain;
+  }
+  .nfb-sqr-qr-fallback {
+    width: 260px;
+    min-height: 120px;
+    font-size: 11px;
+    word-break: break-all;
+    color: #334;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+  .nfb-sqr-id {
+    display: inline-block;
+    background: #e8f6ee;
+    border: 2px solid #0b6b38;
+    color: #0b6b38;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: .04em;
+    padding: 8px 18px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  .nfb-sqr-powered {
+    color: #66726a;
+    font-size: 11px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .nfb-sqr-brand {
+    color: #006030;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: .02em;
+  }
+  .nfb-sqr-tag {
+    color: #66726a;
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  @media print {
+    body { background: #fff; }
+    .nfb-sqr-page { padding: 0; min-height: auto; }
+    .nfb-sqr-frame { box-shadow: none; }
+  }
+</style></head><body>
+  <div class="nfb-sqr-page">
+    <div class="nfb-sqr-frame">
+      <div class="nfb-sqr-card">
+        <div class="nfb-sqr-header">
+          <div class="nfb-sqr-school">${safeName}</div>
+          <div class="nfb-sqr-subtitle">School Attendance QR</div>
+        </div>
+        <div class="nfb-sqr-scan">SCAN TO CHECK IN</div>
+        <div class="nfb-sqr-hint">Use the authorised NAFBASE attendance scanner</div>
+        <div class="nfb-sqr-qrbox">${qrImg}</div>
+        <div class="nfb-sqr-id">SCHOOL ID: ${safeId}</div>
+        <div class="nfb-sqr-powered">Powered by</div>
+        <div class="nfb-sqr-brand">NAFBASE SCHOOLS ABJ</div>
+        <div class="nfb-sqr-tag">School Attendance · Secure · Simple</div>
+      </div>
+    </div>
+  </div>
+</body></html>`;
+    };
+
     const draw = async () => {
       panel.replaceChildren(el("p", { class: "nk-note", text: "Loading school QR..." }));
       let cred = data.schoolQr;
@@ -15160,22 +15321,53 @@ async function nkAttendanceModule(ctx, host, o) {
       }
       const payload = cred.payload || ("NAFBASE:SCHOOL:" + ctx.schoolId + ":" + cred.token);
       let imgUrl = "";
-      try { imgUrl = await nkMakeQrDataUrl(payload, 320); } catch (e) { imgUrl = ""; }
+      try { imgUrl = await nkMakeQrDataUrl(payload, 360); } catch (e) { imgUrl = ""; }
+
+      const schoolName = (ctx.schoolName || (ctx.school && (ctx.school.name || ctx.school.schoolName)) || "School");
+      const schoolId = ctx.schoolId || "";
+
+      const poster = el("div", { class: "nfb-sqr-preview" },
+        el("div", { class: "nfb-sqr-frame" },
+          el("div", { class: "nfb-sqr-card" },
+            el("div", { class: "nfb-sqr-header" },
+              el("div", { class: "nfb-sqr-school", text: String(schoolName).toUpperCase() }),
+              el("div", { class: "nfb-sqr-subtitle", text: "SCHOOL ATTENDANCE QR" })
+            ),
+            el("div", { class: "nfb-sqr-scan", text: "SCAN TO CHECK IN" }),
+            el("div", { class: "nfb-sqr-hint", text: "Use the authorised NAFBASE attendance scanner" }),
+            el("div", { class: "nfb-sqr-qrbox" },
+              imgUrl
+                ? el("img", { class: "nfb-sqr-qr", src: imgUrl, alt: "School Attendance QR" })
+                : el("div", { class: "nfb-sqr-qr-fallback", text: payload })
+            ),
+            el("div", { class: "nfb-sqr-id", text: "SCHOOL ID: " + schoolId }),
+            el("div", { class: "nfb-sqr-powered", text: "POWERED BY" }),
+            el("div", { class: "nfb-sqr-brand", text: "NAFBASE SCHOOLS ABJ" }),
+            el("div", { class: "nfb-sqr-tag", text: "School Attendance · Secure · Simple" })
+          )
+        )
+      );
+
       panel.replaceChildren(
-        el("h3", { text: "School Attendance QR · " + (ctx.schoolName || "") }),
+        el("h3", { text: "School Attendance QR · " + schoolName }),
         el("p", { class: "nk-note", text: "Teachers must scan this school's QR only. A valid check-in also requires their authenticated account and a live school-background photo." }),
-        imgUrl ? el("img", { src: imgUrl, alt: "School QR", style: "width:280px;height:280px;background:#fff;padding:12px;border:1px solid #d7e3db;border-radius:12px" }) : el("p", { text: payload }),
+        poster,
         el("p", { class: "nk-note", style: "margin-top:10px;word-break:break-all", text: "Payload: " + payload }),
         el("div", { class: "nk-bar", style: "margin-top:12px" },
           nkBtn("Download PNG", () => {
             if (!imgUrl) return;
             const a = document.createElement("a"); a.href = imgUrl; a.download = "nafbase-school-qr-" + ctx.schoolId + ".png"; a.click();
           }, "sec"),
-          nkBtn("Print", () => {
+          nkBtn("Print Poster", () => {
             const w = window.open("");
-            if (!w) return;
-            w.document.write("<title>School QR</title><h2>" + (ctx.schoolName || "") + "</h2><p>Attendance QR</p><img src='" + imgUrl + "' style='width:320px;height:320px'/><p style='font-size:12px;word-break:break-all'>" + payload + "</p>");
-            w.document.close(); w.print();
+            if (!w) { toast("Pop-up blocked. Allow pop-ups to print.", "error"); return; }
+            w.document.write(buildPosterHtml(schoolName, schoolId, imgUrl, payload));
+            w.document.close();
+            // Wait for image to load before printing
+            const tryPrint = () => {
+              try { w.focus(); w.print(); } catch (e) {}
+            };
+            setTimeout(tryPrint, 350);
           }, "sec"),
           nkBtn("Regenerate", async () => {
             if (!(await nkAsk("Regenerate school QR?", el("p", { text: "Previous printed codes will stop working immediately." }), "Regenerate", true))) return;
@@ -15617,6 +15809,41 @@ buildOverview();
 <style>
 
 
+
+
+/* School Attendance QR poster (screen preview + shared look) */
+.nfb-sqr-preview{max-width:520px;margin:14px auto 8px}
+.nfb-sqr-frame{
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255,255,255,.06) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 72%, rgba(255,255,255,.05) 0 2px, transparent 3px),
+    linear-gradient(145deg, #00391d 0%, #006030 48%, #00391d 100%);
+  border-radius:18px;padding:14px;
+  box-shadow:0 10px 28px rgba(0,40,20,.14);
+}
+.nfb-sqr-card{
+  background:#faf8ef;border:3px solid #d4af37;border-radius:14px;
+  padding:18px 16px 16px;text-align:center;
+  outline:2px solid rgba(212,175,55,.35);outline-offset:4px;
+}
+.nfb-sqr-header{
+  background:linear-gradient(180deg,#006030 0%,#00391d 100%);
+  border:2px solid #d4af37;border-radius:12px;padding:14px 14px 12px;margin-bottom:16px;
+}
+.nfb-sqr-school{color:#fff;font-weight:800;font-size:16px;letter-spacing:.04em;line-height:1.25;text-transform:uppercase}
+.nfb-sqr-subtitle{margin-top:8px;color:#f8d000;font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.nfb-sqr-scan{color:#006030;font-weight:800;font-size:18px;letter-spacing:.04em;margin:2px 0 4px}
+.nfb-sqr-hint{color:#66726a;font-size:12px;margin-bottom:14px}
+.nfb-sqr-qrbox{display:inline-block;background:#fff;border:3px solid #d4af37;border-radius:14px;padding:12px;margin:0 auto 14px}
+.nfb-sqr-qr{width:240px;height:240px;display:block;object-fit:contain}
+.nfb-sqr-qr-fallback{width:240px;min-height:100px;font-size:11px;word-break:break-all;color:#334;display:flex;align-items:center;justify-content:center;padding:8px}
+.nfb-sqr-id{display:inline-block;background:#e8f6ee;border:2px solid #0b6b38;color:#0b6b38;font-weight:800;font-size:12px;letter-spacing:.04em;padding:7px 16px;border-radius:999px;margin-bottom:12px}
+.nfb-sqr-powered{color:#66726a;font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+.nfb-sqr-brand{color:#006030;font-weight:800;font-size:14px}
+.nfb-sqr-tag{color:#66726a;font-size:11px;margin-top:2px}
+@media print{
+  .nfb-sqr-frame,.nfb-sqr-card,.nfb-sqr-header{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+}
 
 .nfb-school-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:12px}
 .nfb-school-card{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 12px;border:1px solid #d7e3db;border-radius:14px;background:#fff;cursor:pointer;text-align:center;box-shadow:0 4px 14px rgba(0,40,20,.06);transition:border-color .15s,box-shadow .15s}
