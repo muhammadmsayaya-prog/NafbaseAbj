@@ -14125,8 +14125,240 @@ async function nkResultsReviewModule(ctx, host, mode) {
       nkLogInto(b, ctx, meta); await b.commit();
     });
     toast(labels[action] + " (" + targets.length + " record(s)).");
+    if (action === "publish" || action === "approve") {
+      nkMsg(msg, "Marks " + action + "d. Open Report Cards Management and use Prepare from approved marks to build report cards, result sheets and broadsheet for this class (existing outputs are not duplicated).");
+    }
     await reloadMarks();
   }
+  async function prepareOutputsFromApprovedMarks() {
+    nkMsg(msg, "");
+    if (!sessionId || !termId || !classId) throw new Error("Select session, term and class first.");
+    const { sName, tName, cName } = selectionNames();
+    const ca = (loaded.ca || []).filter(recordMatchesSelection);
+    const exam = (loaded.exam || []).filter(recordMatchesSelection);
+    const allMarks = [...ca, ...exam];
+    if (!allMarks.length) throw new Error("No CA or examination marks found for " + (sName || "—") + " · " + (tName || "—") + " · " + (cName || "—") + ". Teachers must submit marks and you must approve them in Results Management first.");
+    const isMarkApproved = m => m.approved === true || m.published === true || ["approved", "verified", "published", "issued"].includes(String(m.status || "").toLowerCase());
+    const pending = allMarks.filter(m => !isMarkApproved(m));
+    if (pending.length) throw new Error("Preparation stopped: " + pending.length + " mark record(s) are not yet approved or published. Open Results Management, approve (and optionally publish) the marks for this class, then prepare report cards.");
+    // Load grading rules (same source teachers use)
+    let rules = [];
+    try {
+      rules = (await nkRead(ctx, "gradingSystem")).filter(r => !r.deleted && r.grade != null && Number.isFinite(Number(r.minScore)))
+        .sort((a, b) => Number(b.minScore) - Number(a.minScore));
+    } catch (e) { rules = []; }
+    const gradeOf = percent => {
+      const p = Number(percent) || 0;
+      const found = rules.find(r => p >= Number(r.minScore) && (r.maxScore == null || r.maxScore === "" || p <= Number(r.maxScore)));
+      if (found) return String(found.grade);
+      if (p >= 70) return "A"; if (p >= 60) return "B"; if (p >= 50) return "C"; if (p >= 45) return "D"; if (p >= 40) return "E"; return "F";
+    };
+    const activeStudents = (students || []).filter(nkLive).filter(st =>
+      String(st.classId || "") === String(classId) ||
+      String(st.className || st.class || "").toLowerCase() === String(cName || "").toLowerCase()
+    );
+    const studentById = new Map(activeStudents.map(st => [String(st.id), st]));
+    // Aggregate approved marks by student + subject
+    const byStudent = new Map();
+    allMarks.forEach(m => {
+      const sid = String(m.studentId || "");
+      if (!sid) return;
+      if (!byStudent.has(sid)) {
+        const st = studentById.get(sid) || {};
+        byStudent.set(sid, {
+          studentId: sid,
+          studentName: m.studentName || st.fullName || st.studentName || st.name || "",
+          admissionNo: m.admissionNo || m.admissionNumber || st.admissionNo || st.admissionNumber || "",
+          parentUid: st.parentUid || st.guardianUid || m.parentUid || "",
+          arm: st.armName || st.arm || m.arm || "",
+          classId: m.classId || classId,
+          className: m.className || m.class || cName,
+          subjects: new Map(),
+          got: 0, max: 0
+        });
+      }
+      const row = byStudent.get(sid);
+      const subjectId = String(m.subjectId || m.subject || m.subjectName || "unknown");
+      const subjectName = m.subjectName || m.subject || "Unknown subject";
+      if (!row.subjects.has(subjectId)) {
+        row.subjects.set(subjectId, { subjectId, subjectName, ca: 0, caMax: 0, exam: 0, examMax: 0, got: 0, max: 0 });
+      }
+      const sub = row.subjects.get(subjectId);
+      const score = Number(m.score) || 0, maxScore = Number(m.maxScore) || 0;
+      const type = String(m.markType || m.caType || "").toLowerCase();
+      if (type.includes("exam") || String(m.collection || "").includes("exam")) {
+        sub.exam += score; sub.examMax += maxScore;
+      } else {
+        // CA marks collection or markType CA
+        const fromExamCol = false;
+        sub.ca += score; sub.caMax += maxScore;
+      }
+      // Prefer collection source when available via caller separation
+      row.got += score; row.max += maxScore;
+      sub.got += score; sub.max += maxScore;
+    });
+    // Re-aggregate CA vs Exam using original arrays for accuracy
+    byStudent.forEach(row => { row.subjects.forEach(sub => { sub.ca = 0; sub.caMax = 0; sub.exam = 0; sub.examMax = 0; sub.got = 0; sub.max = 0; }); row.got = 0; row.max = 0; });
+    ca.forEach(m => {
+      const sid = String(m.studentId || ""); if (!sid || !byStudent.has(sid)) return;
+      const row = byStudent.get(sid);
+      const subjectId = String(m.subjectId || m.subject || m.subjectName || "unknown");
+      const subjectName = m.subjectName || m.subject || "Unknown subject";
+      if (!row.subjects.has(subjectId)) row.subjects.set(subjectId, { subjectId, subjectName, ca: 0, caMax: 0, exam: 0, examMax: 0, got: 0, max: 0 });
+      const sub = row.subjects.get(subjectId);
+      const score = Number(m.score) || 0, maxScore = Number(m.maxScore) || 0;
+      sub.ca += score; sub.caMax += maxScore; sub.got += score; sub.max += maxScore;
+      row.got += score; row.max += maxScore;
+    });
+    exam.forEach(m => {
+      const sid = String(m.studentId || ""); if (!sid || !byStudent.has(sid)) return;
+      const row = byStudent.get(sid);
+      const subjectId = String(m.subjectId || m.subject || m.subjectName || "unknown");
+      const subjectName = m.subjectName || m.subject || "Unknown subject";
+      if (!row.subjects.has(subjectId)) row.subjects.set(subjectId, { subjectId, subjectName, ca: 0, caMax: 0, exam: 0, examMax: 0, got: 0, max: 0 });
+      const sub = row.subjects.get(subjectId);
+      const score = Number(m.score) || 0, maxScore = Number(m.maxScore) || 0;
+      sub.exam += score; sub.examMax += maxScore; sub.got += score; sub.max += maxScore;
+      row.got += score; row.max += maxScore;
+    });
+    const ranked = [...byStudent.values()].map(st => {
+      const average = st.max ? Math.round(st.got / st.max * 1000) / 10 : 0;
+      const subjects = [...st.subjects.values()].sort((a, b) => a.subjectName.localeCompare(b.subjectName)).map(sub => {
+        const pct = sub.max ? Math.round(sub.got / sub.max * 1000) / 10 : 0;
+        return {
+          subjectId: sub.subjectId, subjectName: sub.subjectName,
+          caScore: sub.ca, caMaxScore: sub.caMax, examScore: sub.exam, examMaxScore: sub.examMax,
+          totalScore: sub.got, totalMaxScore: sub.max, percentage: pct, grade: gradeOf(pct), pendingApproval: 0
+        };
+      });
+      return { ...st, average, grade: gradeOf(average), subjectCount: subjects.length, subjects };
+    }).sort((a, b) => b.average - a.average || String(a.studentName).localeCompare(String(b.studentName)));
+    let lastPct = null, lastRank = 0;
+    ranked.forEach((st, index) => {
+      if (st.max) {
+        if (lastPct === null || st.average !== lastPct) lastRank = index + 1;
+        lastPct = st.average;
+        st.position = lastRank;
+      } else st.position = "—";
+    });
+    if (!ranked.length) throw new Error("No student mark totals could be calculated from the approved records.");
+    const makeId = value => String(value || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+    const classPeers = ranked.map(r => Number(r.average)).filter(n => !isNaN(n));
+    const classStats = { classSize: classPeers.length, classLowest: classPeers.length ? Math.min(...classPeers) : null, classHighest: classPeers.length ? Math.max(...classPeers) : null };
+    const docsToWrite = [];
+    const preserved = { sheets: 0, reports: 0, broad: 0 };
+    for (const row of ranked) {
+      const sheetId = "auto_" + makeId(sessionId) + "_" + makeId(termId) + "_" + makeId(row.studentId);
+      const sheetRef = nkDoc(ctx, "resultSheets", sheetId);
+      const sheetSnap = await getDoc(sheetRef);
+      let skipSheet = false;
+      if (sheetSnap.exists()) {
+        const old = sheetSnap.data(), st = String(old.status || "").toLowerCase();
+        if (["submitted", "approved", "published", "issued"].includes(st) || old.published === true || old.approved === true) {
+          skipSheet = true; preserved.sheets++;
+        }
+      }
+      if (!skipSheet) {
+        docsToWrite.push({ ref: sheetRef, data: {
+          schoolId: ctx.schoolId, outputType: "student_result_sheet", generated: true, preparedByOwner: true,
+          session: sName || "", sessionId, term: tName || "", termId,
+          classId: row.classId || classId, className: row.className || cName, arm: row.arm || "",
+          studentId: row.studentId, studentName: row.studentName, admissionNo: row.admissionNo, parentUid: row.parentUid || "",
+          subjectCount: row.subjectCount, subjects: row.subjects,
+          totalScore: row.got, totalMaxScore: row.max, average: row.average, grade: row.grade, position: row.position,
+          status: "submitted", approved: false, published: false, isPublished: false,
+          approvedAt: null, publishedAt: null, returnedAt: null, submittedAt: serverTimestamp(),
+          createdBy: ctx.uid, createdByCode: "platform_owner",
+          createdAt: sheetSnap.exists() ? (sheetSnap.data().createdAt || serverTimestamp()) : serverTimestamp(),
+          updatedAt: serverTimestamp()
+        }});
+      }
+      const reportId = "auto_rc_" + makeId(sessionId) + "_" + makeId(termId) + "_" + makeId(row.studentId);
+      const reportRef = nkDoc(ctx, "reportCards", reportId);
+      const reportSnap = await getDoc(reportRef);
+      let skipReport = false;
+      let teacherRemark = "", principalRemark = "";
+      if (reportSnap.exists()) {
+        const old = reportSnap.data(), st = String(old.status || "").toLowerCase();
+        if (["submitted", "ready", "approved", "published", "issued"].includes(st) || old.approved === true || old.published === true) {
+          skipReport = true; preserved.reports++;
+        } else {
+          teacherRemark = old.teacherRemark || "";
+          principalRemark = old.principalRemark || "";
+        }
+      }
+      if (!skipReport) {
+        docsToWrite.push({ ref: reportRef, data: {
+          schoolId: ctx.schoolId, outputType: "student_report_card", generated: true, preparedByOwner: true,
+          session: sName || "", sessionId, term: tName || "", termId,
+          classId: row.classId || classId, className: row.className || cName, arm: row.arm || "",
+          studentId: row.studentId, studentName: row.studentName, admissionNo: row.admissionNo, parentUid: row.parentUid || "",
+          resultSheetId: sheetId, ...classStats,
+          subjectCount: row.subjectCount, subjects: row.subjects,
+          totalScore: row.got, totalMaxScore: row.max, average: row.average, grade: row.grade, position: row.position,
+          teacherRemark, principalRemark,
+          status: "submitted", approved: false, published: false, isPublished: false,
+          approvedAt: null, publishedAt: null, returnedAt: null, submittedAt: serverTimestamp(),
+          createdBy: ctx.uid, createdByCode: "platform_owner",
+          createdAt: reportSnap.exists() ? (reportSnap.data().createdAt || serverTimestamp()) : serverTimestamp(),
+          updatedAt: serverTimestamp()
+        }});
+      }
+    }
+    const broadId = "auto_" + makeId(sessionId) + "_" + makeId(termId) + "_" + makeId(classId);
+    const broadRef = nkDoc(ctx, "broadsheets", broadId);
+    const broadSnap = await getDoc(broadRef);
+    let skipBroad = false;
+    if (broadSnap.exists()) {
+      const old = broadSnap.data(), st = String(old.status || "").toLowerCase();
+      if (["submitted", "approved", "published", "issued"].includes(st) || old.published === true || old.approved === true) {
+        skipBroad = true; preserved.broad++;
+      }
+    }
+    if (!skipBroad) {
+      const classAverage = ranked.length ? Math.round(ranked.reduce((n, r) => n + Number(r.average || 0), 0) / ranked.length * 10) / 10 : 0;
+      docsToWrite.push({ ref: broadRef, data: {
+        schoolId: ctx.schoolId, outputType: "class_broadsheet", generated: true, preparedByOwner: true,
+        session: sName || "", sessionId, term: tName || "", termId,
+        classId, className: cName,
+        subjectNames: [...new Set(ranked.flatMap(r => r.subjects.map(sub => sub.subjectName)))],
+        students: ranked.map(r => ({
+          studentId: r.studentId, studentName: r.studentName, admissionNo: r.admissionNo,
+          totalScore: r.got, totalMaxScore: r.max, average: r.average, grade: r.grade, position: r.position
+        })),
+        studentCount: ranked.length, classAverage,
+        status: "submitted", approved: false, published: false, isPublished: false,
+        approvedAt: null, publishedAt: null, returnedAt: null, submittedAt: serverTimestamp(),
+        createdBy: ctx.uid, createdByCode: "platform_owner",
+        createdAt: broadSnap.exists() ? (broadSnap.data().createdAt || serverTimestamp()) : serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }});
+    }
+    if (!docsToWrite.length) {
+      throw new Error("Result sheets, report cards and broadsheet already exist for this session, term and class. Existing records were left unchanged. Use Approve / Publish on the existing submitted records.");
+    }
+    const meta = {
+      action: "results.prepareOutputs",
+      label: "Prepared report cards, result sheets and broadsheet from approved marks · " + sName + " · " + tName + " · " + cName,
+      type: "reportCards",
+      name: cName + " (" + docsToWrite.length + " output record(s))"
+    };
+    await nkRun(ctx, meta, async () => {
+      for (let i = 0; i < docsToWrite.length; i += 400) {
+        const b = writeBatch(db);
+        docsToWrite.slice(i, i + 400).forEach(item => b.set(item.ref, item.data, { merge: true }));
+        if (i === 0) nkLogInto(b, ctx, meta);
+        await b.commit();
+      }
+    });
+    // Parent mirror refresh so linked parents see structure once published later
+    if (typeof window.NAFBASEParentSyncSchool === "function") {
+      try { await window.NAFBASEParentSyncSchool(ctx.schoolId); } catch (e) { /* non-fatal */ }
+    }
+    toast("Prepared " + docsToWrite.length + " output record(s) from approved marks.");
+    await reloadMarks();
+  }
+
   async function applyOutputStatus(collection, action) {
     nkMsg(msg, "");
     if (!sessionId || !termId || !classId) throw new Error("Select session, term and class first.");
@@ -14244,10 +14476,10 @@ async function nkResultsReviewModule(ctx, host, mode) {
     reportcards: "Report Cards Management",
     broadsheet: "Broadsheet"
   };
-  const notes = {
-    results: "Select session, term and class. Review submitted CA and examination marks. Approve, return for correction, or publish. Publishing results does not publish report cards.",
-    reportcards: "Select session, term and class, then publish report cards independently. This does not publish subject results.",
-    broadsheet: "Select session, term and class to view the complete class results sheet. Print or save as PDF. Broadsheet is not required for publishing results or report cards."
+    const notes = {
+    results: "Select session, term and class. Approve or return submitted marks, then publish. Publishing marks does not create report cards — use Report Cards Management → Prepare from approved marks.",
+    reportcards: "Select session, term and class. If counts are zero after marks approval, press Prepare from approved marks (uses Results Management approved records; no teacher resubmission). Then Approve and Publish report cards for Parents.",
+    broadsheet: "Select session, term and class. Prepare from approved marks if no broadsheet exists yet, then review, approve and publish."
   };
   const pageTitle = titles[mode] || titles.results;
   const pageNote = notes[mode] || notes.results;
@@ -14262,12 +14494,20 @@ async function nkResultsReviewModule(ctx, host, mode) {
   );
   const reportBar = el("div", { class: "nk-bar", style: "margin-top:8px" },
     nkBtn("View records", act(async () => { await reloadMarks(); toast("Report cards loaded."); })),
+    nkBtn("Prepare from approved marks", act(async () => {
+      if (await nkAsk("Prepare report cards from approved marks?", el("p", { class: "nk-note", text: "This builds Result Sheets, Report Cards and a Broadsheet for the selected session, term and class from marks you already approved in Results Management. Existing submitted, approved or published outputs are not overwritten. Teachers do not need to resubmit marks." }), "Prepare", false))
+        await prepareOutputsFromApprovedMarks();
+    })),
     nkBtn("Approve report cards", act(async () => { if (await nkAsk("Approve report cards?", "Approve the linked report cards for the selected session, term and class?", "Approve", false)) await applyReportStatus("approve"); }), "sec"),
     nkBtn("Publish report cards", act(async () => { if (await nkAsk("Publish report cards?", "Only approved report cards with a verified student link will be issued to Parents under Report Cards.", "Publish", false)) await applyReportStatus("publish"); })),
     nkBtn("Return report cards", act(async () => { if (await nkAsk("Return report cards?", "Return the selected report cards to draft for correction.", "Return", true)) await applyReportStatus("return"); }), "sec")
   );
   const broadBar = el("div", { class: "nk-bar" },
     nkBtn("View broadsheet", act(async () => { await reloadMarks(); toast("Broadsheet loaded."); })),
+    nkBtn("Prepare from approved marks", act(async () => {
+      if (await nkAsk("Prepare broadsheet from approved marks?", el("p", { class: "nk-note", text: "Builds Result Sheets, Report Cards and Broadsheet for this class from approved marks. Existing submitted/approved/published outputs are preserved." }), "Prepare", false))
+        await prepareOutputsFromApprovedMarks();
+    }), "sec"),
     nkBtn("Print / Save PDF", act(async () => {
       const sName = selectionNames().sName, tName = selectionNames().tName, cName = selectionNames().cName;
       const w = window.open("", "_blank");
