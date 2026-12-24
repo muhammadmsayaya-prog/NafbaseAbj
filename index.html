@@ -409,6 +409,59 @@ dialog::backdrop{background:#000a}
 @media(max-width:600px){.parent-page-top{padding:15px}.parent-child-select{width:100%}.parent-table{min-width:500px}.parent-info-grid{grid-template-columns:1fr 1fr}}
 @media print{.school-sidebar,.school-topbar,.parent-page-top,.parent-actions,.school-back-btn,.school-menu-toggle{display:none!important}.school-main{margin:0!important}.school-workspace,.parent-dashboard{padding:0!important}.parent-panel{break-inside:avoid;box-shadow:none!important}}
 .nafbase-print-document{background:#fff;color:#17251c;border:1px solid #dce7df;border-radius:12px;padding:24px;margin:12px 0;max-width:900px}.nafbase-print-head{text-align:center;border-bottom:2px solid #07552c;padding-bottom:14px;margin-bottom:16px}.nafbase-print-head h2{margin:0 0 5px;color:#07552c}.nafbase-print-head p{margin:3px 0;color:#52645a;font-size:12px}.nafbase-print-title{text-align:center;margin:14px 0;font-weight:800;letter-spacing:.5px}.nafbase-print-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;margin:12px 0 16px;font-size:12px}.nafbase-print-meta div{border-bottom:1px solid #e6eee8;padding:5px 0}.nafbase-print-meta b{color:#315440}.nafbase-print-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.nafbase-print-summary div{border:1px solid #dce7df;border-radius:7px;padding:9px;text-align:center}.nafbase-print-summary small{display:block;color:#66786d;font-size:10px}.nafbase-print-summary strong{display:block;margin-top:4px;color:#07552c}.nafbase-print-remarks{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.nafbase-print-remarks div{border-top:1px solid #7d8b82;padding-top:7px;font-size:11px;min-height:40px}.nafbase-print-signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}.nafbase-print-signatures div{border-top:1px solid #68766d;text-align:center;padding-top:6px;font-size:11px}@page{size:A4 portrait;margin:12mm}
+
+/* Official report sheet — screen preview (compact) + print fidelity */
+.srs-host{max-width:720px;margin:0 auto}
+.sabeel-report-sheet{
+  border:5px solid #1a73e8;padding:14px 14px 16px;background:#fff;color:#111;
+  font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;
+  box-sizing:border-box;
+}
+.srs-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+.srs-header-text{flex:1;text-align:center;line-height:1.35}
+.srs-arabic{font-size:15px;font-weight:700;direction:rtl}
+.srs-name{font-size:14px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
+.srs-addr{font-size:12px;font-weight:700}
+.srs-title{font-size:13px;font-weight:800;margin-top:4px;text-transform:uppercase}
+.srs-logo{width:64px;height:64px;object-fit:contain;flex-shrink:0}
+.srs-logo-fallback{
+  width:64px;height:64px;border:1px dashed #999;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:10px;color:#666;flex-shrink:0
+}
+.sabeel-report-sheet table{width:100%;border-collapse:collapse}
+.srs-info td,.srs-aff th,.srs-aff td,.srs-academic th,.srs-academic td{
+  border:1px solid #111;padding:5px 6px;font-size:11px;vertical-align:middle
+}
+.srs-info{margin-bottom:8px}
+.srs-info td{width:50%;text-align:left}
+.srs-aff-wrap{display:flex;gap:10px;align-items:stretch;margin-bottom:8px}
+.srs-aff-left{flex:1;min-width:0}
+.srs-aff th,.srs-aff td{text-align:center}
+.srs-aff td:first-child,.srs-aff th:first-child{text-align:left;width:38%}
+.srs-key{width:32%;border:1px solid #111;padding:8px 10px;font-size:11px;line-height:1.45}
+.srs-section-label{font-weight:800;font-size:11px;margin-bottom:6px;text-transform:uppercase}
+.srs-academic-title{text-align:center;color:#1a73e8;font-weight:800;font-size:13px;margin:10px 0 6px}
+.srs-academic th{font-weight:800;text-align:left}
+.srs-ar{text-align:right!important;direction:rtl}
+.srs-remark{margin:8px 0 2px;font-size:12px}
+.srs-sign{margin:12px 0 0;font-size:12px}
+.srs-actions{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}
+@media (max-width:560px){
+  .srs-aff-wrap{flex-direction:column}
+  .srs-key{width:100%}
+  .srs-logo,.srs-logo-fallback{width:52px;height:52px}
+}
+/* When falling back to in-page print, keep report sheet border and A4-friendly size */
+@media print{
+  body.nafbase-printing .sabeel-report-sheet{
+    border:5px solid #1a73e8!important;padding:12px 14px!important;max-width:none!important;
+    width:100%!important;margin:0!important;box-shadow:none!important;
+    -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+  }
+  body.nafbase-printing .srs-actions,body.nafbase-printing .parent-actions{display:none!important}
+  body.nafbase-printing .srs-logo,body.nafbase-printing .srs-logo-fallback{width:56px!important;height:56px!important}
+}
+
 @media print{body.nafbase-printing *{visibility:hidden!important}body.nafbase-printing .nafbase-print-target,body.nafbase-printing .nafbase-print-target *{visibility:visible!important}body.nafbase-printing .nafbase-print-target{display:block!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;break-inside:avoid!important}body.nafbase-printing .nafbase-print-target .parent-table-wrap{overflow:visible!important;border:0!important}body.nafbase-printing .nafbase-print-target .parent-table{min-width:0!important;width:100%!important;font-size:10px!important}body.nafbase-printing .nafbase-print-target .parent-table th,body.nafbase-printing .nafbase-print-target .parent-table td{padding:6px 5px!important}body.nafbase-printing .nafbase-print-target .parent-actions{display:none!important}.nafbase-print-document{padding:0!important}.nafbase-print-summary{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 </style>
 
@@ -4617,49 +4670,237 @@ function parentStandardReport(card, child, sctx) {
   const school = sctx.school || {};
   const items = affItems.length ? affItems : ["Punctuality", "Neatness", "Politeness", "Honesty", "Attentiveness", "General Conduct"];
   const letters = scale.map(g => g.grade).slice(0, 8);
-  const accent = "#1a73e8";
-  const border = "#1a73e8";
-  const B = "border:1px solid #111;padding:8px 10px;text-align:left;vertical-align:middle";
-  const mk = (tag, text, style) => el(tag, { style: style || B, text: text == null ? "" : String(text) });
   const subjects = Array.isArray(card.subjects) ? card.subjects : [];
   const caMax = (subjects.find(s => s.caMaxScore) || {}).caMaxScore || 30, exMax = (subjects.find(s => s.examMaxScore) || {}).examMaxScore || 70;
   const cls = String(card.className || (child && child.className) || "");
   const level = /primary/i.test(cls) ? "PRIMARY" : /nursery|kg|creche/i.test(cls) ? "NURSERY" : /jss|sss|secondary/i.test(cls) ? "SECONDARY" : "";
   const st = sctx.state || {}, samePeriod = st.termId && card.termId && String(st.termId) === String(card.termId);
-  const info = [
-    ["Pupil's Name: " + String(card.studentName || (child && child.fullName) || "").toUpperCase(), "No. of Pupils in the Class: " + (card.classSize || "")],
+  const logoSrc = String(school.logoDataUrl || school.logo || school.logoUrl || school.brandLogo || "").trim();
+  const arabicName = nfbIsSabeel(school) ? "مدرسة سبيل الهدى الإسلامية" : String(school.arabicName || "");
+  const schoolName = nfbIsSabeel(school) ? "MADRASATU SABEELIL-HUDA AL-ISLAMYYAH" : String(school.name || school.schoolName || "SCHOOL");
+  const schoolAddr = nfbIsSabeel(school)
+    ? "NIGERIAN AIR FORCE BASE CENTRAL MOSQUE\nASKORO, ABUJA"
+    : String(school.address || school.schoolAddress || [school.city, school.state].filter(Boolean).join(", ") || "");
+  const pupilName = String(card.studentName || (child && (child.fullName || child.name)) || "").toUpperCase();
+  const termCloses = (card.termCloses || card.termEnd || (samePeriod && (st.termCloses || st.termEndDate || st.endDate)) || "");
+  const nextTerm = (card.nextTermBegins || card.nextTermStart || (samePeriod && (st.nextTermBegins || st.nextTermDate || st.nextTermStart)) || "");
+  const infoPairs = [
+    ["Pupil's Name: " + pupilName, "No. of Pupils in the Class: " + (card.classSize != null ? card.classSize : "")],
     ["Pupil's Average: " + (card.average == null ? "" : card.average), "Lowest Average in the Class: " + (card.classLowest == null ? "" : card.classLowest)],
     ["Class: " + cls, "Highest Average in the Class: " + (card.classHighest == null ? "" : card.classHighest)],
     ["Session: " + (card.session || ""), "Term: " + (card.term || "")],
-    ["Term Closes: " + (card.termCloses || (samePeriod ? (st.termCloses || "") : "")), "Next Term Begins: " + (card.nextTermBegins || (samePeriod ? (st.nextTermBegins || "") : ""))]
+    ["Term Closes: " + (termCloses || ""), "Next Term Begins: " + (nextTerm || "")]
   ];
-  const infoTable = el("table", { style: "width:100%;border-collapse:collapse;margin:14px 0" }, ...info.map(r => el("tr", null, mk("td", r[0], B + ";width:50%"), mk("td", r[1], B))));
-  const aff = card.affective && typeof card.affective === "object" ? card.affective : {};
-  const affTable = el("table", { style: "border-collapse:collapse;width:100%" },
-    el("tr", null, mk("th", "", B), ...letters.map(l => mk("th", l, B + ";text-align:center;width:34px"))),
-    ...items.map(n => el("tr", null, mk("td", n, B), ...letters.map(l => mk("td", String(aff[n] || "").toUpperCase() === l ? "✓" : "", B + ";text-align:center")))));
-  const key = el("div", { style: "padding:10px 12px" }, el("strong", { text: "KEY TO GRADING" }), ...scale.map(g => el("div", { text: g.grade + " = " + g.min + "-" + g.max + "%" })));
-  const affBlock = el("div", { style: "display:flex;border:1px solid #111;margin:12px 0" },
-    el("div", { style: "flex:1.3;padding:10px;border-right:1px solid #111" }, el("strong", { text: "AFFECTIVE DOMAIN", style: "display:block;margin-bottom:10px" }), affTable), el("div", { style: "flex:1" }, key));
-  const rows = subjects.map((s, i) => {
-    const total = Number(s.totalScore != null ? s.totalScore : (Number(s.caScore) || 0) + (Number(s.examScore) || 0)), max = Number(s.totalMaxScore) || (caMax + exMax);
-    const nm = String(s.subjectName || ""), ar = s.arabicName || NFB_ARABIC_SUBJECTS[nm.toLowerCase().replace(/[^a-z]/g, "")] || "";
-    return el("tr", null, mk("td", i + 1), mk("td", nm.toUpperCase()), mk("td", s.caScore == null ? "" : s.caScore), mk("td", s.examScore == null ? "" : s.examScore), mk("td", total), mk("td", s.grade || gradeOf(max ? Math.round(total / max * 1000) / 10 : 0)), mk("td", ar, B + ";text-align:right"));
+  const gradeKey = scale.map(g => g.grade + " = " + g.min + (g.max != null ? "-" + g.max : "+") + "%").join("\n");
+
+  // Build DOM for on-screen preview (compact, readable — not oversized)
+  const logoNode = logoSrc
+    ? el("img", { class: "srs-logo", src: logoSrc, alt: schoolName })
+    : el("div", { class: "srs-logo srs-logo-fallback", text: "LOGO" });
+
+  const header = el("div", { class: "srs-header" },
+    el("div", { class: "srs-header-text" },
+      arabicName ? el("div", { class: "srs-arabic", text: arabicName }) : null,
+      el("div", { class: "srs-name", text: schoolName }),
+      ...String(schoolAddr).split("\n").filter(Boolean).map(line => el("div", { class: "srs-addr", text: line })),
+      el("div", { class: "srs-title", text: "REPORT SHEET" + (level ? " [ " + level + " ]" : "") })
+    ),
+    logoNode
+  );
+
+  const infoTable = el("table", { class: "srs-info" });
+  infoPairs.forEach(([a, b]) => {
+    infoTable.append(el("tr", null,
+      el("td", { text: a }),
+      el("td", { text: b })
+    ));
   });
-  const academic = el("table", { style: "width:100%;border-collapse:collapse;margin-top:6px" },
-    el("tr", null, ...["S/N", "SUBJECT", "GENERAL C.A " + caMax + "%", "EXAM " + exMax + "%", "TOTAL", "GRADE"].map(t => mk("th", t, B + ";font-weight:700")), mk("th", "المواد", B + ";text-align:right")), ...rows);
-  const sheet = el("article", { class: "sabeel-report-sheet", style: "border:6px solid #1a73e8;padding:22px 20px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;max-width:900px;margin:0 auto" },
-    el("div", { style: "text-align:center;line-height:1.7" }, el("div", { text: nfbIsSabeel(school) ? "مدرسة سبيل الهدى الإسلامية" : String(school.arabicName || ""), style: "font-size:24px;font-weight:700;direction:rtl" }),
-      el("div", { text: nfbIsSabeel(school) ? "MADRASATU SABEELIL-HUDA AL-ISLAMYYAH" : String(school.name || school.schoolName || "SCHOOL"), style: "font-size:20px;font-weight:700" }), el("div", { text: nfbIsSabeel(school) ? "NIGERIAN AIR FORCE BASE CENTRAL MOSQUE ASKORO, ABUJA" : String(school.address || school.schoolAddress || ""), style: "font-size:19px;font-weight:700" }),
-      el("div", { text: "REPORT SHEET" + (level ? " [ " + level + " ]" : ""), style: "font-size:20px;font-weight:700" })),
-    infoTable, affBlock, el("div", { text: "ACADEMIC RECORD", style: "text-align:center;color:" + accent + ";font-weight:700;font-size:20px;margin:14px 0 6px" }), academic,
-    el("p", { text: "CLASS TEACHER'S REMARK: " + (card.teacherRemark || ""), style: "margin:14px 0 4px;font-size:16px" }),
-    el("p", { text: "HEADMASTER'S REMARK: " + (card.principalRemark || ""), style: "margin:4px 0;font-size:16px" }),
-    el("p", { text: "SIGNATURE: ..............................", style: "margin:14px 0 0;font-size:16px" }));
-  const print = () => parentPrintDocument(sheet);
-  return el("div", null, sheet, el("div", { style: "display:flex;gap:10px;margin:14px 0" },
-    el("button", { class: "school-btn", type: "button", text: "Print", onclick: print }),
-    el("button", { class: "school-btn", type: "button", text: "Download PDF", onclick: print })));
+
+  const affTable = el("table", { class: "srs-aff" });
+  affTable.append(el("tr", null, el("th", { text: "" }), ...letters.map(L => el("th", { text: L }))));
+  items.forEach(name => {
+    affTable.append(el("tr", null, el("td", { text: name }), ...letters.map(() => el("td", { text: "" }))));
+  });
+  const keyLines = scale.map(g => el("div", { text: g.grade + " = " + g.min + (g.max != null ? "-" + g.max : "+") + "%" }));
+  const affBlock = el("div", { class: "srs-aff-wrap" },
+    el("div", { class: "srs-aff-left" },
+      el("div", { class: "srs-section-label", text: "AFFECTIVE DOMAIN" }),
+      affTable
+    ),
+    el("div", { class: "srs-key" },
+      el("div", { class: "srs-section-label", text: "KEY TO GRADING" }),
+      ...keyLines
+    )
+  );
+
+  const rows = subjects.map((s, i) => {
+    const total = (Number(s.caScore) || 0) + (Number(s.examScore) || 0);
+    const max = (Number(s.caMaxScore) || 0) + (Number(s.examMaxScore) || 0) || (Number(s.totalMaxScore) || 0);
+    const nm = String(s.subjectName || s.subject || "");
+    const ar = s.arabicName || NFB_ARABIC_SUBJECTS[nm.toLowerCase().replace(/[^a-z]/g, "")] || "";
+    const gr = s.grade || gradeOf(max ? Math.round(total / max * 1000) / 10 : 0);
+    return el("tr", null,
+      el("td", { text: String(i + 1) }),
+      el("td", { text: nm.toUpperCase() }),
+      el("td", { text: s.caScore == null ? "" : String(s.caScore) }),
+      el("td", { text: s.examScore == null ? "" : String(s.examScore) }),
+      el("td", { text: String(total) }),
+      el("td", { text: gr }),
+      el("td", { class: "srs-ar", text: ar })
+    );
+  });
+  const academic = el("table", { class: "srs-academic" },
+    el("tr", null,
+      el("th", { text: "S/N" }), el("th", { text: "SUBJECT" }),
+      el("th", { text: "GENERAL C.A " + caMax + "%" }), el("th", { text: "EXAM " + exMax + "%" }),
+      el("th", { text: "TOTAL" }), el("th", { text: "GRADE" }), el("th", { class: "srs-ar", text: "المواد" })
+    ),
+    ...rows
+  );
+
+  const sheet = el("article", { class: "sabeel-report-sheet" },
+    header,
+    infoTable,
+    affBlock,
+    el("div", { class: "srs-academic-title", text: "ACADEMIC RECORD" }),
+    academic,
+    el("p", { class: "srs-remark", text: "CLASS TEACHER'S REMARK: " + (card.teacherRemark || "") }),
+    el("p", { class: "srs-remark", text: "HEADMASTER'S REMARK: " + (card.principalRemark || "") }),
+    el("p", { class: "srs-sign", text: "SIGNATURE: .............................." })
+  );
+
+  const buildPrintHtml = () => {
+    const esc = s => String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const logoHtml = logoSrc
+      ? `<img class="srs-logo" src="${logoSrc.replace(/"/g, "")}" alt="School logo" />`
+      : `<div class="srs-logo srs-logo-fallback">LOGO</div>`;
+    const addrHtml = String(schoolAddr).split("\n").filter(Boolean).map(l => `<div class="srs-addr">${esc(l)}</div>`).join("");
+    const infoHtml = infoPairs.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("");
+    const affHead = `<tr><th></th>${letters.map(L => `<th>${esc(L)}</th>`).join("")}</tr>`;
+    const affBody = items.map(name => `<tr><td>${esc(name)}</td>${letters.map(() => "<td></td>").join("")}</tr>`).join("");
+    const keyHtml = scale.map(g => `<div>${esc(g.grade + " = " + g.min + (g.max != null ? "-" + g.max : "+") + "%")}</div>`).join("");
+    const subHtml = subjects.map((s, i) => {
+      const total = (Number(s.caScore) || 0) + (Number(s.examScore) || 0);
+      const max = (Number(s.caMaxScore) || 0) + (Number(s.examMaxScore) || 0) || (Number(s.totalMaxScore) || 0);
+      const nm = String(s.subjectName || s.subject || "");
+      const ar = s.arabicName || NFB_ARABIC_SUBJECTS[nm.toLowerCase().replace(/[^a-z]/g, "")] || "";
+      const gr = s.grade || gradeOf(max ? Math.round(total / max * 1000) / 10 : 0);
+      return `<tr><td>${i + 1}</td><td>${esc(nm.toUpperCase())}</td><td>${s.caScore == null ? "" : esc(s.caScore)}</td><td>${s.examScore == null ? "" : esc(s.examScore)}</td><td>${esc(total)}</td><td>${esc(gr)}</td><td class="srs-ar">${esc(ar)}</td></tr>`;
+    }).join("");
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Report Sheet · ${esc(pupilName)}</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sabeel-report-sheet {
+    border: 5px solid #1a73e8;
+    padding: 14px 16px 16px;
+    background: #fff;
+    width: 100%;
+    max-width: 190mm;
+    margin: 0 auto;
+    color: #111;
+  }
+  .srs-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .srs-header-text { flex: 1; text-align: center; line-height: 1.35; }
+  .srs-arabic { font-size: 15px; font-weight: 700; direction: rtl; }
+  .srs-name { font-size: 14px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+  .srs-addr { font-size: 12px; font-weight: 700; }
+  .srs-title { font-size: 13px; font-weight: 800; margin-top: 4px; text-transform: uppercase; }
+  .srs-logo { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; }
+  .srs-logo-fallback {
+    width: 64px; height: 64px; border: 1px dashed #999; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; color: #666; flex-shrink: 0;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  .srs-info td, .srs-aff th, .srs-aff td, .srs-academic th, .srs-academic td {
+    border: 1px solid #111; padding: 5px 6px; font-size: 11px; vertical-align: middle;
+  }
+  .srs-info { margin-bottom: 8px; }
+  .srs-info td { width: 50%; text-align: left; }
+  .srs-aff-wrap { display: flex; gap: 10px; align-items: stretch; margin-bottom: 8px; }
+  .srs-aff-left { flex: 1; min-width: 0; }
+  .srs-aff { width: 100%; }
+  .srs-aff th, .srs-aff td { text-align: center; }
+  .srs-aff td:first-child, .srs-aff th:first-child { text-align: left; width: 38%; }
+  .srs-key {
+    width: 32%; border: 1px solid #111; padding: 8px 10px; font-size: 11px; line-height: 1.45;
+  }
+  .srs-section-label { font-weight: 800; font-size: 11px; margin-bottom: 6px; text-transform: uppercase; }
+  .srs-academic-title { text-align: center; color: #1a73e8; font-weight: 800; font-size: 13px; margin: 10px 0 6px; }
+  .srs-academic th { font-weight: 800; text-align: left; }
+  .srs-academic td { text-align: left; }
+  .srs-ar { text-align: right !important; direction: rtl; }
+  .srs-remark { margin: 8px 0 2px; font-size: 12px; }
+  .srs-sign { margin: 12px 0 0; font-size: 12px; }
+  @media print {
+    body { margin: 0; }
+    .sabeel-report-sheet { border-width: 5px; max-width: none; box-shadow: none; }
+  }
+</style></head><body>
+<article class="sabeel-report-sheet">
+  <div class="srs-header">
+    <div class="srs-header-text">
+      ${arabicName ? `<div class="srs-arabic">${esc(arabicName)}</div>` : ""}
+      <div class="srs-name">${esc(schoolName)}</div>
+      ${addrHtml}
+      <div class="srs-title">${esc("REPORT SHEET" + (level ? " [ " + level + " ]" : ""))}</div>
+    </div>
+    ${logoHtml}
+  </div>
+  <table class="srs-info">${infoHtml}</table>
+  <div class="srs-aff-wrap">
+    <div class="srs-aff-left">
+      <div class="srs-section-label">AFFECTIVE DOMAIN</div>
+      <table class="srs-aff">${affHead}${affBody}</table>
+    </div>
+    <div class="srs-key">
+      <div class="srs-section-label">KEY TO GRADING</div>
+      ${keyHtml}
+    </div>
+  </div>
+  <div class="srs-academic-title">ACADEMIC RECORD</div>
+  <table class="srs-academic">
+    <tr>
+      <th>S/N</th><th>SUBJECT</th><th>GENERAL C.A ${esc(caMax)}%</th><th>EXAM ${esc(exMax)}%</th>
+      <th>TOTAL</th><th>GRADE</th><th class="srs-ar">المواد</th>
+    </tr>
+    ${subHtml}
+  </table>
+  <p class="srs-remark">CLASS TEACHER'S REMARK: ${esc(card.teacherRemark || "")}</p>
+  <p class="srs-remark">HEADMASTER'S REMARK: ${esc(card.principalRemark || "")}</p>
+  <p class="srs-sign">SIGNATURE: ..............................</p>
+</article>
+<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},200);}<\/script>
+</body></html>`;
+  };
+
+  const doPrint = () => {
+    const w = window.open("", "_blank");
+    if (!w) {
+      // Fallback: in-page print of the sheet
+      parentPrintDocument(sheet);
+      return;
+    }
+    w.document.open();
+    w.document.write(buildPrintHtml());
+    w.document.close();
+  };
+
+  return el("div", { class: "srs-host" },
+    sheet,
+    el("div", { class: "srs-actions parent-actions" },
+      el("button", { class: "school-btn", type: "button", text: "Print", onclick: doPrint }),
+      el("button", { class: "school-btn", type: "button", text: "Download PDF", onclick: doPrint })
+    )
+  );
 }
 function parentChildPicker() {
   const select = el("select", { class: "parent-child-select", "aria-label": "Select child" });
