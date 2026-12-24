@@ -1268,7 +1268,7 @@ async function submitUidStep() {
   const schoolId = sessionStorage.getItem("nfbSelectedSchoolId");
   try {
     if (Date.now() < uidLockUntil) throw new Error("Too many wrong UIDs. Wait " + Math.ceil((uidLockUntil - Date.now()) / 1000) + " seconds and try again.");
-    if (!/^(HEAD|PRN|VPN|TCH|FM|ACC|LIB|SP)[0-9]{4,}$/.test(uid)) throw new Error("This is not a valid UID. Examples: HEAD0001, TCH0001, SP0001.");
+    if (!/^(HEAD|PRN|VPN|TCH|FM|ACC|LIB|SP)[0-9]{4}$/.test(uid)) throw new Error("This is not a valid UID. Examples: HEAD0001, TCH0001, SP0001.");
     if (!schoolId) throw new Error("Your school session expired. Choose your school again.");
     btn.disabled = true; btn.textContent = "VERIFYING...";
     let gate;
@@ -1377,7 +1377,7 @@ onAuthStateChanged(auth, async user => {
       if (access.role === "parent") {
         let acct = null;
         try { const us = await getDoc(doc(db, "schools", selectedSchoolId, "users", String(access.uid || "_"))); acct = us.exists() ? us.data() : null; } catch (e) { acct = null; }
-        if (!/^SP[0-9]{4,}$/.test(String(access.uid || "")) || !acct || acct.schoolId !== selectedSchoolId || acct.uid !== access.uid || acct.role !== "parent" || acct.deleted === true) {
+        if (!/^SP[0-9]{4}$/.test(String(access.uid || "")) || !acct || acct.schoolId !== selectedSchoolId || acct.uid !== access.uid || acct.role !== "parent" || acct.deleted === true) {
           await rejectSession("This Parent / Sponsor account could not be verified for the selected school."); return;
         }
         if (acct.status !== "active") { await rejectSession("This account is suspended or deactivated. Contact the Platform Owner."); return; }
@@ -1449,16 +1449,16 @@ const SCHOOL_MENU = [
   { group: "Admission", items: [
     { id: "admission-apps", label: "Admission Applications", collection: "admissionApplications", fields: [F("applicantName","Applicant name"),F("seekingClass","Class applied for"),F("date","Date","date"),F("phone","Phone"),F("status","Status"),F("notes","Notes","textarea")] },
     { id: "admission-new", label: "New Admission", collection: "admissionApplications", fields: [F("applicantName","Applicant name"),F("seekingClass","Class"),F("date","Date","date"),F("status","Status")] },
-    { id: "admission-records", label: "Admission Records", collection: "admissionHistory", fields: [F("studentName","Student name"),F("admissionNo","Admission no."),F("className","Class"),F("session","Session"),F("date","Date","date")] },
+    { id: "admission-records", label: "Admission Records", collection: "admissionHistory", fields: [F("studentName","Student name"),F("className","Class"),F("session","Session"),F("date","Date","date")] },
     { id: "admission-enquiries", label: "Admission Enquiries", collection: "admissionEnquiries", fields: [F("name","Name"),F("phone","Phone"),F("message","Message","textarea"),F("date","Date","date"),F("status","Status")] }
   ]},
   { group: "Students", items: [
     { id: "students-all", label: "All Students", kind: "students" },
     { id: "students-register", label: "Register Student", kind: "students", create: true },
     { id: "students-transfer", label: "Student Transfer", kind: "students" },
-    { id: "students-graduated", label: "Graduated Students", collection: "graduatedStudents", fields: [F("fullName","Full name"),F("admissionNo","Admission no."),F("finalClass","Final class"),F("session","Session"),F("date","Date","date")] },
+    { id: "students-graduated", label: "Graduated Students", collection: "graduatedStudents", fields: [F("fullName","Full name"),F("finalClass","Final class"),F("session","Session"),F("date","Date","date")] },
     { id: "students-suspended", label: "Suspended Students", collection: "studentSuspensions", fields: [F("studentName","Student name"),F("className","Class"),F("reason","Reason","textarea"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
-    { id: "students-ids", label: "Student ID Cards", collection: "studentIdCards", fields: [F("studentName","Student name"),F("admissionNo","Admission no."),F("className","Class"),F("issueDate","Issue date","date"),F("status","Status")] }
+    { id: "students-ids", label: "Student ID Cards", collection: "studentIdCards", fields: [F("studentName","Student name"),F("className","Class"),F("issueDate","Issue date","date"),F("status","Status")] }
   ]},
   { group: "Parents", items: [
     { id: "parents-all", label: "All Parents / Sponsors", kind: "accounts", roles: ["parent"] },
@@ -1487,8 +1487,7 @@ const SCHOOL_MENU = [
     { id: "academic-sessions", label: "Academic Sessions", kind: "sessionpanel", tab: "sessions", collection: "academicSessions", fields: [F("name","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
     { id: "academic-terms", label: "Academic Terms", kind: "sessionpanel", tab: "terms", collection: "academicTerms", fields: [F("name","Term"),F("session","Session"),F("startDate","Start","date"),F("endDate","End","date"),F("status","Status")] },
     { id: "academic-history", label: "Session History", kind: "sessionpanel", tab: "history" },
-    { id: "academic-calendar", label: "Academic Calendar", collection: "academicCalendar", fields: [F("title","Title"),F("date","Date","date"),F("endDate","End date","date"),F("category","Category"),F("notes","Notes","textarea")] },
-  ]},
+    { id: "academic-calendar", label: "Academic Calendar", collection: "academicCalendar", fields: [F("title","Title"),F("date","Date","date"),F("endDate","End date","date"),F("category","Category"),F("notes","Notes","textarea")] }]},
   { group: "Timetable", items: [
     { id: "tt-class", label: "Class Timetable", collection: "classTimetables", fields: [F("className","Class"),F("arm","Arm"),F("day","Day"),F("period","Period"),F("subjectName","Subject"),F("teacherName","Teacher"),F("venue","Venue")] },
     { id: "tt-exam", label: "Examination Timetable", collection: "examTimetables", fields: [F("title","Title"),F("className","Class"),F("subjectName","Subject"),F("date","Date","date"),F("startTime","Start time"),F("venue","Venue")] },
@@ -1508,13 +1507,13 @@ const SCHOOL_MENU = [
   { group: "Results", items: [
     { id: "res-student", label: "Student Results (View Only)", collection: "resultSheets", readonly: true, fields: [F("className","Class"),F("arm","Arm"),F("session","Session"),F("term","Term"),F("status","Status")] },
     { id: "res-broadsheet", label: "Broadsheets (View Only)", collection: "broadsheets", readonly: true, fields: [F("className","Class"),F("arm","Arm"),F("session","Session"),F("term","Term"),F("status","Status")] },
-    { id: "res-cards", label: "Report Cards (View Only)", collection: "reportCards", readonly: true, fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("className","Class"),F("session","Session"),F("term","Term"),F("average","Average","number"),F("position","Position","number"),F("status","Status")] },
+    { id: "res-cards", label: "Report Cards (View Only)", collection: "reportCards", readonly: true, fields: [F("studentName","Student"),F("className","Class"),F("session","Session"),F("term","Term"),F("average","Average","number"),F("position","Position","number"),F("status","Status")] },
     { id: "res-stats", label: "Result Statistics (View Only)", collection: "resultStats", readonly: true, fields: [F("className","Class"),F("term","Term"),F("passRate","Pass rate"),F("average","Average","number"),F("notes","Notes","textarea")] }
   ]},
   { group: "Report Cards & Certificates", items: [
     { id: "rc-generate", label: "Report Cards (View Only)", collection: "reportCards", readonly: true, fields: [F("studentName","Student"),F("className","Class"),F("term","Term"),F("average","Average","number"),F("teacherRemark","Teacher remark","textarea"),F("principalRemark","Principal remark","textarea"),F("status","Status")] },
-    { id: "rc-certificates", label: "Certificates", collection: "certificates", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("ctype","Type"),F("date","Date issued","date"),F("serialNo","Serial no."),F("status","Status")] },
-    { id: "rc-transcripts", label: "Academic Records", collection: "transcripts", fields: [F("studentName","Student"),F("admissionNo","Admission no."),F("sessionsCovered","Sessions"),F("date","Date issued","date"),F("notes","Notes","textarea")] }
+    { id: "rc-certificates", label: "Certificates", collection: "certificates", fields: [F("studentName","Student"),F("ctype","Type"),F("date","Date issued","date"),F("serialNo","Serial no."),F("status","Status")] },
+    { id: "rc-transcripts", label: "Academic Records", collection: "transcripts", fields: [F("studentName","Student"),F("sessionsCovered","Sessions"),F("date","Date issued","date"),F("notes","Notes","textarea")] }
   ]},
   { group: "Fees & Payment", items: [
     { id: "nfb-fees", label: "Fees & Payment", kind: "nfbfees" }
@@ -1572,9 +1571,9 @@ const SCHOOL_MENU = [
     { id: "com-board", label: "Notice Board", collection: "noticeBoard", fields: [F("title","Title"),F("message","Message","textarea"),F("date","Date","date"),F("status","Status")] }
   ]},
   { group: "Graduation & Alumni", items: [
-    { id: "grad-records", label: "Graduation Records", collection: "graduatedStudents", fields: [F("fullName","Full name"),F("admissionNo","Admission no."),F("finalClass","Final class"),F("session","Session"),F("date","Date","date")] },
+    { id: "grad-records", label: "Graduation Records", collection: "graduatedStudents", fields: [F("fullName","Full name"),F("finalClass","Final class"),F("session","Session"),F("date","Date","date")] },
     { id: "grad-certs", label: "Generate Certificates", collection: "certificates", fields: [F("studentName","Student"),F("ctype","Type"),F("date","Date issued","date"),F("serialNo","Serial no."),F("status","Status")] },
-    { id: "alumni-all", label: "All Alumni", collection: "alumni", fields: [F("fullName","Full name"),F("admissionNo","Admission no."),F("graduationYear","Year"),F("finalClass","Final class"),F("phone","Phone"),F("email","Email")] },
+    { id: "alumni-all", label: "All Alumni", collection: "alumni", fields: [F("fullName","Full name"),F("graduationYear","Year"),F("finalClass","Final class"),F("phone","Phone"),F("email","Email")] },
     { id: "alumni-activities", label: "Alumni Activities", collection: "alumniActivities", fields: [F("title","Title"),F("date","Date","date"),F("notes","Notes","textarea")] }
   ]},
   { group: "Reports", items: [
@@ -1598,8 +1597,7 @@ const SCHOOL_MENU = [
     { id: "sec-access", label: "Access History", collection: "auditLogs", readonly: true, fields: [F("label","Activity"),F("byEmail","User"),F("at","Date / time")] }
   ]},
   { group: "Settings", items: [
-    { id: "set-general", label: "General Settings", collection: "schoolSettings", fields: [F("keyName","Setting"),F("value","Value"),F("notes","Notes","textarea")] },
-  ]},
+    { id: "set-general", label: "General Settings", collection: "schoolSettings", fields: [F("keyName","Setting"),F("value","Value"),F("notes","Notes","textarea")] }]},
   { group: "Parent Dashboard", items: [
     { id: "parent-overview", label: "Dashboard Overview", parentSection: "overview" },
     { id: "parent-children", label: "My Children", parentSection: "children" },
@@ -2377,8 +2375,8 @@ async function tStudentsList(host) {
       rows.forEach(s => all.push({ ...s, _class: c.className || c.name || c.classId }));
     } catch (e) { /* skip */ }
   }
-  const table = all.length ? nkTable(["Name", "Admission No.", "Class", "Status"], all.slice(0, 300).map(s => ({
-    cells: [s.fullName || s.name || "—", s.admissionNo || s.admissionNumber || "—", s._class || s.className || "—", s.status || "active"]
+  const table = all.length ? nkTable(["Name", "Student ID", "Class", "Status"], all.slice(0, 300).map(s => ({
+    cells: [s.fullName || s.name || "—", s.id || "—", s._class || s.className || "—", s.status || "active"]
   })), "No students in your assigned classes.") : el("div", { class: "school-empty", text: "No students available for your assignments." });
   host.replaceChildren(tPanel("Student List", "Students in classes assigned to you", table));
 }
@@ -2535,7 +2533,7 @@ async function tClasses(host) {
               avatar,
               el("div", { style: "min-width:0" },
                 el("div", { style: "font-weight:700;color:#0f2f22", text: s.fullName || "—" }),
-                el("div", { style: "font-size:12px;color:#5a6b60", text: "ID: " + (s.admissionNo || s.id || "—") }),
+                el("div", { style: "font-size:12px;color:#5a6b60", text: "ID: " + (s.id || "—") }),
                 el("div", { style: "font-size:12px;color:#5a6b60", text: (c.className || s.className || "Class") + " · " + sec + (s.gender ? " · " + s.gender : "") })
               )
             ));
@@ -2653,7 +2651,7 @@ async function tMarks(host) {
         const total = el("strong", { text: "—" });
         const calc = () => { const a = caIn.value.trim(), b = exIn.value.trim(); total.textContent = a === "" && b === "" ? "—" : String((Number(a) || 0) + (Number(b) || 0)); };
         caIn.addEventListener("input", calc); exIn.addEventListener("input", calc); calc();
-        return { s, ca, ex, locked, caIn, exIn, cells: [i + 1, s.fullName, s.admissionNo, caIn, exIn, total, statusOf(ca, ex)] };
+        return { s, ca, ex, locked, caIn, exIn, cells: [i + 1, s.fullName, caIn, exIn, total, statusOf(ca, ex)] };
       });
       const commit = async submit => {
         try {
@@ -2670,7 +2668,7 @@ async function tMarks(host) {
               if (!(score >= 0) || score > max) throw new Error(type + " score for " + r.s.fullName + " must be between 0 and " + max + ".");
               const idKey = [sess.id, term.id, type, p.classId, p.subjectId, r.s.id, T.auth()].join("_");
               b.set(doc(T.col(col), old ? old.id : idKey), {
-                schoolId: T.sid(), studentId: r.s.id, studentName: r.s.fullName, admissionNo: r.s.admissionNo || "", classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
+                schoolId: T.sid(), studentId: r.s.id, studentName: r.s.fullName, classId: p.classId, className: p.className, subjectId: p.subjectId, subjectName: p.subjectName,
                 markType: type, caType: type, score, maxScore: max, session: sess.name || "", sessionId: sess.id || "", term: term.name || "", termId: term.id,
                 status: submit ? "submitted" : "draft", approved: false, published: false, approvedAt: null, publishedAt: null, ...(submit ? { submittedAt: serverTimestamp() } : {}),
                 teacherCode: T.code(), teacherName: schoolSession.access.fullName || "", createdBy: T.auth(), updatedAt: serverTimestamp(), ...(old ? {} : { createdAt: serverTimestamp() })
@@ -2685,7 +2683,7 @@ async function tMarks(host) {
         } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
       };
       area.replaceChildren(tNote("CA maximum " + CA_MAX + " · Exam maximum " + EXAM_MAX + " · Total /" + (CA_MAX + EXAM_MAX) + " is calculated automatically. Approved or published rows are locked; returned rows can be corrected and resubmitted."),
-        tTable(["#", "Student", "Adm. no.", "CA (" + CA_MAX + ")", "Exam (" + EXAM_MAX + ")", "Total", "Status"], rowsState.map(r => r.cells), "No students in this class yet."),
+        tTable(["#", "Student", "CA (" + CA_MAX + ")", "Exam (" + EXAM_MAX + ")", "Total", "Status"], rowsState.map(r => r.cells), "No students in this class yet."),
         el("div", { style: "margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" }, students.length ? [tBtn("Save draft", () => commit(false), true), tBtn("Submit for review", () => commit(true))] : null));
     } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
   }
@@ -2703,9 +2701,9 @@ async function tResults(host) {
   marks.forEach(m => {
     const key = String(m.classId || "") + "|" + String(m.className || "");
     if (!byClass.has(key)) byClass.set(key, { classId: m.classId || "", className: m.className || "Unassigned class", students: new Map(), subjects: new Map() });
-    const group = byClass.get(key), studentId = String(m.studentId || m.admissionNo || m.studentName || "");
+    const group = byClass.get(key), studentId = String(m.studentId || m.studentName || "");
     if (!studentId) return;
-    if (!group.students.has(studentId)) group.students.set(studentId, { studentId, name: m.studentName || "Unnamed student", admissionNo: m.admissionNo || "", got: 0, max: 0, subjects: new Map(), pending: 0, markCount: 0 });
+    if (!group.students.has(studentId)) group.students.set(studentId, { studentId, name: m.studentName || "Unnamed student", got: 0, max: 0, subjects: new Map(), pending: 0, markCount: 0 });
     const st = group.students.get(studentId), subjectId = String(m.subjectId || m.subjectName || "Unknown subject"), subjectName = m.subjectName || "Unknown subject";
     if (!st.subjects.has(subjectId)) st.subjects.set(subjectId, { subjectId, subjectName, got: 0, max: 0, ca: 0, caMax: 0, exam: 0, examMax: 0, pending: 0, count: 0 });
     const sub = st.subjects.get(subjectId), score = Number(m.score) || 0, max = Number(m.maxScore) || 0;
@@ -2726,10 +2724,10 @@ async function tResults(host) {
       const position = st.max ? lastRank : "—", grade = st.max ? tGradeFromRules(st.pct, rules) : "—";
       const approval = st.pending ? "Provisional · pending approval" : "All recorded marks approved";
       const orderedSubjects = [...st.subjects.values()].sort((a,b)=>a.subjectName.localeCompare(b.subjectName));
-      sheetRows.push([group.className, position, st.name, st.admissionNo, st.subjects.size, st.got, st.max, st.pct + "%", grade, approval]);
-      csv.push([group.className, position, st.name, st.admissionNo, st.subjects.size, st.got, st.max, st.pct, grade, approval]);
+      sheetRows.push([group.className, position, st.name, st.id, st.subjects.size, st.got, st.max, st.pct + "%", grade, approval]);
+      csv.push([group.className, position, st.name, st.id, st.subjects.size, st.got, st.max, st.pct, grade, approval]);
       generatedSheetRecords.push({ classId: group.classId, className: group.className, studentId: st.studentId,
-        studentName: st.name, admissionNo: st.admissionNo, subjectCount: st.subjects.size,
+        studentName: st.name, subjectCount: st.subjects.size,
         totalScore: st.got, totalMaxScore: st.max, average: st.pct, grade, position,
         subjects: orderedSubjects.map(sub => ({ subjectId: sub.subjectId, subjectName: sub.subjectName,
           caScore: sub.ca, caMaxScore: sub.caMax, examScore: sub.exam, examMaxScore: sub.examMax,
@@ -2747,7 +2745,7 @@ async function tResults(host) {
     summaryRows.push([group.className, students.length, group.subjects.size, valid.length ? avg + "%" : "—", pending ? pending + " pending mark(s)" : "No pending marks"]);
     classBlocks.push(el("details", { style: "margin-top:10px" },
       el("summary", { text: group.className + " · " + students.length + " student(s)", style: "cursor:pointer;font-weight:700" }),
-      tTable(["Position", "Student", "Admission no.", "Subjects", "Total", "Out of", "Average", "Grade", "Review state"], students.map((st,i)=>[st.max?i+1:"—",st.name,st.admissionNo,st.subjects.size,st.got,st.max,st.max?st.pct+"%":"—",st.max?tGradeFromRules(st.pct,rules):"—",st.pending?"Provisional":"Approved"]), "No marks for this class.")
+      tTable(["Position", "Student", "Student ID", "Subjects", "Total", "Out of", "Average", "Grade", "Review state"], students.map((st,i)=>[st.max?i+1:"—",st.name,st.id,st.subjects.size,st.got,st.max,st.max?st.pct+"%":"—",st.max?tGradeFromRules(st.pct,rules):"—",st.pending?"Provisional":"Approved"]), "No marks for this class.")
     ));
   });
   const note = T.isFM()
@@ -2800,7 +2798,7 @@ async function tResults(host) {
       if (!resultSheetAlreadySubmitted) docsToWrite.push({ ref, data: { schoolId:T.sid(), outputType:"student_result_sheet", generated:true,
         session:ac.sessionName||"", sessionId:ac.sessionId, term:ac.termName||"", termId:ac.termId,
         classId:row.classId, className:row.className, arm:row.arm, studentId:row.studentId,
-        studentName:row.studentName, admissionNo:row.admissionNo, parentUid:row.parentUid,
+        studentName:row.studentName, parentUid:row.parentUid,
         subjectCount:row.subjectCount, subjects:row.subjects, totalScore:row.totalScore,
         totalMaxScore:row.totalMaxScore, average:row.average, grade:row.grade, position:row.position,
         status:"submitted", approved:false, published:false, approvedAt:null, publishedAt:null, returnedAt:null, submittedAt:now,
@@ -2819,7 +2817,7 @@ async function tResults(host) {
           docsToWrite.push({ ref: reportRef, data: { schoolId:T.sid(), outputType:"student_report_card", generated:true,
             session:ac.sessionName||"", sessionId:ac.sessionId, term:ac.termName||"", termId:ac.termId,
             classId:row.classId, className:row.className, arm:row.arm, studentId:row.studentId,
-            studentName:row.studentName, admissionNo:row.admissionNo, parentUid:row.parentUid,
+            studentName:row.studentName, parentUid:row.parentUid,
             resultSheetId:id, ...classStats, subjectCount:row.subjectCount, subjects:row.subjects, totalScore:row.totalScore,
             totalMaxScore:row.totalMaxScore, average:row.average, grade:row.grade, position:row.position,
             teacherRemark:oldReport.teacherRemark||"", principalRemark:oldReport.principalRemark||"",
@@ -2830,7 +2828,7 @@ async function tResults(host) {
         docsToWrite.push({ ref: reportRef, data: { schoolId:T.sid(), outputType:"student_report_card", generated:true,
           session:ac.sessionName||"", sessionId:ac.sessionId, term:ac.termName||"", termId:ac.termId,
           classId:row.classId, className:row.className, arm:row.arm, studentId:row.studentId,
-          studentName:row.studentName, admissionNo:row.admissionNo, parentUid:row.parentUid,
+          studentName:row.studentName, parentUid:row.parentUid,
           resultSheetId:id, ...classStats, subjectCount:row.subjectCount, subjects:row.subjects, totalScore:row.totalScore,
           totalMaxScore:row.totalMaxScore, average:row.average, grade:row.grade, position:row.position,
           teacherRemark:"", principalRemark:"", status:"submitted", approved:false, published:false,
@@ -2853,8 +2851,7 @@ async function tResults(host) {
         session:ac.sessionName||"", sessionId:ac.sessionId, term:ac.termName||"", termId:ac.termId,
         classId:group.classId, className:group.className,
         subjectNames:[...new Set(rows.flatMap(r=>r.subjects.map(sub=>sub.subjectName)))],
-        students:rows.map(r=>({ studentId:r.studentId, studentName:r.studentName,
-          admissionNo:r.admissionNo, totalScore:r.totalScore, totalMaxScore:r.totalMaxScore,
+        students:rows.map(r=>({ studentId:r.studentId, studentName:r.studentName, totalMaxScore:r.totalMaxScore,
           average:r.average, grade:r.grade, position:r.position })),
         studentCount:rows.length, classAverage,
         status:"submitted", approved:false, published:false, approvedAt:null, publishedAt:null, returnedAt:null, submittedAt:now,
@@ -2877,12 +2874,12 @@ async function tResults(host) {
     tNote(note), generationControls,
     tTable(["Class", "Students", "Subjects", "Class average", "Review status"], summaryRows, "No marks have been submitted for this session and term."),
     el("h4", { style: "margin:16px 0 8px", text: "Student Result Sheet Summary" }),
-    tTable(["Class", "Position", "Student", "Admission no.", "Subjects", "Total", "Out of", "Average", "Grade", "Review state"], sheetRows, "No student result sheets can be calculated yet."),
+    tTable(["Class", "Position", "Student", "Student ID", "Subjects", "Total", "Out of", "Average", "Grade", "Review state"], sheetRows, "No student result sheets can be calculated yet."),
     el("details", { style: "margin-top:12px" }, el("summary", { text: "Subject-by-subject mark breakdown (CA + Examination)", style: "cursor:pointer;font-weight:700" }),
       tTable(["Class", "Student", "Subject", "CA", "CA max", "Exam", "Exam max", "Total", "Out of", "%", "Grade", "Status"], subjectRows, "No subject marks available.")),
     ...classBlocks,
     csv.length ? el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:14px" },
-      tBtn("Download Broadsheet CSV", () => downloadCsv("broadsheet-" + (ac.sessionName || "session") + "-" + (ac.termName || "term"), ["Class","Position","Student","Admission no.","Subjects","Total","Out of","Average percent","Grade","Review state"], csv), true),
+      tBtn("Download Broadsheet CSV", () => downloadCsv("broadsheet-" + (ac.sessionName || "session") + "-" + (ac.termName || "term"), ["Class","Position","Student","Student ID","Subjects","Total","Out of","Average percent","Grade","Review state"], csv), true),
       tBtn("Download Subject Breakdown CSV", () => downloadCsv("subject-results-" + (ac.sessionName || "session") + "-" + (ac.termName || "term"), ["Class","Student","Subject","CA","CA max","Exam","Exam max","Total","Out of","Percent","Grade","Status"], subjectRows), false),
       T.isFM() ? tBtn("Print / Save Broadsheet", () => window.print(), false) : null
     ) : null
@@ -2900,7 +2897,7 @@ async function tReports(host) {
     area.replaceChildren(tNote("Building the class report..."));
     try {
       const cid = sel.value, cname = (me.assignments.find(c => c.classId === cid) || {}).className || "";
-      const students = await tStudents(cid, tFindAssignment(me, cid)), per = new Map(students.map(st => [st.id, { name: st.fullName, adm: st.admissionNo, got: 0, max: 0, subs: new Set(), p: 0, a: 0, l: 0, pending: 0 }]));
+      const students = await tStudents(cid, tFindAssignment(me, cid)), per = new Map(students.map(st => [st.id, { name: st.fullName, id: st.id, got: 0, max: 0, subs: new Set(), p: 0, a: 0, l: 0, pending: 0 }]));
       const marks = await tMarksOf(me, ac);
       marks.filter(m => m.classId === cid).forEach(m => {
         const st = per.get(m.studentId); if (!st) return;
@@ -2919,12 +2916,12 @@ async function tReports(host) {
       let lastPercent = null, lastRank = 0;
       const rows = list.map((st,i)=>{
         if (st.max) { if (lastPercent === null || st.pct !== lastPercent) lastRank = i + 1; lastPercent = st.pct; }
-        return [st.max?lastRank:"—",st.name,st.adm,st.subs.size,st.got,st.max,st.max?st.pct+"%":"—",st.max?tGradeFromRules(st.pct,rules):"—",st.p,st.a,st.l,st.pending?"Provisional":"Approved"];
+        return [st.max?lastRank:"—",st.name,st.id,st.subs.size,st.got,st.max,st.max?st.pct+"%":"—",st.max?tGradeFromRules(st.pct,rules):"—",st.p,st.a,st.l,st.pending?"Provisional":"Approved"];
       });
       const csv = rows.map(r=>r.slice());
       area.replaceChildren(tNote("This is a provisional internal class report when any marks are still awaiting Platform Owner approval. It does not publish results or create official report cards."),
-        tTable(["Pos", "Student", "Adm. no.", "Subjects", "Total", "Out of", "Average", "Grade", "Present", "Absent", "Late", "Review state"], rows, "No students in this class yet."),
-        rows.length ? el("div", { style: "margin-top:12px" }, tBtn("Download Class Broadsheet CSV", () => downloadCsv("class-broadsheet-" + cname, ["Position","Student","Admission no.","Subjects","Total","Out of","Average","Grade","Present","Absent","Late","Review state"], csv), true)) : null);
+        tTable(["Pos", "Student", "Student ID", "Subjects", "Total", "Out of", "Average", "Grade", "Present", "Absent", "Late", "Review state"], rows, "No students in this class yet."),
+        rows.length ? el("div", { style: "margin-top:12px" }, tBtn("Download Class Broadsheet CSV", () => downloadCsv("class-broadsheet-" + cname, ["Position","Student","Student ID","Subjects","Total","Out of","Average","Grade","Present","Absent","Late","Review state"], csv), true)) : null);
     } catch (e) { area.replaceChildren(tNote(explain(e), true)); }
   }
   host.replaceChildren(tPanel("Class Reports & Broadsheet", (ac.sessionName || "") + " · " + (ac.termName || "") + " · current academic period", el("div", { style: "margin-bottom:12px" }, sel), area));
@@ -2954,7 +2951,7 @@ async function tStudentAttendance(host) {
       const rows = students.map((s, i) => {
         const x = tSel([["present", "Present"], ["absent", "Absent"], ["late", "Late"], ["excused", "Excused"]], have.has(s.id) ? have.get(s.id).status : "present");
         sels.set(s.id, x);
-        return [i + 1, s.fullName, s.admissionNo, x];
+        return [i + 1, s.fullName, x];
       });
       const save = tBtn("Save register", async () => {
         try {
@@ -2972,7 +2969,7 @@ async function tStudentAttendance(host) {
         } catch (e) { msg.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
       });
       area.replaceChildren(
-        students.length ? el("div", null, nkTable(["#", "Student", "Admission", "Status"], rows.map(r => ({ cells: r })), "None."), el("div", { style: "margin-top:10px" }, save))
+        students.length ? el("div", null, nkTable(["#", "Student", "Status"], rows.map(r => ({ cells: r })), "None."), el("div", { style: "margin-top:10px" }, save))
           : tNote("No students in this class.")
       );
     } catch (e) { area.replaceChildren(el("div", { class: "nk-msg err", text: explain(e) })); }
@@ -3756,7 +3753,7 @@ td:first-child{color:#5a6b61;width:38%}
 </div>
 <table>
 <tr><td>Child's Name</td><td><strong>${schoolEscape(payment.studentName || student?.fullName || "")}</strong></td></tr>
-<tr><td>Student ID</td><td>${schoolEscape(payment.admissionNo || student?.admissionNo || student?.admissionNumber || payment.studentId || "")}</td></tr>
+<tr><td>Student ID</td><td>${schoolEscape(payment.studentId || (student && student.id) || "" || "")}</td></tr>
 <tr><td>Class / Section</td><td>${schoolEscape([payment.className || student?.className, payment.sectionName || student?.sectionName || student?.section || student?.arm].filter(Boolean).join(" · "))}</td></tr>
 <tr><td>Fee Title</td><td>${schoolEscape(payment.feeTitle || payment.category || payment.title || "School Fees")}</td></tr>
 <tr><td>Academic Session</td><td>${schoolEscape(payment.session || "")}</td></tr>
@@ -4080,7 +4077,7 @@ td:first-child{color:#5a6b61;width:38%}
     const box = el("div", { class: "school-panel", style: "margin-top:12px" });
     box.append(
       el("h3", { text: "Payment details" }),
-      el("p", { text: (p.studentName || "Student") + " · " + (p.admissionNo || p.studentId || "") }),
+      el("p", { text: (p.studentName || "Student") + " · " + (p.studentId || p.id || "" || "") }),
       el("p", { class: "school-muted", text: [p.className, p.sectionName].filter(Boolean).join(" · ") }),
       el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
       el("p", { text: "Session/Term: " + (p.session || "—") + " / " + (p.term || "—") }),
@@ -4456,7 +4453,7 @@ async function parentFirestoreMirrorRead(path) {
 }
 function parentRowsFromFirestoreMirror(value) {
   if (!value || typeof value !== "object") return [];
-  return Object.entries(value).filter(([,v]) => v && typeof v === "object")
+  return Object.entries(value).filter(([v]) => v && typeof v === "object")
     .map(([id,v]) => ({ id, ...v })).filter(r => !r.deleted);
 }
 function parentFirestoreMirrorPath() {
@@ -4476,7 +4473,7 @@ async function loadParentChildren() {
       const snap = await getDoc(doc(db, "schools", schoolSession.school.id, "students", String(k.id)));
       if (!snap.exists()) return;
       const s = snap.data();
-      ["fullName", "gender", "dateOfBirth", "dob", "address", "nationality", "photoDataUrl", "className", "classId", "sectionName", "sectionId", "section", "armName", "arm", "admissionNo", "admissionNumber", "status", "session"].forEach(f => { if (s[f] != null && s[f] !== "") k[f] = s[f]; }); if (s.sectionName || s.section) k.sectionName = s.sectionName || s.section; if (s.className || s.class) k.className = s.className || s.class;
+      ["fullName", "gender", "dateOfBirth", "dob", "address", "nationality", "photoDataUrl", "className", "classId", "sectionName", "sectionId", "section", "armName", "arm", "status", "session"].forEach(f => { if (s[f] != null && s[f] !== "") k[f] = s[f]; }); if (s.sectionName || s.section) k.sectionName = s.sectionName || s.section; if (s.className || s.class) k.className = s.className || s.class;
     } catch (e) { nfbLogFirestoreError("students (live child profile)", e); }
   }));
   parentChildrenCache = rows;
@@ -4623,7 +4620,7 @@ td:first-child{color:#5a6b61;width:38%}
 </div>
 <table>
 <tr><td>Child's Name</td><td><strong>${schoolEscape(payment.studentName || child?.fullName || child?.name || "")}</strong></td></tr>
-<tr><td>Student ID</td><td>${schoolEscape(payment.admissionNo || child?.admissionNo || child?.admissionNumber || payment.studentId || "")}</td></tr>
+<tr><td>Student ID</td><td>${schoolEscape(payment.studentId || (child && child.id) || "" || "")}</td></tr>
 <tr><td>Class / Section</td><td>${schoolEscape([payment.className || child?.className, payment.sectionName || child?.sectionName || child?.section || child?.arm].filter(Boolean).join(" · "))}</td></tr>
 <tr><td>Fee Title</td><td>${schoolEscape(payment.feeTitle || payment.category || payment.title || "School Fees")}</td></tr>
 <tr><td>Academic Session</td><td>${schoolEscape(payment.session || "")}</td></tr>
@@ -5267,7 +5264,7 @@ async function renderParentSection(section) {
   }
   if (section === "children") {
     const info = el("div", { class: "parent-info-grid" });
-    [["Full name",child?.fullName],["Admission number",child?.admissionNo || child?.admissionNumber],["Class",child?.className || child?.class],
+    [["Full name",child?.fullName],["Student ID", (child && child.id) || ""],["Class",child?.className || child?.class],
      ["Section",child?.sectionName || child?.section || child?.armName || child?.arm],
      ["Academic session",child?.session],["Gender",child?.gender],["Date of birth",child?.dateOfBirth || child?.dob],["Class teacher",child?.classTeacherName],
      ["School",school?.name || schoolSession?.school?.name],
@@ -5392,7 +5389,7 @@ async function renderParentSection(section) {
           el("p", { text: "OFFICIAL STUDENT REPORT CARD" })),
         el("h3", { class: "nafbase-print-title", text: "ACADEMIC REPORT" }),
         el("div", { class: "nafbase-print-meta" },
-          ...[["Student",card.studentName || child?.fullName],["Admission No.",card.admissionNo || child?.admissionNo],["Class",card.className || child?.className],["Arm",card.arm || child?.armName || child?.arm],["Academic Session",card.session],["Term",card.term]].map(([label,value])=>el("div",null,el("b",{text:label+": "}),el("span",{text:value||"—"})))),
+          ...[["Student",card.studentName || child?.fullName],["Student ID", (child && child.id) || ""],["Class",card.className || child?.className],["Arm",card.arm || child?.armName || child?.arm],["Academic Session",card.session],["Term",card.term]].map(([label,value])=>el("div",null,el("b",{text:label+": "}),el("span",{text:value||"—"})))),
         el("div", { class: "nafbase-print-summary" },
           ...[["Total Score",card.totalScore],["Maximum",card.totalMaxScore],["Average",card.average==null?"—":card.average+"%"],["Grade",card.grade],["Position",card.position]].map(([label,value])=>el("div",null,el("small",{text:label}),el("strong",{text:value==null||value===""?"—":String(value)})))),
         subjects.length ? el("div", null, el("h4", { text: "Subject Performance" }), parentTable([
@@ -5415,7 +5412,7 @@ async function renderParentSection(section) {
         el("header", { class:"nafbase-print-head" }, el("h2", { text:schoolInfo.name || schoolInfo.schoolName || "NAFBASE SCHOOLS ABJ" }),
           schoolInfo.address ? el("p", { text:schoolInfo.address }) : null, schoolInfo.phone ? el("p", { text:"Phone: " + schoolInfo.phone }) : null),
         el("h2", { class:"nafbase-print-title", text:String(cert.ctype || "SCHOOL").replace(/_/g," ").toUpperCase() + " CERTIFICATE" }),
-        el("p", { style:"text-align:center;margin:28px 8px;line-height:1.8", text:"This is to certify that " + (cert.studentName || child?.fullName || "the student") + " (Admission No. " + (cert.admissionNo || child?.admissionNo || "—") + ") " + (cert.certificateText || "has a verified record with this school.") }),
+        el("p", { style:"text-align:center;margin:28px 8px;line-height:1.8", text:"This is to certify that " + (cert.studentName || child?.fullName || "the student") + " (Student ID: " + (cert.studentId || (child && child.id) || "" + ") " + (cert.certificateText || "has a verified record with this school.") }),
         cert.notes ? el("p", { text:cert.notes }) : null,
         el("div", { class:"nafbase-print-signatures" }, el("div", { text:"School Administrator" }), el("div", { text:"Principal / Headteacher" })),
         el("p", { style:"text-align:center;font-size:10px", text:"Serial No.: " + (cert.serialNo || "—") + " · Date: " + (cert.date || "—") }));
@@ -5429,7 +5426,7 @@ async function renderParentSection(section) {
         el("header", { class:"nafbase-print-head" }, el("h2", { text:schoolInfo.name || schoolInfo.schoolName || "NAFBASE SCHOOLS ABJ" }),
           schoolInfo.address ? el("p", { text:schoolInfo.address }) : null, schoolInfo.phone ? el("p", { text:"Phone: " + schoolInfo.phone }) : null),
         el("h2", { class:"nafbase-print-title", text:"OFFICIAL ACADEMIC TRANSCRIPT" }),
-        el("div", { class:"nafbase-print-meta" }, ...[["Student",tr.studentName || child?.fullName],["Admission No.",tr.admissionNo || child?.admissionNo],["Sessions Covered",tr.sessionsCovered],["Issue Date",tr.date]].map(([k,v])=>el("div",null,el("b",{text:k+": "}),el("span",{text:v||"—"})))),
+        el("div", { class:"nafbase-print-meta" }, ...[["Student",tr.studentName || child?.fullName],["Student ID",tr.studentId || (child && child.id) || ""],["Sessions Covered",tr.sessionsCovered],["Issue Date",tr.date]].map(([k,v])=>el("div",null,el("b",{text:k+": "}),el("span",{text:v||"—"})))),
         periods.length ? parentTable([{label:"Session",value:r=>r.session},{label:"Term",value:r=>r.term},{label:"Class",value:r=>r.className},{label:"Total",value:r=>r.totalScore},{label:"Maximum",value:r=>r.totalMaxScore},{label:"Average",value:r=>r.average==null?"—":r.average+"%"},{label:"Grade",value:r=>r.grade},{label:"Position",value:r=>r.position}], periods, "No academic periods are attached.") : el("p",{class:"school-muted",text:"No academic breakdown is attached to this transcript."}),
         tr.notes ? el("p", { text:tr.notes }) : null,
         el("div", { class:"nafbase-print-signatures" }, el("div", { text:"Registrar" }), el("div", { text:"Principal / Headteacher" })),
@@ -5458,7 +5455,7 @@ async function renderParentSection(section) {
     const sid = schoolSession.school.id;
     const childName = child.fullName || child.studentName || child.name || "—";
     const childClassLabel = [child.className || child.class || "", child.sectionName || child.section || child.armName || child.arm || ""].filter(Boolean).join(" · ") || "—";
-    const admissionNo = child.admissionNo || child.admissionNumber || child.studentId || child.id || "—";
+    const studentIdLabel = child.id || child.studentId || "—";
     const money = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const parentKey = (schoolSession.access && (schoolSession.access.uid || schoolSession.access.code)) || auth.currentUser?.uid || "";
     const parentAuthUid = String(auth.currentUser?.uid || schoolSession?.user?.uid || "");
@@ -5625,7 +5622,6 @@ async function renderParentSection(section) {
             schoolId: sid,
             studentId: child.id,
             studentName: childName,
-            admissionNo: child.admissionNo || child.admissionNumber || "",
             className: child.className || child.class || "",
             sectionName: child.sectionName || child.section || child.armName || child.arm || "",
             parentUid: parentKey || parentAuthUid,
@@ -5749,7 +5745,7 @@ async function renderParentSection(section) {
       flowHost.append(el("div", { class: "school-panel" },
         el("h3", { text: "Choose payment method" }),
         el("p", { text: "Fee: " + (fee.title || fee.category || "Fee") + " · " + money(fee.amount) }),
-        el("p", { class: "school-muted", text: "Transaction Reference: " + txnRef + " · Child: " + childName + " · " + admissionNo }),
+        el("p", { class: "school-muted", text: "Transaction Reference: " + txnRef + " · Child: " + childName + " · ID: " + studentIdLabel }),
         el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px" },
           el("button", { type: "button", class: "school-btn", text: "Pay with OPay",
             onclick: () => showAccountDetails(fee, "OPay",
@@ -5836,7 +5832,7 @@ async function renderParentSection(section) {
           cells: [
             f.title || f.category || "Fee",
             childName,
-            admissionNo,
+            studentIdLabel,
             childClassLabel,
             f.session || "—",
             f.term || "—",
@@ -5882,7 +5878,7 @@ async function renderParentSection(section) {
           onclick: () => openDialog("Payment Details", el("div", null,
             el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
             el("p", { text: "Child: " + (p.studentName || "—") }),
-            el("p", { text: "Student ID: " + (p.admissionNo || "—") }),
+            el("p", { text: "Student ID: " + (p.studentId || p.id || "—") }),
             el("p", { text: "Class: " + ([p.className, p.sectionName].filter(Boolean).join(" · ") || "—") }),
             el("p", { text: "Amount: " + money(p.amount) }),
             el("p", { text: "Sender: " + (p.senderName || "—") }),
@@ -6265,7 +6261,7 @@ async function renderAccountantFeeDesk(host, rows) {
   host.prepend(panel);
   try {
     const students=(await schoolReadCollection("students")).filter(x=>!x.deleted&&String(x.status||"active").toLowerCase()!=="inactive");
-    student.replaceChildren(el("option",{value:"",text:"Choose student"}),...students.map(st=>el("option",{value:st.id,text:(st.fullName||st.studentName||st.name||st.id)+" · "+(st.admissionNo||st.admissionNumber||"No admission no.")})));
+    student.replaceChildren(el("option",{value:"",text:"Choose student"}),...students.map(st=>el("option",{value:st.id,text:(st.fullName||st.studentName||st.name||st.id)+" · "+(st.id||"")})));
   } catch(e) { student.replaceChildren(el("option",{value:"",text:"Could not load students"})); status.textContent="Student list could not be loaded: "+(e.message||e); }
   form.addEventListener("submit",async event=>{
     event.preventDefault();
@@ -6281,7 +6277,7 @@ async function renderAccountantFeeDesk(host, rows) {
       // Period resolution no longer required.
       const receiptImageDataUrl=await nfbCompressReceiptImage(file);
       const studentName=st.fullName||st.studentName||st.name||"";
-      await setDoc(paymentRef,{schoolId:sid,studentId:st.id,studentName,admissionNo:st.admissionNo||st.admissionNumber||"",className:st.className||st.class||"",parentUid:st.parentUid||st.guardianUid||"",session:session.value.trim(),term:term.value,amount:val,date:date.value,method:method.value,transactionRef:reference.value.trim(),notes:notes.value.trim(),receiptImageDataUrl,receiptImageName:file.name,receiptImageType:"image/jpeg",receiptImageStorage:"firestore-inline",status:"pending",approved:false,verified:false,published:false,createdBy:auth.currentUser.uid,createdByRole:"accountant",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),deleted:false});
+      await setDoc(paymentRef,{schoolId:sid,studentId:st.id,studentName,className:st.className||st.class||"",parentUid:st.parentUid||st.guardianUid||"",session:session.value.trim(),term:term.value,amount:val,date:date.value,method:method.value,transactionRef:reference.value.trim(),notes:notes.value.trim(),receiptImageDataUrl,receiptImageName:file.name,receiptImageType:"image/jpeg",receiptImageStorage:"firestore-inline",status:"pending",approved:false,verified:false,published:false,createdBy:auth.currentUser.uid,createdByRole:"accountant",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),deleted:false});
       try{await setDoc(doc(collection(db,"schools",sid,"auditLogs")),{action:"fees.payment.submit",label:"Submitted payment for "+studentName,studentId:st.id,paymentId:paymentRef.id,amount:val,byUid:auth.currentUser.uid,byEmail:auth.currentUser.email||"",schoolId:sid,at:serverTimestamp()});}catch(e){console.warn("Payment audit log failed",e);}
       toast("Payment and compressed receipt image submitted. Awaiting Platform Owner verification.");openSchoolWorkspace("fee-payments");
     } catch(e) {
@@ -6333,7 +6329,7 @@ async function renderFeeFinanceInsights(host) {
   const term = el("select", { style: "padding:10px;border:1px solid #cfdad2;border-radius:8px" },
     el("option", { value: "", text: "All terms" }), el("option", { value: "first", text: "First Term" }),
     el("option", { value: "second", text: "Second Term" }), el("option", { value: "third", text: "Third Term" }));
-  const studentSearch = el("input", { placeholder: "Student name / ID / admission no.", style: "padding:10px;border:1px solid #cfdad2;border-radius:8px" });
+  const studentSearch = el("input", { placeholder: "Student name / Student ID", style: "padding:10px;border:1px solid #cfdad2;border-radius:8px" });
   const receiptSearch = el("input", { placeholder: "Search official receipt number", style: "padding:10px;border:1px solid #cfdad2;border-radius:8px" });
   filters.append(...[ ["Report period",period], ["From",from], ["To",to], ["Session",session], ["Term",term], ["Student statement",studentSearch], ["Receipt lookup",receiptSearch] ].map(([label,node]) => el("label", { style: "display:grid;gap:5px;font-size:12px;font-weight:700" }, el("span", { text: label }), node)));
   const actions = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px" });
@@ -6389,7 +6385,7 @@ async function renderFeeFinanceInsights(host) {
   const render = () => {
     const needle = studentSearch.value.trim().toLowerCase(), receiptNeedle = receiptSearch.value.trim().toLowerCase();
     filteredPayments = visiblePayments.filter(x => {
-      const studentText = [x.studentName,x.studentId,x.admissionNo].join(" ").toLowerCase();
+      const studentText = [x.studentName,x.studentId,x.id].join(" ").toLowerCase();
       const receiptText = [x.officialReceiptNo,x.receiptNo].join(" ").toLowerCase();
       return dateInRange(x) && (!session.value.trim() || String(x.session||"").toLowerCase() === session.value.trim().toLowerCase())
         && (!term.value || String(x.term||"").toLowerCase() === term.value)
@@ -6397,7 +6393,7 @@ async function renderFeeFinanceInsights(host) {
     });
     filteredAccounts = accounts.filter(x => (!session.value.trim() || String(x.session||"").toLowerCase() === session.value.trim().toLowerCase())
       && (!term.value || String(x.term||"").toLowerCase() === term.value)
-      && (!needle || [x.studentName,x.studentId,x.admissionNo].join(" ").toLowerCase().includes(needle)));
+      && (!needle || [x.studentName,x.studentId,x.id].join(" ").toLowerCase().includes(needle)));
     filteredExpenses = expenses.filter(x => dateInRange(x) && (!needle || [x.title,x.category,x.paidTo].join(" ").toLowerCase().includes(needle)));
     const verified = filteredPayments.filter(approved), pending = filteredPayments.filter(x => !approved(x) && !["rejected"].includes(String(x.status||"").toLowerCase()));
     const rejected = filteredPayments.filter(x => String(x.status||"").toLowerCase() === "rejected");
@@ -6410,7 +6406,7 @@ async function renderFeeFinanceInsights(host) {
     ].map(([label,value])=>el("div",{style:"padding:13px;border:1px solid #dce6df;border-radius:10px;background:#f8fbf9"},el("small",{text:label,style:"display:block;color:#52645a"}),el("strong",{text:value,style:"display:block;font-size:18px;margin-top:5px"}))));
     const duplicateMap = new Map();
     for (const p of visiblePayments) {
-      const key = [p.studentId||p.admissionNo||p.studentName,Number(p.amount||0).toFixed(2),p.date||"",String(p.method||"").toLowerCase(),String(p.transactionRef||"").trim().toLowerCase()].join("|");
+      const key = [p.studentId||p.studentName,Number(p.amount||0).toFixed(2),p.date||"",String(p.method||"").toLowerCase(),String(p.transactionRef||"").trim().toLowerCase()].join("|");
       if (!duplicateMap.has(key)) duplicateMap.set(key,[]); duplicateMap.get(key).push(p);
     }
     const duplicateRows = [...duplicateMap.values()].filter(group=>group.length>1).flat();
@@ -6429,12 +6425,12 @@ async function renderFeeFinanceInsights(host) {
     });
     const accountRows=filteredAccounts.filter(a=>Number(a.balance ?? (Number(a.totalDue||0)-Number(a.totalPaid||0)))>0).map(a=>{
       const balance=Math.max(0,Number(a.balance ?? (Number(a.totalDue||0)-Number(a.totalPaid||0))));
-      return el("tr",null,...[a.studentName||"—",a.admissionNo||"—",a.className||"—",a.session||"—",a.term||"—",money(Number(a.totalDue||0)),money(Number(a.totalPaid||0)),money(balance)].map(v=>el("td",{text:String(v)})));
+      return el("tr",null,...[a.studentName||"—",a.studentId||a.id||"—",a.className||"—",a.session||"—",a.term||"—",money(Number(a.totalDue||0)),money(Number(a.totalPaid||0)),money(balance)].map(v=>el("td",{text:String(v)})));
     });
     const balanceCheckRows=filteredAccounts.map(a=>{
       const calculated=Math.max(0,Math.round((Number(a.totalDue||0)-Number(a.totalPaid||0))*100)/100);
       const stored=Number(a.balance ?? calculated), difference=Math.round((stored-calculated)*100)/100;
-      return Math.abs(difference)>=0.01?el("tr",null,...[a.studentName||a.studentId||"—",a.admissionNo||"—",money(Number(a.totalDue||0)),money(Number(a.totalPaid||0)),money(stored),money(calculated),money(difference)].map(v=>el("td",{text:String(v)}))):null;
+      return Math.abs(difference)>=0.01?el("tr",null,...[a.studentName||a.studentId||"—",a.studentId||a.id||"—",money(Number(a.totalDue||0)),money(Number(a.totalPaid||0)),money(stored),money(calculated),money(difference)].map(v=>el("td",{text:String(v)}))):null;
     }).filter(Boolean);
     const expenseRows=filteredExpenses.map(x=>el("tr",null,...[x.date||"—",x.title||"—",x.category||"—",x.paidTo||"—",money(Number(x.amount||0))].map(v=>el("td",{text:String(v)}))));
     const duplicateTableRows=duplicateRows.map(p=>el("tr",null,...[p.studentName||p.studentId||"—",p.amount||0,p.date||"—",p.method||"—",p.transactionRef||"—",p.officialReceiptNo||p.receiptNo||"—"].map(v=>el("td",{text:String(v)}))));
@@ -6446,10 +6442,10 @@ async function renderFeeFinanceInsights(host) {
     ].map(v=>el("td",{text:String(v)}))));
     output.replaceChildren(
       el("h4",{text:"Collections & Payment Statement"}),table(["Date","Student","Session","Term","Amount","Official Receipt","Status","Receipt"],paymentRows),
-      el("h4",{style:"margin-top:20px",text:"Outstanding Fees"}),table(["Student","Admission No.","Class","Session","Term","Total Due","Total Paid","Balance"],accountRows),
+      el("h4",{style:"margin-top:20px",text:"Outstanding Fees"}),table(["Student","Student ID","Class","Session","Term","Total Due","Total Paid","Balance"],accountRows),
       el("h4",{style:"margin-top:20px",text:"Fee Account Balance Integrity Check"}),
       el("p",{class:"school-muted",text:"This check compares each stored balance with Total Due minus Total Paid. It flags differences for authorised review and does not modify fee accounts."}),
-      table(["Student","Admission No.","Total Due","Total Paid","Stored Balance","Calculated Balance","Difference"],balanceCheckRows),
+      table(["Student","Student ID","Total Due","Total Paid","Stored Balance","Calculated Balance","Difference"],balanceCheckRows),
       el("h4",{style:"margin-top:20px",text:"Expenses"}),table(["Date","Expense","Category","Paid To","Amount"],expenseRows),
       el("h4",{style:"margin-top:20px",text:"Possible Duplicate Payments — Review Required"}),
       el("p",{class:"school-muted",text:"Potential duplicates are flagged for human review only. The system does not automatically delete, reject or merge payment records."}),
@@ -6469,8 +6465,8 @@ async function renderFeeFinanceInsights(host) {
   });
   clear.addEventListener("click",()=>{period.value="all";from.value="";to.value="";session.value="";term.value="";studentSearch.value="";receiptSearch.value="";render();});
   csv.addEventListener("click",()=>{
-    const rows=[["Date","Student","Student ID","Admission No","Session","Term","Amount","Method","Transaction Reference","Official Receipt","Status","Submitted By","Verified By"]];
-    filteredPayments.forEach(p=>rows.push([p.date,p.studentName,p.studentId,p.admissionNo,p.session,p.term,p.amount,p.method,p.transactionRef,p.officialReceiptNo||p.receiptNo,p.status,p.createdBy,p.verifiedBy]));
+    const rows=[["Date","Student","Student ID","Student ID","Session","Term","Amount","Method","Transaction Reference","Official Receipt","Status","Submitted By","Verified By"]];
+    filteredPayments.forEach(p=>rows.push([p.date,p.studentName,p.studentId,p.session,p.term,p.amount,p.method,p.transactionRef,p.officialReceiptNo||p.receiptNo,p.status,p.createdBy,p.verifiedBy]));
     nfbFinanceDownloadCsv("nafbase-financial-report-"+new Date().toISOString().slice(0,10)+".csv",rows);
   });
   print.addEventListener("click",()=>{
@@ -6564,7 +6560,7 @@ async function renderFinanceGovernancePanel(host, feeAccounts, feePayments, role
   if (role === "accountant" || owner) {
     const grid=el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"});
     const type=el("select",{style:"padding:10px;border:1px solid #cfdad2;border-radius:8px"},...[ ["correction","Fee correction"],["refund","Payment refund"],["fee_waiver","Fee waiver"],["scholarship","Scholarship" ] ].map(([v,t])=>el("option",{value:v,text:t})));
-    const accountSelect=el("select",{style:"padding:10px;border:1px solid #cfdad2;border-radius:8px"},el("option",{value:"",text:"Select student fee account"}),...feeAccounts.filter(a=>!a.deleted).map(a=>el("option",{value:a.id,text:(a.studentName||a.studentId||"Student")+" · "+(a.admissionNo||a.id)+" · "+(a.session||"")+" / "+(a.term||"")})));
+    const accountSelect=el("select",{style:"padding:10px;border:1px solid #cfdad2;border-radius:8px"},el("option",{value:"",text:"Select student fee account"}),...feeAccounts.filter(a=>!a.deleted).map(a=>el("option",{value:a.id,text:(a.studentName||a.studentId||"Student")+" · "+(a.studentId||a.id)+" · "+(a.session||"")+" / "+(a.term||"")})));
     const paymentSelect=el("select",{style:"padding:10px;border:1px solid #cfdad2;border-radius:8px"},el("option",{value:"",text:"Related verified payment (refund only)"}),...feePayments.filter(p=>!p.deleted&&(p.approved===true||["approved","paid"].includes(String(p.status||"").toLowerCase()))).map(p=>el("option",{value:p.id,text:(p.officialReceiptNo||p.receiptNo||p.id)+" · "+(p.studentName||p.studentId||"")+" · "+money(Number(p.amount||0))})));
     const amount=el("input",{type:"number",min:"0.01",step:"0.01",placeholder:"Requested amount",style:"padding:10px;border:1px solid #cfdad2;border-radius:8px"});
     const direction=el("select",{style:"padding:10px;border:1px solid #cfdad2;border-radius:8px"},el("option",{value:"increase_due",text:"Correction: increase fee due"}),el("option",{value:"decrease_due",text:"Correction: decrease fee due"}));
@@ -6582,13 +6578,13 @@ async function renderFinanceGovernancePanel(host, feeAccounts, feePayments, role
         if(kind==="refund") {
           payment=feePayments.find(p=>p.id===paymentSelect.value&&(p.approved===true||["approved","paid"].includes(String(p.status||"").toLowerCase())));
           if(!payment) throw new Error("Select a verified payment for the refund request.");
-          const sameStudent=(!!payment.studentId&&!!acct.studentId&&String(payment.studentId)===String(acct.studentId))||(!!payment.admissionNo&&!!acct.admissionNo&&String(payment.admissionNo)===String(acct.admissionNo));
+          const sameStudent=(!!payment.studentId&&!!acct.studentId&&String(payment.studentId)===String(acct.studentId));
           if(!sameStudent) throw new Error("The selected payment does not match the selected student account.");
           if(amt>Number(payment.amount||0)) throw new Error("Refund request cannot exceed the selected verified payment amount.");
         }
         const ref=doc(collection(db,"schools",sid,"financeAdjustmentRequests"));
         // Financial Period no longer required for adjustment requests.
-        await setDoc(ref,{schoolId:sid,type:kind,studentId:acct.studentId||"",studentName:acct.studentName||"",admissionNo:acct.admissionNo||"",feeAccountId:acct.id,financialPeriodId:acct.financialPeriodId,financialPeriodKey:acct.financialPeriodKey||"",paymentId:payment?.id||"",officialReceiptNo:payment?.officialReceiptNo||payment?.receiptNo||"",amount:Math.round(amt*100)/100,reason:reason.value.trim(),status:"submitted",adjustmentDirection:kind==="correction"?direction.value:"",session:acct.session||"",term:acct.term||"",createdBy:auth.currentUser.uid,createdByRole:role,createdAt:serverTimestamp()});
+        await setDoc(ref,{schoolId:sid,type:kind,studentId:acct.studentId||"",studentName:acct.studentName||"",feeAccountId:acct.id,financialPeriodId:acct.financialPeriodId,financialPeriodKey:acct.financialPeriodKey||"",paymentId:payment?.id||"",officialReceiptNo:payment?.officialReceiptNo||payment?.receiptNo||"",amount:Math.round(amt*100)/100,reason:reason.value.trim(),status:"submitted",adjustmentDirection:kind==="correction"?direction.value:"",session:acct.session||"",term:acct.term||"",createdBy:auth.currentUser.uid,createdByRole:role,createdAt:serverTimestamp()});
         await setDoc(doc(collection(db,"schools",sid,"auditLogs")),{schoolId:sid,action:"finance.adjustment.requested",label:"Submitted "+kind+" request for "+(acct.studentName||acct.studentId||"student"),requestId:ref.id,amount:amt,byUid:auth.currentUser.uid,byEmail:auth.currentUser.email||"",at:serverTimestamp()});
         toast("Financial request submitted for Platform Owner review."); amount.value="";reason.value="";paymentSelect.value=""; await loadRequests();
       } catch(e) { toast(e.message||"Could not submit financial request.","error"); }
@@ -6827,7 +6823,7 @@ async function nfbPostFinanceAdjustment(schoolId, requestRecord) {
     } else throw new Error("Unsupported financial adjustment type.");
     const balance=Math.max(0,Math.round((totalDue-totalPaid)*100)/100);
     const status=balance<=0?"clear":totalPaid>0?"partial":"outstanding";
-    const payload={schoolId:sid,requestId:reqSnap.id,feeAccountId:accountRef.id,studentId:account.studentId||req.studentId||"",studentName:account.studentName||req.studentName||"",admissionNo:account.admissionNo||req.admissionNo||"",type:req.type,amount,session:req.session||account.session||"",term:req.term||account.term||"",previousTotalDue:Number(account.totalDue||0),newTotalDue:totalDue,previousTotalPaid:Number(account.totalPaid||0),newTotalPaid:totalPaid,previousBalance:Number(account.balance??(Number(account.totalDue||0)-Number(account.totalPaid||0))),newBalance:balance,paymentId:req.paymentId||"",officialReceiptNo:req.officialReceiptNo||"",postedBy:currentOwner.uid,postedAt:serverTimestamp(),status:"posted",reason:req.reason||"",immutable:true};
+    const payload={schoolId:sid,requestId:reqSnap.id,feeAccountId:accountRef.id,studentId:account.studentId||req.studentId||"",studentName:account.studentName||req.studentName||"",type:req.type,amount,session:req.session||account.session||"",term:req.term||account.term||"",previousTotalDue:Number(account.totalDue||0),newTotalDue:totalDue,previousTotalPaid:Number(account.totalPaid||0),newTotalPaid:totalPaid,previousBalance:Number(account.balance??(Number(account.totalDue||0)-Number(account.totalPaid||0))),newBalance:balance,paymentId:req.paymentId||"",officialReceiptNo:req.officialReceiptNo||"",postedBy:currentOwner.uid,postedAt:serverTimestamp(),status:"posted",reason:req.reason||"",immutable:true};
     tx.update(accountRef,{totalDue,totalPaid,balance,status,updatedAt:serverTimestamp(),updatedBy:currentOwner.uid,lastFinancialAdjustmentId:reqSnap.id});
     if(paymentUpdate) tx.update(paymentRef,paymentUpdate);
     tx.set(ledgerRef,payload);
@@ -7030,7 +7026,7 @@ async function nfbGenerateFeeAccountsForSchool(sid, isOwner) {
     const money = Math.round(g.totalDue * 100) / 100;
     batch.set(doc(db, "schools", sid, "feeAccounts", "auto_" + slug(g.st.id) + "_" + slug(g.session) + "_" + slug(g.term)), {
       schoolId: sid, studentId: g.st.id,
-      studentName: g.st.fullName || g.st.studentName || g.st.name || "", admissionNo: g.st.admissionNo || g.st.admissionNumber || "",
+      studentName: g.st.fullName || g.st.studentName || g.st.name || "",
       parentUid: g.st.parentUid || g.st.guardianUid || "", classId: g.st.classId || "", className: g.className, session: g.session, term: g.term,
       feeCategories: [...new Set(g.cats)], appliedFeeIds: g.ids, totalDue: money, totalPaid: 0, balance: money, status: "outstanding",
       generatedFromFeeStructure: true, createdAt: serverTimestamp(), createdBy: auth.currentUser.uid, deleted: false
@@ -7144,7 +7140,7 @@ async function showSchoolRecordForm(item, existing = null) {
     btn.textContent = "Saving...";
     try {
       const data = {};
-      for (const [key, , type] of item.fields) {
+      for (const [key, type] of item.fields) {
         const node = $("schoolField_" + key);
         if (item.id === "fee-structure" && key === "sections") {
           data[key] = [...node.selectedOptions].map(o => o.value).filter(Boolean).join(", ");
@@ -7175,22 +7171,16 @@ async function showSchoolRecordForm(item, existing = null) {
       if (item.collection === "reportCards") {
         const students = await schoolReadCollection("students");
         let linked = existing?.studentId ? students.find(x => x.id === String(existing.studentId)) : null;
-        if (!linked && data.admissionNo) {
-          const matches = students.filter(x => String(x.admissionNo || x.admissionNumber || "").trim().toLowerCase() === String(data.admissionNo).trim().toLowerCase());
-          if (matches.length === 1) linked = matches[0];
-          else if (matches.length > 1) throw new Error("More than one student has this admission number. Check the student records before publishing the report card.");
-        }
         if (!linked) {
           const name = String(data.studentName || "").trim().toLowerCase();
           const cls = String(data.className || "").trim().toLowerCase();
           const matches = students.filter(x => String(x.fullName || x.studentName || x.name || "").trim().toLowerCase() === name && (!cls || String(x.className || x.class || "").trim().toLowerCase() === cls));
           if (matches.length === 1) linked = matches[0];
-          else if (matches.length > 1) throw new Error("This student name matches more than one student in the selected class. Add/check the admission number so the report card can be linked safely.");
+          else if (matches.length > 1) throw new Error("This student name matches more than one student in the selected class. Use the Student ID (document id) to link the report card safely.");
         }
-        if (!linked) throw new Error("Could not link this report card to a student account. Check the student's full name, class and admission number, then save again.");
+        if (!linked) throw new Error("Could not link this report card to a student account. Check the student's full name, class and Student ID, then save again.");
         data.studentId = linked.id;
         data.studentName = data.studentName || linked.fullName || linked.studentName || linked.name || "";
-        data.admissionNo = data.admissionNo || linked.admissionNo || linked.admissionNumber || "";
         data.className = data.className || linked.className || linked.class || "";
         data.classId = data.classId || linked.classId || "";
         data.arm = data.arm || linked.armName || linked.arm || "";
@@ -10385,7 +10375,7 @@ const OPS_VIEWS = (() => {
   const F = (k, label, type, x) => ({ k, label, type: type || "text", ...x });
   const REF = (k, label, ent, x) => F(k, label, "ref", { ent, ...x });
   const COND = O(["good", "fair", "needs_repair", "poor"]);
-  const STU = () => [F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class")];
+  const STU = () => [F("studentName", "Student name", "text", { req: true }), F("className", "Class")];
   const TERMS = O(["first", "second", "third"]);
   const OPS = { school: "", cache: {} };
   const E = {};
@@ -10569,12 +10559,11 @@ const OPS_VIEWS = (() => {
     F("applicantName", "Applicant name", "text", { req: true }), F("seekingClass", "Class applied for", "text", { req: true }),
     F("session", "Session"), F("date", "Application date", "date"),
     F("status", "Status", "select", { opts: O(["pending", "under_review", "approved", "rejected"]) }),
-    F("decisionNote", "Decision note", "area"), F("admissionNo", "Admission number issued")
-  ], { name: "applicantName", sort: "date", cols: ["applicantName", "seekingClass", "date", "status", "admissionNo"] });
+    F("decisionNote", "Decision note", "area")], { name: "applicantName", sort: "date", cols: ["applicantName", "seekingClass", "date", "status"] });
   def("admissionHistory", "admissionHistory", "Admission record", "Admission History", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"),
     F("session", "Session"), F("date", "Date admitted", "date"), F("notes", "Notes", "area")
-  ], { name: "studentName", sort: "date", cols: ["studentName", "admissionNo", "className", "session", "date"] });
+  ], { name: "studentName", sort: "date", cols: ["studentName", "className", "session", "date"] });
   def("transfers", "studentTransfers", "Transfer", "Student Transfers", [
     F("studentName", "Student name", "text", { req: true }), F("direction", "Direction", "select", { opts: O(["internal", "external"]) }),
     F("fromSchool", "From school"), F("toSchool", "To school"), F("className", "Class"),
@@ -10584,19 +10573,19 @@ const OPS_VIEWS = (() => {
 
   /* ---------- Students ---------- */
   def("students", "students", "Student", "All Students", [
-    F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no.", "text", { req: true }),
+    F("fullName", "Full name", "text", { req: true }),
     F("gender", "Gender", "select", { opts: O(["male", "female"]) }), F("dateOfBirth", "Date of birth", "date"),
     F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("session", "Session"),
     F("status", "Status", "select", { opts: O(["active", "suspended", "withdrawn", "graduated", "transferred"]) }),
     F("phone", "Phone"), F("address", "Address", "text", { full: true }), F("guardianName", "Guardian name"),
     F("guardianPhone", "Guardian phone"), F("notes", "Notes", "area")
-  ], { name: "fullName", cols: ["fullName", "admissionNo", "className", "arm", "status"] });
+  ], { name: "fullName", cols: ["fullName", "className", "arm", "status"] });
   def("studentCategories", "studentCategories", "Category", "Student Categories", [
     F("name", "Category name", "text", { req: true }), F("description", "Description", "area"),
     F("status", "Status", "select", { opts: O(["active", "inactive"]) })
   ], { name: "name", cols: ["name", "status"] });
   def("promotions", "studentPromotions", "Promotion", "Student Promotion", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("studentName", "Student name", "text", { req: true }),
     F("fromClass", "From class", "text", { req: true }), F("toClass", "To class", "text", { req: true }),
     F("session", "Session"), F("date", "Date", "date"), F("notes", "Notes", "area")
   ], { name: "studentName", sort: "date", cols: ["studentName", "fromClass", "toClass", "session", "date"] });
@@ -10610,18 +10599,18 @@ const OPS_VIEWS = (() => {
     F("status", "Status", "select", { opts: O(["active", "lifted"]) })
   ], { name: "studentName", sort: "startDate", cols: ["studentName", "className", "startDate", "endDate", "status"] });
   def("withdrawals", "studentWithdrawals", "Withdrawal", "Student Withdrawal", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"),
     F("date", "Date", "date"), F("reason", "Reason", "area"), F("status", "Status", "select", { opts: O(["completed", "reversed"]) })
   ], { name: "studentName", sort: "date", cols: ["studentName", "className", "date", "status"] });
   def("graduates", "graduatedStudents", "Graduate", "Graduated Students", [
-    F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no."), F("finalClass", "Final class"),
+    F("fullName", "Full name", "text", { req: true }), F("finalClass", "Final class"),
     F("session", "Graduation session"), F("date", "Date", "date"), F("notes", "Notes", "area")
-  ], { name: "fullName", sort: "date", cols: ["fullName", "admissionNo", "finalClass", "session", "date"] });
+  ], { name: "fullName", sort: "date", cols: ["fullName", "finalClass", "session", "date"] });
   def("medical", "studentMedical", "Medical record", "Student Medical Info", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("bloodGroup", "Blood group"),
+    F("studentName", "Student name", "text", { req: true }), F("bloodGroup", "Blood group"),
     F("allergies", "Allergies", "area"), F("conditions", "Medical conditions", "area"),
     F("emergencyContact", "Emergency contact"), F("emergencyPhone", "Emergency phone")
-  ], { name: "studentName", cols: ["studentName", "admissionNo", "bloodGroup", "emergencyContact"] });
+  ], { name: "studentName", cols: ["studentName", "bloodGroup", "emergencyContact"] });
   def("studentDocs", "studentDocuments", "Document", "Student Documents", [
     F("studentName", "Student name", "text", { req: true }), F("title", "Document title", "text", { req: true }),
     F("dtype", "Type", "select", { opts: O(["birth_certificate", "passport", "report", "transfer", "other"]) }),
@@ -10670,8 +10659,7 @@ const OPS_VIEWS = (() => {
     F("occupation", "Occupation"), F("status", "Status", "select", { opts: O(["active", "inactive"]) })
   ], { name: "fullName", cols: ["fullName", "relationship", "phone", "email", "status"] });
   def("parentLinks", "parentStudentLinks", "Parent link", "Link Parent to Student", [
-    F("parentName", "Parent name", "text", { req: true }), F("studentName", "Student name", "text", { req: true }),
-    F("admissionNo", "Admission no."), F("relationship", "Relationship", "select", { opts: O(["father", "mother", "guardian", "other"]) }),
+    F("parentName", "Parent name", "text", { req: true }), F("studentName", "Student name", "text", { req: true }), F("relationship", "Relationship", "select", { opts: O(["father", "mother", "guardian", "other"]) }),
     F("isPrimary", "Primary contact", "select", { opts: O(["yes", "no"]) })
   ], { name: "parentName", cols: ["parentName", "studentName", "relationship", "isPrimary"] });
   def("parentMeetings", "parentMeetings", "Meeting", "Parent Meetings", [
@@ -10693,9 +10681,8 @@ const OPS_VIEWS = (() => {
     F("session", "Session"), F("status", "Status", "select", { opts: O(["active", "ended"]) })
   ], { name: "teacherName", cols: ["className", "arm", "teacherName", "session", "status"] });
   def("classLists", "classLists", "Class list entry", "Class Lists", [
-    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("studentName", "Student name", "text", { req: true }),
-    F("admissionNo", "Admission no."), F("session", "Session")
-  ], { name: "studentName", cols: ["className", "arm", "studentName", "admissionNo", "session"] });
+    F("className", "Class", "text", { req: true }), F("arm", "Arm"), F("studentName", "Student name", "text", { req: true }), F("session", "Session")
+  ], { name: "studentName", cols: ["className", "arm", "studentName", "session"] });
   def("sections", "schoolSections", "Section", "Sections", [
     F("name", "Section name", "text", { req: true }), F("description", "Description", "area"),
     F("status", "Status", "select", { opts: O(["active", "inactive"]) })
@@ -10753,7 +10740,7 @@ const OPS_VIEWS = (() => {
 
   /* ---------- Attendance ---------- */
   def("studentAttendance", "studentAttendance", "Student attendance", "Student Attendance", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"),
     F("date", "Date", "date", { req: true }), F("status", "Status", "select", { opts: O(["present", "absent", "late", "excused"]) }),
     F("note", "Note")
   ], { name: "studentName", sort: "date", cols: ["date", "studentName", "className", "status"] });
@@ -10782,7 +10769,7 @@ const OPS_VIEWS = (() => {
     F("publishedAt", "Published date", "date"), F("notes", "Notes", "area")
   ], { name: "className", cols: ["className", "arm", "session", "term", "status"] });
   def("reportCards", "reportCards", "Report card", "Report Cards", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"),
     F("session", "Session"), F("term", "Term", "select", { opts: TERMS }),
     F("average", "Average", "number"), F("position", "Position", "number"),
     F("teacherRemark", "Teacher remark", "area"), F("principalRemark", "Principal remark", "area"),
@@ -10793,9 +10780,9 @@ const OPS_VIEWS = (() => {
     F("term", "Term", "select", { opts: TERMS }), F("status", "Status", "select", { opts: O(["draft", "submitted"]) }), F("notes", "Notes", "area")
   ], { name: "className", cols: ["className", "arm", "session", "term", "status"] });
   def("transcripts", "transcripts", "Transcript", "Academic Transcripts", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("studentName", "Student name", "text", { req: true }),
     F("sessionsCovered", "Sessions covered"), F("date", "Date issued", "date"), F("notes", "Notes", "area")
-  ], { name: "studentName", sort: "date", cols: ["studentName", "admissionNo", "sessionsCovered", "date"] });
+  ], { name: "studentName", sort: "date", cols: ["studentName", "sessionsCovered", "date"] });
 
   /* ---------- Fees ---------- */
   def("feeCategories", "feeCategories", "Fee category", "Fee Categories", [
@@ -10821,13 +10808,13 @@ const OPS_VIEWS = (() => {
     F("accountNumber", "Account number", "text", { req: true }), F("notes", "Notes (optional)", "area")
   ], { name: "bankName", cols: ["bankName", "accountName", "accountNumber", "notes"] });
   def("feeAccounts", "feeAccounts", "Fee account", "Student Fee Accounts", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."), F("className", "Class"),
+    F("studentName", "Student name", "text", { req: true }), F("className", "Class"),
     F("session", "Session"), F("term", "Term", "select", { opts: TERMS }),
     F("totalDue", "Total due", "number", { money: true }), F("totalPaid", "Total paid", "number", { money: true }),
     F("status", "Status", "select", { opts: O(["clear", "outstanding", "partial"]) })
   ], { name: "studentName", cols: ["studentName", "className", "term", "totalDue", "totalPaid", "status"] });
   def("feePayments", "feePayments", "Payment", "Fee Payments", [
-    F("studentName", "Student name", "text", { req: true }), F("studentId", "Student ID", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("studentName", "Student name", "text", { req: true }), F("studentId", "Student ID", "text", { req: true }),
     F("session", "Academic session"), F("term", "Term", "select", { opts: TERMS }),
     F("amount", "Amount", "number", { money: true, req: true }), F("date", "Date", "date"),
     F("method", "Method", "select", { opts: O(["cash", "transfer", "pos", "cheque", "other"]) }),
@@ -10864,15 +10851,15 @@ const OPS_VIEWS = (() => {
 
   /* ---------- Certificates ---------- */
   def("certificates", "certificates", "Certificate", "Certificates", [
-    F("studentName", "Student name", "text", { req: true }), F("admissionNo", "Admission no."),
+    F("studentName", "Student name", "text", { req: true }),
     F("ctype", "Type", "select", { opts: O(["completion", "leaving", "transfer", "graduation", "other"]) }),
     F("date", "Date issued", "date"), F("serialNo", "Serial no."), F("notes", "Notes", "area"),
     F("status", "Status", "select", { opts: O(["draft", "submitted"]) })
   ], { name: "studentName", sort: "date", cols: ["studentName", "ctype", "date", "serialNo", "status"] });
   def("alumni", "alumni", "Alumni", "Alumni Records", [
-    F("fullName", "Full name", "text", { req: true }), F("admissionNo", "Admission no."), F("graduationYear", "Graduation year"),
+    F("fullName", "Full name", "text", { req: true }), F("graduationYear", "Graduation year"),
     F("finalClass", "Final class"), F("phone", "Phone"), F("email", "Email"), F("notes", "Notes", "area")
-  ], { name: "fullName", cols: ["fullName", "admissionNo", "graduationYear", "finalClass", "phone"] });
+  ], { name: "fullName", cols: ["fullName", "graduationYear", "finalClass", "phone"] });
 
   def("staffMessages", "staffMessages", "Staff message", "Messages to Teachers & Staff", [
     F("title", "Title", "text", { req: true, full: true }), F("toRole", "To", "select", { opts: O(["all", "teacher", "form_master", "accountant", "librarian"]) }),
@@ -12033,7 +12020,7 @@ async function nkAdoptLegacyParents(legacy) {
   let n = 0;
   for (const l of legacy) {
     const sid = String(l.schoolId || "").trim(), uid = String(l.uid || "").trim().toUpperCase();
-    if (!sid || l.role !== "parent" || !/^SP[0-9]{4,}$/.test(uid) || l.deleted === true || nkAdoptChecked.has(sid + "/" + uid)) continue;
+    if (!sid || l.role !== "parent" || !/^SP[0-9]{4}$/.test(uid) || l.deleted === true || nkAdoptChecked.has(sid + "/" + uid)) continue;
     nkAdoptChecked.add(sid + "/" + uid);
     try {
       const ctx = nkCtxOwner({ id: sid, name: l.schoolName || sid });
@@ -12064,7 +12051,7 @@ async function nkAdoptLegacyParents(legacy) {
 async function nkMirrorLegacy(user, patch) {
   try {
     const sid = String(user.schoolId || "").trim(), uid = String(user.uid || "").trim().toUpperCase();
-    if (!currentOwner || !sid || user.role !== "parent" || !/^SP[0-9]{4,}$/.test(uid)) return;
+    if (!currentOwner || !sid || user.role !== "parent" || !/^SP[0-9]{4}$/.test(uid)) return;
     const ref = doc(db, "schools", sid, "users", uid);
     if (!(await getDoc(ref)).exists()) return;
     const b = writeBatch(db); b.update(ref, { ...patch, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid }); await b.commit();
@@ -12604,7 +12591,7 @@ async function nkSaveStudent(ctx, existing, v) {
     let currentAcademic = {};
     if (!existing) { const a = await getDoc(nkPointer(ctx)); currentAcademic = a.exists() ? a.data() : {}; }
     const selectedSession = v.session || currentAcademic.sessionName || "";
-    const data = { schoolId: ctx.schoolId, fullName: v.fullName, dob: v.dob, gender: v.gender, photo: v.photo || "", photoDataUrl: v.photo || v.photoDataUrl || "", admissionNo: v.admissionNo,
+    const data = { schoolId: ctx.schoolId, fullName: v.fullName, dob: v.dob, gender: v.gender, photo: v.photo || "", photoDataUrl: v.photo || v.photoDataUrl || "",
       className: v.className, classId: v.classId, arm: v.arm || "", sectionId: v.sectionId || "", sectionName: v.sectionName || v.section || "", section: v.sectionName || v.section || "", sections: v.sectionName ? [v.sectionName] : [], session: selectedSession, sessionId: existing ? (existing.sessionId || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.sessionId || "") : ""), currentTermId: existing ? (existing.currentTermId || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.termId || "") : ""), currentTermName: existing ? (existing.currentTermName || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.termName || "") : ""), parentUid: v.parent.uid, parentName: v.parent.fullName,
       parentRelationship: v.parent.relationship || "", additionalInfo: v.additionalInfo, status: v.status, updatedAt: serverTimestamp(), updatedBy: ctx.uid };
     if (existing) b.update(ref, data);
@@ -12713,7 +12700,7 @@ async function nkStudentForm(ctx, o) {
   grid.append(nkField("Choose parent / guardian (linked to this student) *", parentSel));
   if (ex) {
     grid.append(nkField("Date of birth", nkInput("dob", ex && ex.dob, { type: "date" })));
-    grid.append(nkField("Admission number", nkInput("admissionNo", ex && ex.admissionNo)));
+    grid.append(nkField("Student ID", el("div", { class: "nk-note", style: "padding:10px 0;font-weight:700", text: String(ex.id || "") })));
     grid.append(nkField("Class arm", armHost));
     grid.append(nkField("Academic session", sessionCtl));
     grid.append(nkField("Student status", nkSelect("status", Object.entries(NK_STUDENT_STATUS), ex.status || "active")));
@@ -12740,7 +12727,6 @@ async function nkStudentForm(ctx, o) {
         gender: fd.get("gender") || "",
         photo: state.photo || (ex && ex.photo) || "",
         dob: ex ? (fd.get("dob") || ex.dob || "") : "",
-        admissionNo: ex ? ((fd.get("admissionNo") || "").trim() || (ex.admissionNo || "")) : "",
         classId: cls ? cls.id : ((ex && ex.classId) || ""),
         className: cls ? cls.name : ((fd.get("classText") || "").trim() || (ex && ex.className) || ""),
         sectionName: String(fd.get("sectionName") || "").trim(),
@@ -12777,7 +12763,7 @@ async function nkStudentForm(ctx, o) {
         }
       }
       if (!v.parent) throw new Error("Choose the Parent / Guardian linked to this student. Create a Parent account first if the list is empty.");
-      if (v.admissionNo && (o.students || []).some(s => !s.deleted && s.admissionNo === v.admissionNo && (!ex || s.id !== ex.id))) throw new Error("This admission number is already used by another student.");
+      
       await nkSaveStudent(ctx, ex, v); toast(ex ? "Student updated." : "Student registered."); o.onSaved && o.onSaved();
     } catch (error) { nkMsg(msg, explain(error)); }
     finally { submit.disabled = false; }
@@ -12831,7 +12817,7 @@ async function nkStudentsModule(ctx, host, o) {
     if (!s.deleted) throw new Error("Delete the student first, then delete permanently.");
     const t = nkTyped();
     if (!(await nkAsk("Delete permanently", el("div", null, nkIdentity(s.fullName, ["Internal ID: " + s.id, "This removes the student record for good. Results, fees and attendance entries that name this student will no longer connect to a student record. An audit entry is kept."]), t.input), "Delete forever", true, t.ok))) return;
-    await nkPermanentRecord(ctx, "students", s, "student record", "student", s.fullName, { fullName: s.fullName, admissionNo: s.admissionNo || "", className: s.className || "", parentUid: s.parentUid || "" });
+    await nkPermanentRecord(ctx, "students", s, "student record", "student", s.fullName, { fullName: s.fullName, className: s.className || "", parentUid: s.parentUid || "" });
     toast("Student permanently deleted."); reload();
   };
   const sectionLabel = s => {
@@ -12856,7 +12842,7 @@ async function nkStudentsModule(ctx, host, o) {
         : el("div", { class: "nfb-profile-photo nfb-profile-photo-fallback", text: String(s.fullName || "?").slice(0, 1).toUpperCase() }),
       el("div", { class: "nfb-profile-header-text" },
         el("div", { class: "nfb-profile-name", text: s.fullName || s.name || "Student" }),
-        el("div", { class: "nfb-profile-meta", text: (s.admissionNo || s.id || "—") + " · " + (s.className || "No class") + (sectionLabel(s) !== "—" ? " · " + sectionLabel(s) : "") }),
+        el("div", { class: "nfb-profile-meta", text: (s.id || "—") + " · " + (s.className || "No class") + (sectionLabel(s) !== "—" ? " · " + sectionLabel(s) : "") }),
         nkBadge(s.deleted ? "deleted" : (s.status || "active"), s.deleted)
       )
     );
@@ -12864,7 +12850,7 @@ async function nkStudentsModule(ctx, host, o) {
       header,
       section("Identity", [
         ["Full name", s.fullName || s.name],
-        ["Student ID / Admission no.", s.admissionNo || s.id],
+        ["Student ID", s.id || "—"],
         ["Gender", s.gender],
         ["Date of birth", s.dob || s.dateOfBirth],
         ["Nationality", s.nationality]
@@ -12946,7 +12932,7 @@ async function nkStudentsModule(ctx, host, o) {
       const b = writeBatch(db), st = nkStamp(ctx);
       batchStudents.forEach(student => {
         const ref = doc(nkCol(ctx, "studentPromotions"));
-        b.set(ref, { schoolId: ctx.schoolId, studentId: student.id, fullName: student.fullName || student.name || "", admissionNo: student.admissionNo || "",
+        b.set(ref, { schoolId: ctx.schoolId, studentId: student.id, fullName: student.fullName || student.name || "",
           parentUid: student.parentUid || "", fromClassId: student.classId || "", fromClass: student.className || "", fromArm: student.arm || "",
           toClassId: targetClass.id, toClass: targetClass.name || "", toArm: "", fromSession: student.session || "", fromSessionId: (sessions.find(x => x.name === student.session) || {}).id || "",
           toSession: targetSession.name, toSessionId: targetSession.id, date: v.date, status: "completed", promotedAt: serverTimestamp(), deleted: false,
@@ -12979,7 +12965,7 @@ async function nkStudentsModule(ctx, host, o) {
     await nkRun(ctx, meta, async () => {
       const b = writeBatch(db), ref = doc(nkCol(ctx, "graduatedStudents")), st = nkStamp(ctx);
       b.update(nkDoc(ctx, "students", s.id), { status: "graduated", graduatedAt: serverTimestamp(), graduationSessionId: session.id, graduationSession: session.name, updatedAt: serverTimestamp(), updatedBy: ctx.uid });
-      b.set(ref, { schoolId: ctx.schoolId, studentId: s.id, fullName: s.fullName || s.name || "", admissionNo: s.admissionNo || "", gender: s.gender || "",
+      b.set(ref, { schoolId: ctx.schoolId, studentId: s.id, fullName: s.fullName || s.name || "", gender: s.gender || "",
         finalClassId: s.classId || "", finalClass: s.className || "", finalArm: s.arm || "", session: session.name, graduationSessionId: session.id,
         date: v.date, notes: v.notes || "", parentUid: s.parentUid || "", parentName: s.parentName || "", status: "graduated",
         graduatedAt: serverTimestamp(), deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, ...st });
@@ -13013,7 +12999,7 @@ async function nkStudentsModule(ctx, host, o) {
     const ref = doc(nkCol(ctx, "studentTransfers"));
     const meta = { action: "student.transfer.request", label: "Submitted student transfer request", type: "studentTransfers", id: ref.id, name: s.fullName || s.name || "Student" };
     await nkRun(ctx, meta, async () => {
-      await setDoc(ref, { schoolId: ctx.schoolId, studentId: s.id, studentName: s.fullName || s.name || "", admissionNo: s.admissionNo || "", parentUid: s.parentUid || "", parentName: s.parentName || "",
+      await setDoc(ref, { schoolId: ctx.schoolId, studentId: s.id, studentName: s.fullName || s.name || "", parentUid: s.parentUid || "", parentName: s.parentName || "",
         direction: v.direction, fromSchool: ctx.schoolName || "", fromClassId: s.classId || "", fromClass: s.className || "", fromArm: s.arm || "", toSchool: v.direction === "external" ? v.toSchool : (ctx.schoolName || ""),
         toClassId: target ? target.id : "", toClass: target ? target.name || "" : "", toArm: v.toArm || "", date: v.date, reason: v.reason || "", status: "pending", approved: false, completed: false,
         deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, createdByName: ctx.name, ...nkStamp(ctx) });
@@ -13023,7 +13009,7 @@ async function nkStudentsModule(ctx, host, o) {
   let fSection = "";
   const draw = () => {
     const rows = students.filter(s => (showDeleted || !s.deleted) && (!fClass || s.className === fClass) && (!fSection || sectionLabel(s) === fSection || String(s.sectionName || s.section || "") === fSection) && (!fStatus || s.status === fStatus) &&
-      (!query || [s.fullName, s.name, s.admissionNo, s.parentName, s.parentUid, s.className, sectionLabel(s)].join(" ").toLowerCase().includes(query)))
+      (!query || [s.fullName, s.name, s.parentName, s.parentUid, s.className, sectionLabel(s)].join(" ").toLowerCase().includes(query)))
       .sort((a, b) => String(a.fullName || a.name || "").localeCompare(String(b.fullName || b.name || ""), undefined, { sensitivity: "base" }));
     if (!rows.length) {
       listHost.replaceChildren(el("div", { class: "nk-empty", style: "padding:28px;text-align:center;color:#5a6b60", text: showDeleted || query || fClass || fSection || fStatus ? "No students match these filters." : "No students yet. Use Register student to add the first one." }));
@@ -13043,7 +13029,7 @@ async function nkStudentsModule(ctx, host, o) {
         avatar,
         el("div", { style: "min-width:0;flex:1" },
           el("div", { style: "font-weight:700;color:#0f2f22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", text: s.fullName || s.name || "—" }),
-          el("div", { style: "font-size:12px;color:#5a6b60;margin-top:2px", text: "ID: " + (s.admissionNo || s.id || "—") }),
+          el("div", { style: "font-size:12px;color:#5a6b60;margin-top:2px", text: "ID: " + (s.id || "—") }),
           el("div", { style: "font-size:12px;color:#5a6b60", text: (s.className || "No class") + " · " + sectionLabel(s) })
         ),
         nkBadge(s.status || "active", s.deleted)
@@ -13175,7 +13161,7 @@ async function nkBinModule(ctx, host) {
   host.replaceChildren(el("p", { class: "nk-note", text: "Scanning deleted records..." }));
   const seen = new Map();
   SCHOOL_WORKSPACES.filter(i => i.collection && !i.readonly && !seen.has(i.collection)).forEach(i => seen.set(i.collection, i));
-  seen.set("students", { collection: "students", label: "Students", fields: [["fullName"], ["admissionNo"]] });
+  seen.set("students", { collection: "students", label: "Students", fields: [["fullName"], ["id"]] });
   const found = [];
   await Promise.all([...seen.values()].map(async item => {
     try { (await getDocs(query(nkCol(ctx, item.collection), where("deleted", "==", true)))).docs.forEach(d => found.push({ item, row: { id: d.id, ...d.data() } })); } catch (e) { /* collection not readable */ }
@@ -14251,7 +14237,7 @@ async function nkResultsReviewModule(ctx, host, mode) {
     );
     const rows = [];
     const addMarkRows = (records, kind) => records.forEach(m => rows.push({ cells: [
-      m.studentName || m.admissionNo || m.studentId || "—", m.subjectName || m.subject || "—", kind,
+      m.studentName || m.studentId || "—" || "—", m.subjectName || m.subject || "—", kind,
       (m.score == null ? "—" : String(m.score)) + (m.maxScore != null && m.maxScore !== "" ? " / " + m.maxScore : ""),
       statusBadge(markStatus(m))
     ] }));
@@ -14278,13 +14264,13 @@ async function nkResultsReviewModule(ctx, host, mode) {
         } catch (error) { toast(explain(error), "error"); }
       });
       return { cells: [
-        r.studentName || r.admissionNo || "—", r.admissionNo || "—", r.average == null ? "—" : String(r.average),
+        r.studentName || r.studentId || "—" || "—", r.average == null ? "—" : String(r.average),
         r.position == null ? "—" : String(r.position), statusBadge(reportStatus(r)), { act: viewPrint }
       ] };
     });
     reportHost.replaceChildren(
       el("p", { class: "nk-note", text: "Existing report cards only. After approval, the Platform Owner can open the complete report card in the same layout used by Form Masters and Parents, then use its Print or Download PDF buttons. This screen reviews, approves, returns or publishes records submitted by the school; it does not create report cards." }),
-      nkTable(["Student", "Admission No.", "Average", "Position", "Status", "Report Card"], reportRows, "No report cards found for this session, term and class.")
+      nkTable(["Student", "Student ID", "Average", "Position", "Status", "Report Card"], reportRows, "No report cards found for this session, term and class.")
     );
     const outputStatus = r => {
       const st = String(r.status || "").toLowerCase();
@@ -14409,7 +14395,6 @@ async function nkResultsReviewModule(ctx, host, mode) {
         byStudent.set(sid, {
           studentId: sid,
           studentName: m.studentName || st.fullName || st.studentName || st.name || "",
-          admissionNo: m.admissionNo || m.admissionNumber || st.admissionNo || st.admissionNumber || "",
           parentUid: st.parentUid || st.guardianUid || m.parentUid || "",
           arm: st.armName || st.arm || m.arm || "",
           classId: m.classId || classId,
@@ -14504,7 +14489,7 @@ async function nkResultsReviewModule(ctx, host, mode) {
           schoolId: ctx.schoolId, outputType: "student_result_sheet", generated: true, preparedByOwner: true,
           session: sName || "", sessionId, term: tName || "", termId,
           classId: row.classId || classId, className: row.className || cName, arm: row.arm || "",
-          studentId: row.studentId, studentName: row.studentName, admissionNo: row.admissionNo, parentUid: row.parentUid || "",
+          studentId: row.studentId, studentName: row.studentName, parentUid: row.parentUid || "",
           subjectCount: row.subjectCount, subjects: row.subjects,
           totalScore: row.got, totalMaxScore: row.max, average: row.average, grade: row.grade, position: row.position,
           status: "submitted", approved: false, published: false, isPublished: false,
@@ -14533,7 +14518,7 @@ async function nkResultsReviewModule(ctx, host, mode) {
           schoolId: ctx.schoolId, outputType: "student_report_card", generated: true, preparedByOwner: true,
           session: sName || "", sessionId, term: tName || "", termId,
           classId: row.classId || classId, className: row.className || cName, arm: row.arm || "",
-          studentId: row.studentId, studentName: row.studentName, admissionNo: row.admissionNo, parentUid: row.parentUid || "",
+          studentId: row.studentId, studentName: row.studentName, parentUid: row.parentUid || "",
           resultSheetId: sheetId, ...classStats,
           subjectCount: row.subjectCount, subjects: row.subjects,
           totalScore: row.got, totalMaxScore: row.max, average: row.average, grade: row.grade, position: row.position,
@@ -14564,8 +14549,7 @@ async function nkResultsReviewModule(ctx, host, mode) {
         classId, className: cName,
         subjectNames: [...new Set(ranked.flatMap(r => r.subjects.map(sub => sub.subjectName)))],
         students: ranked.map(r => ({
-          studentId: r.studentId, studentName: r.studentName, admissionNo: r.admissionNo,
-          totalScore: r.got, totalMaxScore: r.max, average: r.average, grade: r.grade, position: r.position
+          studentId: r.studentId, studentName: r.studentName, totalMaxScore: r.max, average: r.average, grade: r.grade, position: r.position
         })),
         studentCount: ranked.length, classAverage,
         status: "submitted", approved: false, published: false, isPublished: false,
@@ -14639,17 +14623,11 @@ async function nkResultsReviewModule(ctx, host, mode) {
       const found = activeStudents.find(st => String(st.id) === String(report.studentId));
       if (found) return found;
     }
-    const admission = String(report.admissionNo || report.admissionNumber || "").trim().toLowerCase();
-    if (admission) {
-      const hits = activeStudents.filter(st => String(st.admissionNo || st.admissionNumber || "").trim().toLowerCase() === admission);
-      if (hits.length === 1) return hits[0];
-      if (hits.length > 1) throw new Error("Report card for " + (report.studentName || admission) + " has an ambiguous admission number. Correct the student link before publishing.");
-    }
     const name = String(report.studentName || report.fullName || "").trim().toLowerCase();
     const cls = String(report.className || report.class || "").trim().toLowerCase();
     const hits = activeStudents.filter(st => String(st.fullName || st.studentName || st.name || "").trim().toLowerCase() === name &&
       (!cls || String(st.className || st.class || "").trim().toLowerCase() === cls));
-    if (hits.length !== 1) throw new Error("Cannot safely publish the report card for " + (report.studentName || "an unnamed student") + ". Link it to exactly one student using the correct Student ID or Admission Number first.");
+    if (hits.length !== 1) throw new Error("Cannot safely publish the report card for " + (report.studentName || "an unnamed student") + ". Link it to exactly one student using the correct Student ID first.");
     return hits[0];
   };
   async function applyReportStatus(action) {
@@ -14679,7 +14657,6 @@ async function nkResultsReviewModule(ctx, host, mode) {
       linked.forEach(({ report, student }) => {
         const data = { ...patch, studentId: student.id,
           studentName: report.studentName || student.fullName || student.studentName || student.name || "",
-          admissionNo: report.admissionNo || student.admissionNo || student.admissionNumber || "",
           className: report.className || student.className || student.class || "",
           classId: report.classId || student.classId || "",
           arm: report.arm || student.armName || student.arm || "",
@@ -14838,7 +14815,7 @@ async function nkTransferDocsModule(ctx, host) {
     const results=sorted.map(r=>({resultSheetId:r.id,session:r.session||"",sessionId:r.sessionId||"",term:r.term||"",termId:r.termId||"",className:r.className||student.className||"",classId:r.classId||"",totalScore:r.totalScore??"",totalMaxScore:r.totalMaxScore??"",average:r.average??null,grade:r.grade||"",position:r.position??"",subjects:Array.isArray(r.subjects)?r.subjects:[]}));
     const sessions=[...new Set(results.map(r=>r.session).filter(Boolean))];
     const meta={action:"student.transcript.issue",label:"Issued official academic transcript",type:"transcripts",id:ref.id,name:student.fullName||student.name};
-    await nkRun(ctx,meta,()=>setDoc(ref,{schoolId:ctx.schoolId,studentId:student.id,studentName:student.fullName||student.name||"",admissionNo:student.admissionNo||"",parentUid:student.parentUid||"",parentName:student.parentName||"",classId:student.classId||"",className:student.className||"",sessionsCovered:sessions.join(", "),results,sourceResultSheetIds:sorted.map(r=>r.id),serialNo:serial,date:new Date().toISOString().slice(0,10),status:"issued",approved:true,published:true,issuedAt:serverTimestamp(),issuedBy:ctx.uid,createdAt:serverTimestamp(),createdBy:ctx.uid,deleted:false,...nkStamp(ctx)}));
+    await nkRun(ctx,meta,()=>setDoc(ref,{schoolId:ctx.schoolId,studentId:student.id,studentName:student.fullName||student.name||"",parentUid:student.parentUid||"",parentName:student.parentName||"",classId:student.classId||"",className:student.className||"",sessionsCovered:sessions.join(", "),results,sourceResultSheetIds:sorted.map(r=>r.id),serialNo:serial,date:new Date().toISOString().slice(0,10),status:"issued",approved:true,published:true,issuedAt:serverTimestamp(),issuedBy:ctx.uid,createdAt:serverTimestamp(),createdBy:ctx.uid,deleted:false,...nkStamp(ctx)}));
     toast("Official transcript issued from "+sorted.length+" published Result Sheet(s)."); await reload();
   };
   const issueCertificate = async (student, ctype) => {
@@ -14850,14 +14827,14 @@ async function nkTransferDocsModule(ctx, host) {
     const serial="NFB-CERT-"+String(ctx.schoolId).replace(/[^A-Za-z0-9]/g,"").slice(-8).toUpperCase()+"-"+Date.now().toString(36).toUpperCase();
     const text=ctype==="graduation"?"has successfully completed the school's recorded programme.":ctype==="transfer"?"has been transferred from this school in good standing according to the school's records.":"has formally left this school according to the school's records.";
     const ref=doc(nkCol(ctx,"certificates")), meta={action:"student.certificate.issue",label:"Issued "+ctype+" certificate",type:"certificates",id:ref.id,name:student.fullName||student.name};
-    await nkRun(ctx,meta,()=>setDoc(ref,{schoolId:ctx.schoolId,studentId:student.id,studentName:student.fullName||student.name||"",admissionNo:student.admissionNo||"",parentUid:student.parentUid||"",ctype,date:new Date().toISOString().slice(0,10),serialNo:serial,certificateText:text,status:"issued",approved:true,published:true,issuedAt:serverTimestamp(),issuedBy:ctx.uid,createdAt:serverTimestamp(),createdBy:ctx.uid,deleted:false,...nkStamp(ctx)}));
+    await nkRun(ctx,meta,()=>setDoc(ref,{schoolId:ctx.schoolId,studentId:student.id,studentName:student.fullName||student.name||"",parentUid:student.parentUid||"",ctype,date:new Date().toISOString().slice(0,10),serialNo:serial,certificateText:text,status:"issued",approved:true,published:true,issuedAt:serverTimestamp(),issuedBy:ctx.uid,createdAt:serverTimestamp(),createdBy:ctx.uid,deleted:false,...nkStamp(ctx)}));
     toast("Official "+ctype+" certificate issued."); await reload();
   };
   const addAlumni = async graduate => {
     if (live(alumni).some(a=>a.studentId===graduate.studentId)) throw new Error("An alumni record already exists for this graduate.");
     const student=students.find(s=>s.id===graduate.studentId)||{};
     const ref=doc(nkCol(ctx,"alumni")), meta={action:"alumni.create.from.graduate",label:"Created alumni record",type:"alumni",id:ref.id,name:graduate.fullName};
-    await nkRun(ctx,meta,()=>setDoc(ref,{schoolId:ctx.schoolId,studentId:graduate.studentId||"",fullName:graduate.fullName||student.fullName||"",admissionNo:graduate.admissionNo||student.admissionNo||"",graduationYear:String(graduate.session||graduate.graduationSession||"").slice(0,9),finalClass:graduate.finalClass||"",phone:student.phone||"",email:student.email||"",parentUid:graduate.parentUid||student.parentUid||"",graduationSessionId:graduate.graduationSessionId||"",status:"active",createdAt:serverTimestamp(),createdBy:ctx.uid,deleted:false,...nkStamp(ctx)}));
+    await nkRun(ctx,meta,()=>setDoc(ref,{schoolId:ctx.schoolId,studentId:graduate.studentId||"",fullName:graduate.fullName||student.fullName||"",graduationYear:String(graduate.session||graduate.graduationSession||"").slice(0,9),finalClass:graduate.finalClass||"",phone:student.phone||"",email:student.email||"",parentUid:graduate.parentUid||student.parentUid||"",graduationSessionId:graduate.graduationSessionId||"",status:"active",createdAt:serverTimestamp(),createdBy:ctx.uid,deleted:false,...nkStamp(ctx)}));
     toast("Alumni record created."); await reload();
   };
   const pending=live(transfers).filter(t=>["pending","approved"].includes(nkStat(t.status)) && t.completed!==true);
@@ -14869,10 +14846,10 @@ async function nkTransferDocsModule(ctx, host) {
     el("h4",{text:"Student Transfer Requests"}),
     nkTable(["Student","Type","From","Destination","Requested","Status","Actions"],pending.map(t=>({cells:[t.studentName||"—",t.direction||"—",t.fromClass||t.fromSchool||"—",t.direction==="internal"?(t.toClass||"—"):(t.toSchool||"—"),t.date||"—",nkBadge(t.status),{act:[...(nkStat(t.status)==="pending"?[nkSmall("Approve",act(()=>updateTransfer(t,"approve")) )]:[]),...(nkStat(t.status)==="approved"?[nkSmall("Complete",act(()=>updateTransfer(t,"complete")))]:[]),nkSmall("Reject",act(()=>updateTransfer(t,"reject")),"danger")] }]})),"No pending transfer requests."),
     el("h4",{style:"margin-top:18px",text:"Graduates → Alumni"}),
-    nkTable(["Graduate","Admission No.","Final Class","Session","Alumni Action"],graduateRows.map(g=>({cells:[g.fullName||"—",g.admissionNo||"—",g.finalClass||"—",g.session||"—",{act:live(alumni).some(a=>a.studentId===g.studentId)?[nkSmall("Already in Alumni",()=>toast("Alumni record already exists."),"sec")]:[nkSmall("Create Alumni Record",act(()=>addAlumni(g)))]}]})),"No graduation records are available."),
+    nkTable(["Graduate","Student ID","Final Class","Session","Alumni Action"],graduateRows.map(g=>({cells:[g.fullName||"—",g.studentId || g.id || "—",g.finalClass||"—",g.session||"—",{act:live(alumni).some(a=>a.studentId===g.studentId)?[nkSmall("Already in Alumni",()=>toast("Alumni record already exists."),"sec")]:[nkSmall("Create Alumni Record",act(()=>addAlumni(g)))]}]})),"No graduation records are available."),
     el("h4",{style:"margin-top:18px",text:"Issue Official Documents"}),
     el("p",{class:"nk-note",text:"Transcripts are generated only from published Result Sheets. Graduation certificates require a graduated student; leaving certificates require a transferred or withdrawn student."}),
-    nkTable(["Student","Admission No.","Class","Status","Documents"],studentRows.concat(live(students).filter(s=>["graduated","transferred","withdrawn"].includes(nkStat(s.status)))).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i).map(s=>({cells:[s.fullName||s.name||"—",s.admissionNo||"—",s.className||"—",nkBadge(s.status),{act:[nkSmall("Issue Transcript",act(()=>issueTranscript(s))),...(nkStat(s.status)==="graduated"?[nkSmall("Graduation Certificate",act(()=>issueCertificate(s,"graduation")))]:[]),...(["transferred","withdrawn"].includes(nkStat(s.status))?[nkSmall("Leaving Certificate",act(()=>issueCertificate(s,"leaving")))]:[]),...(nkStat(s.status)==="transferred"?[nkSmall("Transfer Certificate",act(()=>issueCertificate(s,"transfer")))]:[])]}]})),"No student records are available.")
+    nkTable(["Student","Student ID","Class","Status","Documents"],studentRows.concat(live(students).filter(s=>["graduated","transferred","withdrawn"].includes(nkStat(s.status)))).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i).map(s=>({cells:[s.fullName||s.name||"—"||"—",s.className||"—",nkBadge(s.status),{act:[nkSmall("Issue Transcript",act(()=>issueTranscript(s))),...(nkStat(s.status)==="graduated"?[nkSmall("Graduation Certificate",act(()=>issueCertificate(s,"graduation")))]:[]),...(["transferred","withdrawn"].includes(nkStat(s.status))?[nkSmall("Leaving Certificate",act(()=>issueCertificate(s,"leaving")))]:[]),...(nkStat(s.status)==="transferred"?[nkSmall("Transfer Certificate",act(()=>issueCertificate(s,"transfer")))]:[])]}]})),"No student records are available.")
   ));
 }
 function nkOwnerTransfers(item, token) {
@@ -15006,7 +14983,6 @@ async function nkPromotionsModule(ctx, host) {
           schoolId: ctx.schoolId,
           studentId: student.id,
           fullName: student.fullName || student.name || "",
-          admissionNo: student.admissionNo || "",
           parentUid: student.parentUid || "",
           fromClassId: student.classId || "",
           fromClass: student.className || "",
@@ -15062,7 +15038,7 @@ async function nkPromotionsModule(ctx, host) {
         ? nkTable(["When", "Student", "From", "To", "Session"], rows.map(h => ({
             cells: [
               fmtDate(h.promotedAt || h.createdAt || h.date),
-              (h.fullName || "—") + (h.admissionNo ? " · " + h.admissionNo : ""),
+              (h.fullName || "—") + (h.id ? " · " + h.id : ""),
               h.fromClass || "—",
               h.toClass || "—",
               h.toSession || h.session || "—"
@@ -15095,8 +15071,8 @@ async function nkPromotionsModule(ctx, host) {
       }
       listHost.replaceChildren(
         el("p", { class: "nk-note", text: list.length + " active student(s) will move to the destination class." }),
-        nkTable(["Name", "Admission no.", "Section", "Parent"], list.map(s => ({
-          cells: [nameOf(s) || "—", s.admissionNo || "—", s.arm || s.armName || s.sectionName || s.section || "—", s.parentName || s.parentUid || "—"]
+        nkTable(["Name", "Student ID", "Section", "Parent"], list.map(s => ({
+          cells: [nameOf(s) || "—" || "—", s.arm || s.armName || s.sectionName || s.section || "—", s.parentName || s.parentUid || "—"]
         })), "None.")
       );
     };
@@ -15159,7 +15135,7 @@ async function nkPromotionsModule(ctx, host) {
     const dateInp = nkInput("date", new Date().toISOString().slice(0, 10), { type: "date" });
     const fillStudents = () => {
       const list = studentsInClass(fromSel.value);
-      const opts = [["", "Select student"], ...list.map(s => [s.id, (nameOf(s) || "—") + (s.admissionNo ? " · " + s.admissionNo : "")])];
+      const opts = [["", "Select student"], ...list.map(s => [s.id, (nameOf(s) || "—") + (s.id ? " · " + s.id : "")])];
       studentSel.replaceChildren(...opts.map(([v, t]) => {
         const o = document.createElement("option"); o.value = v; o.textContent = t; return o;
       }));
@@ -15335,7 +15311,7 @@ function nkIdcBack(meta, propertyOf) {
 function nkBuildStudentIdCard(student, school) {
   const meta = nkSchoolCardMeta(school);
   const name = student.fullName || student.name || "Student";
-  const sid = student.admissionNo || student.studentId || student.id || "—";
+  const sid = student.id || student.studentId || "—";
   const phone = student.parentPhone || student.guardianPhone || student.phone || student.parentWhatsapp || "—";
   const photo = nkIdcPhoto(String(student.photoDataUrl || student.photo || "").trim(), name);
   const front = nkIdcFront(meta, "STUDENT IDENTITY CARD", [
@@ -15592,7 +15568,7 @@ async function nkAttendanceModule(ctx, host, o) {
       let rows = live.slice();
       if (date) rows = rows.filter(r => r.date === date);
       if (cn) rows = rows.filter(r => r.className === cn);
-      if (q) rows = rows.filter(r => [r.studentName, r.admissionNo, r.className].join(" ").toLowerCase().includes(q));
+      if (q) rows = rows.filter(r => [r.studentName, r.className].join(" ").toLowerCase().includes(q));
       rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
       holder.replaceChildren(
         nkTable(["Date", "Student", "Class", "Status", "Session", "By"], rows.slice(0, 300).map(r => ({
@@ -16035,8 +16011,7 @@ async function nkStudentIdCardsModule(ctx, host) {
       return {
         cells: [
           cb,
-          s.fullName || s.name || "—",
-          s.admissionNo || s.id || "—",
+          s.fullName || s.name || "—" || s.id || "—",
           { act: [nkSmall("View card", () => {
             const built = nkBuildStudentIdCard(s, school);
             nkIdcPreviewDialog("Student ID Card · " + built.name, nkIdcPairNode(built.front, built.back));
@@ -16063,7 +16038,7 @@ async function nkStudentIdCardsModule(ctx, host) {
           });
           const hostWrap = el("div", { class: "nfb-idc-preview-host" });
           pairs.forEach((p, i) => {
-            hostWrap.append(el("div", { class: "nk-note", style: "margin:10px 0 4px;font-weight:700", text: (i + 1) + ". " + (chosen[i].fullName || chosen[i].admissionNo || "") }));
+            hostWrap.append(el("div", { class: "nk-note", style: "margin:10px 0 4px;font-weight:700", text: (i + 1) + ". " + (chosen[i].fullName || chosen[i].id || "") }));
             hostWrap.append(p);
           });
           openDialog("Student ID Cards (" + chosen.length + ")", hostWrap, [
@@ -16539,13 +16514,13 @@ async function nfbSyncParentSchoolData(schoolId){
  // Only active Parent accounts (users + accountGate) are eligible for a Parent mirror.
  // A stale parentUid on a student record must never create or receive a Parent account.
  const activeParentEntries=Object.entries(members)
-   .filter(([,m])=>m&&m.role==='parent'&&m.active===true);
+   .filter(([m])=>m&&m.role==='parent'&&m.active===true);
  const activeParentUids=new Set(activeParentEntries.map(([uid])=>String(uid)));
  // School account records use human-readable IDs such as SP0001 in
  // students.parentUid, while Firestore parent membership is keyed by the Auth UID.
  // Bridge those identifiers explicitly; never assume they are the same.
  const parentAuthUidByAccountUid=new Map(activeParentEntries
-   .filter(([,m])=>m.accountUid)
+   .filter(([m])=>m.accountUid)
    .map(([authUid,m])=>[String(m.accountUid),String(authUid)]));
  const normalizeParentUid=value=>{
    const raw=String(value||'');
@@ -16556,7 +16531,6 @@ async function nfbSyncParentSchoolData(schoolId){
  const parentSafeStudent=st=>({
    id:st.id,
    fullName:st.fullName||st.studentName||st.name||'',
-   admissionNo:st.admissionNo||st.admissionNumber||'',
    className:st.className||st.class||'',
    classId:st.classId||'',
    sectionId:st.sectionId||'',
@@ -16614,16 +16588,14 @@ async function nfbSyncParentSchoolData(schoolId){
    }
  }
  // Backfill student links for legacy parent-visible records. Match only a
- // unique admission number, or a unique student-name + class combination;
+ // unique Student ID, or a unique student-name + class combination;
  // ambiguous records are deliberately excluded from Parent accounts.
  const linkLegacyStudent = record => {
    if (record.studentId) return record;
-   const admission = String(record.admissionNo || record.admissionNumber || record.studentAdmissionNo || '').trim().toLowerCase();
    const name = String(record.studentName || record.fullName || record.name || '').trim().toLowerCase();
    const className = String(record.className || record.class || '').trim().toLowerCase();
    let hits = [];
-   if (admission) hits = students.filter(st => String(st.admissionNo || st.admissionNumber || '').trim().toLowerCase() === admission);
-   if (hits.length !== 1 && name) hits = students.filter(st =>
+   if (name) hits = students.filter(st =>
      String(st.fullName || st.studentName || st.name || '').trim().toLowerCase() === name &&
      (!className || String(st.className || st.class || '').trim().toLowerCase() === className));
    if (hits.length !== 1) return record;
@@ -16638,21 +16610,14 @@ async function nfbSyncParentSchoolData(schoolId){
    // Legacy activity may store SP0001 rather than the Firebase Auth UID.
    return linked.parentUid ? {...linked,parentUid:normalizeParentUid(linked.parentUid)} : linked;
  });
- // Keep the historical report-card-specific matching path compatible with
- // older report-card records that use only studentName/admissionNo.
+ // Keep historical report-card matching compatible with older records that use studentName + class.
  fetched.reportCards=(fetched.reportCards||[]).map(card=>{
    if(card.studentId)return card;
    let match=null;
-   if(card.admissionNo){
-     const hits=students.filter(st=>String(st.admissionNo||st.admissionNumber||'').trim().toLowerCase()===String(card.admissionNo).trim().toLowerCase());
-     if(hits.length===1)match=hits[0];
-   }
-   if(!match){
-     const nm=String(card.studentName||'').trim().toLowerCase();
-     const cl=String(card.className||'').trim().toLowerCase();
-     const hits=students.filter(st=>String(st.fullName||st.studentName||st.name||'').trim().toLowerCase()===nm&&(!cl||String(st.className||st.class||'').trim().toLowerCase()===cl));
-     if(hits.length===1)match=hits[0];
-   }
+   const nm=String(card.studentName||'').trim().toLowerCase();
+   const cl=String(card.className||'').trim().toLowerCase();
+   const hits=students.filter(st=>String(st.fullName||st.studentName||st.name||'').trim().toLowerCase()===nm&&(!cl||String(st.className||st.class||'').trim().toLowerCase()===cl));
+   if(hits.length===1)match=hits[0];
    const linked=match?{...card,studentId:match.id,parentUid:card.parentUid||match.parentUid||match.guardianUid||''}:card;
    return linked.parentUid ? {...linked,parentUid:normalizeParentUid(linked.parentUid)} : linked;
  });
@@ -16724,13 +16689,13 @@ function nfbApplyMenu(){
 
 function nfbShowLiveContent(){
  const host=document.getElementById('schoolWorkspace');if(!host||!window.__nfbParentSessionActive)return;
- const active=Object.entries(nfbContentState||{}).filter(([,item])=>item&&item.active!==false)
+ const active=Object.entries(nfbContentState||{}).filter(([item])=>item&&item.active!==false)
    .sort((a,b)=>(Number(b[1]?.updatedAt)||0)-(Number(a[1]?.updatedAt)||0));
  let box=host.querySelector('#nfbParentLiveNotices');
  if(!active.length){if(box)box.remove();return;}
  if(!box){box=document.createElement('section');box.id='nfbParentLiveNotices';box.className='nfb-live-card';host.prepend(box);}
  box.replaceChildren();
- active.forEach(([,item])=>{
+ active.forEach(([item])=>{
    const card=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),sm=document.createElement('small');
    h.textContent=item.title||'School update';p.textContent=item.body||item.message||'';
    sm.textContent=item.updatedAt?new Date(item.updatedAt).toLocaleString():'';
