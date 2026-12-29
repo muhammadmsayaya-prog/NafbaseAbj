@@ -1862,14 +1862,15 @@ function nfbTeacherApplyShell() {
   const user = schoolSession.user || {};
   const name = sessionStorage.getItem("nfbSchoolDisplayName") || a.fullName || a.displayName || user.displayName || "Teacher";
   const code = a.uid || "—";
+  // Always prefer the authenticated Teacher's own email — never another account's.
   const email = (
-    a.email || a.authEmail || a.loginEmail ||
-    user.email ||
     (typeof auth !== "undefined" && auth.currentUser && auth.currentUser.email) ||
-    sessionStorage.getItem("nfbSchoolEmail") ||
+    user.email ||
+    a.email || a.authEmail || a.loginEmail ||
     sessionStorage.getItem("nfbLoginEmail") ||
+    sessionStorage.getItem("nfbSchoolEmail") ||
     ""
-  ).trim() || "—";
+  ).toString().trim() || "—";
   const photo = a.photoDataUrl || a.photo || "";
   const schoolLogo = (typeof schoolLogoSrc === "function" ? schoolLogoSrc(school) : "") || school.logoDataUrl || school.logo || school.logoUrl || school.brandLogo || "";
   // Check-in time (session clock)
@@ -1968,20 +1969,25 @@ function nfbTeacherApplyShell() {
   drawer.replaceChildren(
     // Top identity bar — matches classic NAFBASE staff header
     el("div", { class: "tp-drawer-profile" },
+      // Official NAFBASE platform branding (not the school logo)
+      el("div", { class: "tp-drawer-brandrow" },
+        el("span", { class: "logo-mark tp-drawer-nfb", role: "img", "aria-label": "NAFBASE SCHOOLS ABJ" }),
+        el("div", null,
+          el("strong", { text: "NAFBASE SCHOOLS ABJ" }),
+          el("small", { style: "display:block;opacity:.85;font-size:11px", text: "Platform menu" })
+        )
+      ),
       el("div", { class: "tp-drawer-idrow" },
-        el("span", { class: "logo-mark tp-drawer-crest", role: "img", "aria-label": "NAFBASE" }),
+        photo
+          ? el("img", { class: "tp-drawer-avatar", src: photo, alt: "", style: "width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #f8d000;flex:0 0 auto" })
+          : el("span", { class: "logo-mark tp-drawer-crest", role: "img", "aria-label": "Teacher" }),
         el("div", { class: "tp-drawer-idmeta" },
           el("strong", { class: "tp-drawer-name", text: String(name).toUpperCase() }),
           el("small", { text: "Teacher · " + code }),
-          el("small", { class: "tp-checkin", text: "Clocked-in · " + checkIn }),
-          email && email !== "—" ? el("small", { class: "tp-drawer-email", text: email }) : null
-        )
-      ),
-      el("div", { class: "tp-drawer-wordmark" },
-        el("span", { class: "nfb-word" }, 
-          // NAF white + BASE green via nested spans when possible
-          el("span", { class: "nfb-naf", text: "NAF" }),
-          el("span", { class: "nfb-base", text: "BASE" })
+          email && email !== "—"
+            ? el("small", { class: "tp-drawer-email", style: "display:block;margin-top:4px;word-break:break-all", text: email })
+            : el("small", { class: "tp-drawer-email", style: "display:block;margin-top:4px;opacity:.7", text: "Email not on file" }),
+          el("small", { class: "tp-checkin", text: "Clocked-in · " + checkIn })
         )
       )
     ),
@@ -4453,8 +4459,11 @@ async function parentFirestoreMirrorRead(path) {
 }
 function parentRowsFromFirestoreMirror(value) {
   if (!value || typeof value !== "object") return [];
-  return Object.entries(value).filter(([v]) => v && typeof v === "object")
-    .map(([id,v]) => ({ id, ...v })).filter(r => !r.deleted);
+  // Object.entries -> [studentId, profileObject]; must destructure BOTH parts.
+  return Object.entries(value)
+    .filter(([, v]) => v && typeof v === "object")
+    .map(([id, v]) => ({ id, ...v }))
+    .filter(r => !r.deleted);
 }
 function parentFirestoreMirrorPath() {
   const sid = schoolSession?.school?.id || "";
@@ -5799,7 +5808,9 @@ async function renderParentSection(section) {
         const paid = latest && isPaidStatus(latest.status);
         const pending = latest && isPendingStatus(latest.status);
         const statusEl = paid
-          ? el("span", { class: "nk-badge active", text: "PAID", style: "background:#e8f7ee;color:#08704f;font-weight:800" })
+          ? el("span", { class: "nfb-paid-mark", title: "Payment approved" },
+              el("span", { class: "nfb-paid-check", text: "✓" }),
+              el("span", { text: "PAID" }))
           : pending
             ? el("span", { class: "nk-badge inactive", text: "PENDING VERIFICATION" })
             : el("span", { class: "nk-badge suspended", text: "UNPAID" });
@@ -5848,51 +5859,170 @@ async function renderParentSection(section) {
       ));
     }
 
+    // Ensure PAID indicator CSS is present once
+    if (!document.getElementById("nfb-parent-fees-style")) {
+      const st = document.createElement("style");
+      st.id = "nfb-parent-fees-style";
+      st.textContent = `
+/* Parent fees — PAID success indicator */
+.nfb-paid-mark{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:linear-gradient(180deg,#e8faf0,#d4f3e2);border:1.5px solid #16a34a;color:#0b6b38;font-weight:800;font-size:13px;letter-spacing:.3px;box-shadow:0 1px 3px rgba(22,163,74,.18)}
+.nfb-paid-mark .nfb-paid-check{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#16a34a;color:#fff;font-size:14px;font-weight:900;line-height:1;flex:0 0 auto}
+.nfb-fees-filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+@media(max-width:560px){.nfb-fees-filters{grid-template-columns:1fr}}
+.nfb-fees-filters label{display:block;font-size:12px;font-weight:700;color:#355246;margin-bottom:4px}
+.nfb-fees-filters select{width:100%;padding:10px 12px;border:1px solid #cfdad2;border-radius:8px;background:#fff;font-size:14px}
+.nfb-hist-card{border:1px solid #d7e3db;border-radius:12px;padding:14px;margin-bottom:10px;background:#fff}
+.nfb-hist-card .nfb-hist-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px;margin-top:8px}
+@media(max-width:560px){.nfb-hist-card .nfb-hist-grid{grid-template-columns:1fr}}
+.nfb-hist-card .nfb-hist-grid span{color:#5a6b60}
+.nfb-hist-card .nfb-hist-grid strong{color:#0f2f22;font-weight:700}
+`;
+      document.head.appendChild(st);
+    }
+
+    // Academic sessions for Payment History filters (school-scoped, not hardcoded)
+    let historySessions = [];
+    try {
+      const sessSnap = await getDocs(collection(db, "schools", sid, "academicSessions"));
+      historySessions = sessSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => !s.deleted);
+    } catch (e) {
+      try {
+        const fromPays = [...new Set((paymentsAll || []).map(p => String(p.session || p.sessionName || p.academicYear || "").trim()).filter(Boolean))];
+        historySessions = fromPays.map(n => ({ name: n }));
+      } catch (e2) { historySessions = []; }
+    }
+    historySessions.sort((a, b) => String(b.name || b.sessionName || "").localeCompare(String(a.name || a.sessionName || "")));
+
+    let histSessionFilter = "";
+    let histTermFilter = "";
+    // Prefer current academic period when available
+    try {
+      const cur = await getDoc(doc(db, "schools", sid, "academicState", "current"));
+      if (cur.exists()) {
+        const d = cur.data() || {};
+        histSessionFilter = String(d.sessionName || d.session || "").trim();
+        histTermFilter = String(d.termName || d.term || "").trim();
+      }
+    } catch (e) {}
+    if (!histSessionFilter && historySessions.length) {
+      histSessionFilter = String(historySessions[0].name || historySessions[0].sessionName || "").trim();
+    }
+    // Normalize term to First/Second/Third Term labels when possible
+    const TERM_OPTIONS = ["First Term", "Second Term", "Third Term"];
+    const normalizeTerm = t => {
+      const s = String(t || "").toLowerCase();
+      if (s.includes("first") || s === "1" || s === "term 1") return "First Term";
+      if (s.includes("second") || s === "2" || s === "term 2") return "Second Term";
+      if (s.includes("third") || s === "3" || s === "term 3") return "Third Term";
+      return String(t || "").trim();
+    };
+    if (histTermFilter) histTermFilter = normalizeTerm(histTermFilter) || histTermFilter;
+
+    const paymentSessionOf = p => String(p.session || p.sessionName || p.academicYear || p.academicSession || "").trim();
+    const paymentTermOf = p => normalizeTerm(p.term || p.termName || "") || String(p.term || p.termName || "").trim();
+    const sessionsMatch = (a, b) => {
+      const x = String(a || "").trim().toLowerCase(), y = String(b || "").trim().toLowerCase();
+      if (!x || !y) return false;
+      return x === y || x.replace(/\s+/g, "") === y.replace(/\s+/g, "");
+    };
+
     function renderHistory() {
       histHost.replaceChildren();
-      const list = (paymentsAll || []).slice().sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-      if (!list.length) {
-        histHost.append(el("div", { class: "school-empty", text: "No payment history yet for this child." }));
+
+      // Filter controls
+      const sessionOpts = [["", "— Select Academic Year —"]];
+      const seenSess = new Set();
+      historySessions.forEach(s => {
+        const n = String(s.name || s.sessionName || "").trim();
+        if (n && !seenSess.has(n.toLowerCase())) {
+          seenSess.add(n.toLowerCase());
+          sessionOpts.push([n, n]);
+        }
+      });
+      // Include any session values present on payments but missing from academicSessions
+      (paymentsAll || []).forEach(p => {
+        const n = paymentSessionOf(p);
+        if (n && !seenSess.has(n.toLowerCase())) {
+          seenSess.add(n.toLowerCase());
+          sessionOpts.push([n, n]);
+        }
+      });
+      const sessionSel = nkSelect("histSession", sessionOpts, histSessionFilter);
+      const termSel = nkSelect("histTerm", [["", "— Select Term —"], ...TERM_OPTIONS.map(t => [t, t])], histTermFilter);
+      sessionSel.onchange = () => { histSessionFilter = sessionSel.value; renderHistory(); };
+      termSel.onchange = () => { histTermFilter = termSel.value; renderHistory(); };
+
+      histHost.append(
+        el("div", { class: "nfb-fees-filters" },
+          el("div", null, el("label", { text: "Academic Year" }), sessionSel),
+          el("div", null, el("label", { text: "Term" }), termSel)
+        )
+      );
+
+      if (!histSessionFilter || !histTermFilter) {
+        histHost.append(el("div", { class: "school-empty", text: "Select an Academic Year and Term to view payment history." }));
         return;
       }
+
+      const list = (paymentsAll || [])
+        .filter(p => sessionsMatch(paymentSessionOf(p), histSessionFilter) && sessionsMatch(paymentTermOf(p), histTermFilter))
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+      if (!list.length) {
+        histHost.append(el("div", { class: "school-empty", text: "No Payment Records Found" }));
+        return;
+      }
+
       list.forEach(p => {
         const isPaid = isPaidStatus(p.status);
         const isRejected = isRejectedStatus(p.status);
         const isPending = isPendingStatus(p.status);
-        const card = el("div", { class: "school-card", style: "margin-bottom:10px" });
+        const card = el("div", { class: "nfb-hist-card" });
         card.append(
-          el("strong", { text: p.feeTitle || p.category || "Fee" }),
-          el("p", { text: "Child: " + (p.studentName || childName) }),
-          el("p", { text: "Amount: " + money(p.amount) }),
-          el("p", { text: "Sender: " + (p.senderName || "—") }),
-          el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
-          el("p", { class: "school-muted", text: "Date: " + fmtDate(p.createdAt) }),
-          el("p", null, el("span", { class: "nk-badge " + statusBadgeClass(p.status), text: statusBadgeText(p.status) }))
+          el("div", { style: "display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center" },
+            el("strong", { style: "font-size:15px;color:#0f2f22", text: p.feeTitle || p.category || "Fee" }),
+            isPaid
+              ? el("span", { class: "nfb-paid-mark" }, el("span", { class: "nfb-paid-check", text: "✓" }), el("span", { text: "PAID" }))
+              : el("span", { class: "nk-badge " + statusBadgeClass(p.status), text: statusBadgeText(p.status) })
+          ),
+          el("div", { class: "nfb-hist-grid" },
+            el("div", null, el("span", { text: "Child's Name" }), el("strong", { style: "display:block", text: p.studentName || childName })),
+            el("div", null, el("span", { text: "Student ID" }), el("strong", { style: "display:block", text: p.studentId || studentIdLabel || "—" })),
+            el("div", null, el("span", { text: "Class" }), el("strong", { style: "display:block", text: [p.className, p.sectionName].filter(Boolean).join(" · ") || childClassLabel })),
+            el("div", null, el("span", { text: "Fee Title" }), el("strong", { style: "display:block", text: p.feeTitle || p.category || "—" })),
+            el("div", null, el("span", { text: "Academic Year" }), el("strong", { style: "display:block", text: paymentSessionOf(p) || "—" })),
+            el("div", null, el("span", { text: "Term" }), el("strong", { style: "display:block", text: paymentTermOf(p) || "—" })),
+            el("div", null, el("span", { text: "Amount Paid" }), el("strong", { style: "display:block", text: money(p.amount) })),
+            el("div", null, el("span", { text: "Payment Date" }), el("strong", { style: "display:block", text: fmtDate(p.createdAt || p.paidAt || p.approvedAt) })),
+            el("div", null, el("span", { text: "Payment Status" }), el("strong", { style: "display:block", text: statusBadgeText(p.status) }))
+          )
         );
         if (isRejected && p.rejectReason) {
-          card.append(el("p", { style: "color:#9b1c1c", text: "Rejection reason: " + p.rejectReason }));
+          card.append(el("p", { style: "color:#9b1c1c;margin:8px 0 0;font-size:13px", text: "Rejection reason: " + p.rejectReason }));
         }
-        const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" });
+        const acts = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" });
         acts.append(el("button", {
           type: "button", class: "school-btn secondary", text: "View Payment Details",
           onclick: () => openDialog("Payment Details", el("div", null,
             el("p", { text: "Fee: " + (p.feeTitle || p.category || "—") }),
-            el("p", { text: "Child: " + (p.studentName || "—") }),
-            el("p", { text: "Student ID: " + (p.studentId || p.id || "—") }),
-            el("p", { text: "Class: " + ([p.className, p.sectionName].filter(Boolean).join(" · ") || "—") }),
+            el("p", { text: "Child: " + (p.studentName || childName || "—") }),
+            el("p", { text: "Student ID: " + (p.studentId || studentIdLabel || "—") }),
+            el("p", { text: "Class: " + ([p.className, p.sectionName].filter(Boolean).join(" · ") || childClassLabel) }),
+            el("p", { text: "Academic Year: " + (paymentSessionOf(p) || "—") }),
+            el("p", { text: "Term: " + (paymentTermOf(p) || "—") }),
             el("p", { text: "Amount: " + money(p.amount) }),
             el("p", { text: "Sender: " + (p.senderName || "—") }),
             el("p", { text: "Method: " + (p.paymentMethod || p.bankName || "—") }),
             el("p", { text: "Txn Ref: " + (p.transactionRef || p.reference || "—") }),
-            el("p", { text: "Date: " + fmtDate(p.createdAt) }),
             el("p", { text: "Status: " + statusBadgeText(p.status) }),
-            isRejected && p.rejectReason ? el("p", { text: "Reason: " + p.rejectReason }) : null,
-            isPaid && p.officialReceiptNo ? el("p", { text: "Receipt: " + p.officialReceiptNo }) : null
-          ), [el("button", { class: "btn-sm", text: "Close", onclick: closeDialog })])
+            el("p", { text: "Date: " + fmtDate(p.createdAt || p.paidAt) }),
+            p.officialReceiptNo ? el("p", { text: "Receipt No: " + p.officialReceiptNo }) : null,
+            isRejected && p.rejectReason ? el("p", { style: "color:#9b1c1c", text: "Rejection: " + p.rejectReason }) : null
+          ))
         }));
-        if (isPaid && p.officialReceiptNo) {
+        if (isPaid) {
           acts.append(el("button", {
-            type: "button", class: "school-btn secondary", text: "Print Payment Receipt",
+            type: "button", class: "school-btn", text: "Print Payment Receipt",
             onclick: () => {
               const html = buildParentOfficialReceiptHtml(p, child, schoolInfo);
               const w = window.open("", "_blank");
@@ -5931,6 +6061,7 @@ async function renderParentSection(section) {
         histHost.append(card);
       });
     }
+
 
     renderMakePayment();
     renderHistory();
@@ -7416,9 +7547,9 @@ const MENU = [
   ], "Teachers and staff accounts."),
 
   group("class-management", "Class Management", "school",
-    "The standard nine classes are created automatically for every school. Manage subjects and view students for each class.", [
-    L("Class Management", "nk-class-management", { hint: "Nursery 1–2, Primary 1–6 and Advanced Class. No setup or template selection is required." })
-  ], "Manage the school's nine standard classes."),
+    "Standard classes (Nursery–SS + Advanced) are created automatically for every school. Manage subjects and view students for each class.", [
+    L("Class Management", "nk-class-management", { hint: "Nursery 1–2, Primary 1–6, JSS 1–3, SS 1–3 and Advanced Class. Admins can also add custom classes." })
+  ], "Manage the school's standard and custom classes."),
 
   group("students", "Students Management", "users",
     "Register students and manage student records. Choose a school at the top of each page.", [
@@ -13346,6 +13477,8 @@ const NAFBASE_STANDARD_CLASSES = [
   ["NURSERY 1", "nursery"], ["NURSERY 2", "nursery"],
   ["PRIMARY 1", "primary"], ["PRIMARY 2", "primary"], ["PRIMARY 3", "primary"],
   ["PRIMARY 4", "primary"], ["PRIMARY 5", "primary"], ["PRIMARY 6", "primary"],
+  ["JSS 1", "jss"], ["JSS 2", "jss"], ["JSS 3", "jss"],
+  ["SS 1", "ss"], ["SS 2", "ss"], ["SS 3", "ss"],
   ["ADVANCED CLASS", "advanced"]
 ];
 async function nkEnsureDefaultClasses(ctx) {
@@ -13362,7 +13495,7 @@ async function nkEnsureDefaultClasses(ctx) {
     if (old) b.update(ref, data);
     else b.set(ref, { ...data, createdAt: serverTimestamp(), createdBy: ctx.uid });
   });
-  const meta = { action: "class.seed.standard", label: "Ensured standard nine classes for school", type: "schoolClasses", name: missing.map(x => x[0]).join(", ") };
+  const meta = { action: "class.seed.standard", label: "Ensured standard classes (Nursery–SS + Advanced) for school", type: "schoolClasses", name: missing.map(x => x[0]).join(", ") };
   nkLogInto(b, ctx, meta);
   await b.commit();
 }
@@ -13486,11 +13619,54 @@ async function nkClassesManagementModule(ctx, host) {
       return { cells: [c.name || "—", String(kids.length), uniqueSubs.length ? uniqueSubs.map(x => x.name).join(", ") : "-", ...(ctx.readOnly ? [] : [{ act: el("div", { class: "nk-class-actions" }, actions) }])] };
     });
     const table = nkTable(["Class", "Students", "Subjects", ...(!ctx.owner ? [] : [""])], rows, "Standard classes are being prepared for this school.");
+    const addBar = ctx.owner && !ctx.readOnly ? el("div", { class: "nk-class-add", style: "margin-top:16px" },
+      el("p", { class: "nk-note", style: "margin:0 0 8px", text: "Add a custom class for this school only. It becomes available immediately in Student Registration, Marks, Results and related modules." }),
+      nkBtn("Add class", act(() => addCustomClass()), "primary")
+    ) : null;
     host.replaceChildren(el("div", { class: "nk nk-class-mgmt" },
       el("h2", { class: "nk-class-title", text: "CLASS MANAGEMENT" }),
-      el("p", { class: "nk-note", text: "These nine standard classes are available in every school. Class selections throughout NAFBASE use this same list." }),
-      table, msg, details));
+      el("p", { class: "nk-note", text: "Standard classes (Nursery, Primary, JSS, SS, Advanced) are available in every school. You can also add custom classes below. Class selections throughout NAFBASE use this same list." }),
+      table, addBar, msg, details));
   };
+
+  const addCustomClass = async () => {
+    requireOwner();
+    const nameIn = nkInput("className", "");
+    const levelSel = nkSelect("level", [
+      ["custom", "Custom"], ["nursery", "Nursery"], ["primary", "Primary"],
+      ["jss", "JSS"], ["ss", "SS"], ["advanced", "Advanced"]
+    ], "custom");
+    const capacityIn = nkInput("capacity", "", { type: "number", min: "0", placeholder: "Optional" });
+    const ok = await nkFormDialog("Add class", "Saved only for this school. Other schools are not affected.", [
+      { k: "name", label: "Class name *", node: nameIn },
+      { k: "level", label: "Level", node: levelSel },
+      { k: "capacity", label: "Capacity (optional)", node: capacityIn }
+    ], "Create class", x => {
+      const name = String(x.name || "").trim();
+      if (name.length < 2) throw new Error("Enter a class name.");
+      if (liveClasses.some(c => nkLc(c.name) === nkLc(name))) throw new Error("A class with this name already exists in this school.");
+      return { name, level: x.level || "custom", capacity: x.capacity };
+    });
+    if (!ok) return;
+    const name = ok.name;
+    const meta = { action: "class.create", label: "Created class " + name, type: "schoolClasses", name };
+    await nkRun(ctx, meta, async () => {
+      const b = writeBatch(db);
+      const ref = doc(nkCol(ctx, "schoolClasses"));
+      const capacity = ok.capacity === "" || ok.capacity == null ? null : Number(ok.capacity);
+      b.set(ref, {
+        schoolId: ctx.schoolId, name, level: ok.level || "custom",
+        capacity: Number.isFinite(capacity) ? capacity : null,
+        status: "active", deleted: false, custom: true,
+        createdAt: serverTimestamp(), createdBy: ctx.uid, ...nkStamp(ctx)
+      });
+      nkLogInto(b, ctx, { ...meta, id: ref.id });
+      await b.commit();
+    });
+    toast("Class created: " + name);
+    reload();
+  };
+
   draw();
 }
 
@@ -14984,6 +15160,8 @@ async function nkOwnerShell(item, token, build) {
       const ownerCtx = nkCtxOwner(school);
       // Ensure schoolCode exists for sequential Student IDs (non-blocking).
       nkEnsureSchoolCode(school.id, school.name || school.schoolName || "").catch(() => {});
+      // Seed standard classes (Nursery–SS + Advanced) for every school, non-blocking.
+      try { const __ctx = nkCtxOwner(school); nkEnsureDefaultClasses(__ctx).catch(() => {}); } catch (_e) {}
       // Never block the entire Platform Owner dashboard on class seeding.
       // Each module renders immediately; Class Management initializes defaults locally.
       build(ownerCtx, school, holder, panelHost);
