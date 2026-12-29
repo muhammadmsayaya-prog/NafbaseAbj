@@ -12715,8 +12715,8 @@ async function nkSaveStudent(ctx, existing, v) {
       nkLogInto(b, ctx, { action: "student.parent.link", label: "Linked student " + studentDocId + " to parent " + v.parent.uid, type: "link", id: studentDocId, name: v.fullName });
       await b.commit();
     }
-    // Refresh Parent mirror so Linked Children and fees stay accurate.
-    if (ctx.owner && typeof window.NAFBASEParentSyncSchool === "function") {
+    // Refresh Parent mirror so Linked Children appear for the selected parent.
+    if (typeof window.NAFBASEParentSyncSchool === "function") {
       try { await window.NAFBASEParentSyncSchool(ctx.schoolId); } catch (e) { console.warn("Parent mirror refresh after student save:", e); }
     }
     return studentDocId;
@@ -12797,7 +12797,7 @@ async function nkStudentForm(ctx, o) {
   };
   if (classSel.tagName === "SELECT") classSel.addEventListener("change", () => { armHost.innerHTML = ""; drawArms(); drawSections(); }); drawArms(); drawSections();
   const sessionCtl = liveSessions.length ? nkSelect("session", [["", "— Select session —"], ...liveSessions.filter(s => nkLc(s.status) !== "closed" || (ex && ex.session === s.name)).map(s => [s.name, s.name])], ex ? ex.session : ((liveSessions.find(s => nkLc(s.status) === "current") || {}).name || "")) : nkInput("session", ex && ex.session, { placeholder: "e.g. 2026/2027" });
-  const parentSel = nkSelect("parent", [["", parents.length ? "— Select parent / sponsor —" : "— Create a parent account first —"], ...parents.map(p => [p.uid, p.uid + " · " + p.fullName])], ex ? ex.parentUid : "");
+  const parentSel = nkSelect("parent", [["", parents.length ? "— Select parent / sponsor —" : "— Create a parent account first —"], ...parents.map(p => [p.uid || p.id, (p.uid || p.id) + " · " + (p.fullName || "")])], ex ? ex.parentUid : "");
   if (ex && ex.parentUid && !parents.some(p => p.uid === ex.parentUid)) parentSel.append(el("option", { value: ex.parentUid, text: ex.parentUid + " · " + (ex.parentName || "") + " (unavailable)" }));
   if (ex) parentSel.value = ex.parentUid || (o.parentUid || "");
   if (o.parentUid && !ex) parentSel.value = o.parentUid;
@@ -12856,8 +12856,9 @@ async function nkStudentForm(ctx, o) {
         additionalInfo: ex ? ((fd.get("additionalInfo") || "").trim() || (ex.additionalInfo || "")) : "",
         status: ex ? (fd.get("status") || ex.status || "active") : "active"
       };
-      v.parent = o.parents.find(p => p.uid === fd.get("parent"))
+      v.parent = o.parents.find(p => String(p.uid || p.id) === String(fd.get("parent") || ""))
         || (ex && ex.parentUid ? { uid: ex.parentUid, fullName: ex.parentName || "", relationship: ex.parentRelationship || "" } : null);
+      if (v.parent && !v.parent.uid) v.parent = { ...v.parent, uid: v.parent.id || fd.get("parent") };
       if (v.fullName.length < 2) throw new Error("Enter the student's full name.");
       if (!v.gender) throw new Error("Select the gender.");
       if (!v.className) throw new Error("Choose the class.");
@@ -16627,13 +16628,13 @@ async function nfbSyncParentSchoolData(schoolId){
  // Only active Parent accounts (users + accountGate) are eligible for a Parent mirror.
  // A stale parentUid on a student record must never create or receive a Parent account.
  const activeParentEntries=Object.entries(members)
-   .filter(([m])=>m&&m.role==='parent'&&m.active===true);
+   .filter(([authUid,m])=>m&&m.role==='parent'&&m.active===true);
  const activeParentUids=new Set(activeParentEntries.map(([uid])=>String(uid)));
  // School account records use human-readable IDs such as SP0001 in
  // students.parentUid, while Firestore parent membership is keyed by the Auth UID.
  // Bridge those identifiers explicitly; never assume they are the same.
  const parentAuthUidByAccountUid=new Map(activeParentEntries
-   .filter(([m])=>m.accountUid)
+   .filter(([,m])=>m&&m.accountUid)
    .map(([authUid,m])=>[String(m.accountUid),String(authUid)]));
  const normalizeParentUid=value=>{
    const raw=String(value||'');
