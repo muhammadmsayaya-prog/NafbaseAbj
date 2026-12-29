@@ -2724,8 +2724,8 @@ async function tResults(host) {
       const position = st.max ? lastRank : "—", grade = st.max ? tGradeFromRules(st.pct, rules) : "—";
       const approval = st.pending ? "Provisional · pending approval" : "All recorded marks approved";
       const orderedSubjects = [...st.subjects.values()].sort((a,b)=>a.subjectName.localeCompare(b.subjectName));
-      sheetRows.push([group.className, position, st.name, st.id, st.subjects.size, st.got, st.max, st.pct + "%", grade, approval]);
-      csv.push([group.className, position, st.name, st.id, st.subjects.size, st.got, st.max, st.pct, grade, approval]);
+      sheetRows.push([group.className, position, st.name, st.studentId || st.id, st.subjects.size, st.got, st.max, st.pct + "%", grade, approval]);
+      csv.push([group.className, position, st.name, st.studentId || st.id, st.subjects.size, st.got, st.max, st.pct, grade, approval]);
       generatedSheetRecords.push({ classId: group.classId, className: group.className, studentId: st.studentId,
         studentName: st.name, subjectCount: st.subjects.size,
         totalScore: st.got, totalMaxScore: st.max, average: st.pct, grade, position,
@@ -5412,7 +5412,7 @@ async function renderParentSection(section) {
         el("header", { class:"nafbase-print-head" }, el("h2", { text:schoolInfo.name || schoolInfo.schoolName || "NAFBASE SCHOOLS ABJ" }),
           schoolInfo.address ? el("p", { text:schoolInfo.address }) : null, schoolInfo.phone ? el("p", { text:"Phone: " + schoolInfo.phone }) : null),
         el("h2", { class:"nafbase-print-title", text:String(cert.ctype || "SCHOOL").replace(/_/g," ").toUpperCase() + " CERTIFICATE" }),
-        el("p", { style:"text-align:center;margin:28px 8px;line-height:1.8", text:"This is to certify that " + (cert.studentName || child?.fullName || "the student") + " (Student ID: " + (cert.studentId || (child && child.id) || "" + ") " + (cert.certificateText || "has a verified record with this school.") }),
+        el("p", { style:"text-align:center;margin:28px 8px;line-height:1.8", text:"This is to certify that " + (cert.studentName || child?.fullName || "the student") + " (Student ID: " + (cert.studentId || (child && child.id) || "") + ") " + (cert.certificateText || "has a verified record with this school.") }),
         cert.notes ? el("p", { text:cert.notes }) : null,
         el("div", { class:"nafbase-print-signatures" }, el("div", { text:"School Administrator" }), el("div", { text:"Principal / Headteacher" })),
         el("p", { style:"text-align:center;font-size:10px", text:"Serial No.: " + (cert.serialNo || "—") + " · Date: " + (cert.date || "—") }));
@@ -7937,8 +7937,10 @@ async function registerSchool(values) {
   if (!id) throw new Error("Could not create a unique School ID. Please try again.");
   const school = { id, name: values.name.trim() };
   const batch = writeBatch(db);
+  const schoolCode = nkSuggestSchoolCode(values.name, id);
   batch.set(doc(db, "schools", id), {
     schoolId: id, ...cleanSchoolFields(values), status: values.status,
+    schoolCode,
     managementProfile: "nafbase_standard_school",
     createdAt: serverTimestamp(), createdBy: currentOwner.uid, updatedAt: serverTimestamp(), updatedBy: currentOwner.uid
   });
@@ -8872,6 +8874,79 @@ function validateUser(v, existing) {
 
 const USER_UID_PREFIX = { head: "HEAD", principal: "PRN", vice_principal: "VPN", teacher: "TCH", form_master: "FM", accountant: "ACC", librarian: "LIB", parent: "SP", staff: "STF" };
 /* Readable, never-reused ID (HEAD0001, TCH0002, SP0003 ...). One counter per school (or one platform counter when no school is linked), moved +1 inside a transaction. */
+
+/* ---- School Code + sequential Student ID (SCHOOLCODE-0001) ----
+   Each school has a unique schoolCode. New students receive CODE-#### via a
+   concurrency-safe counter at schools/{schoolId}/uidCounters/STU.
+   Existing student document IDs are never rewritten. */
+const NFB_KNOWN_SCHOOL_CODES = [
+  { test: n => /sabeelil[\s-]*huda/i.test(n) || /madrasatu\s+sabeelil/i.test(n), code: "SBH" },
+  { test: n => /farhan/i.test(n) && (/tahfeez/i.test(n) || /qur.?an/i.test(n)), code: "FLTQK" }
+];
+function nkSuggestSchoolCode(name, schoolId) {
+  const n = String(name || "");
+  for (const row of NFB_KNOWN_SCHOOL_CODES) {
+    if (row.test(n)) return row.code;
+  }
+  const stop = /^(the|and|for|of|al|el|school|madrasatu|islamic|islamiyyah|academy|college|nursery|primary|secondary)$/i;
+  const words = n.replace(/[^a-zA-Z\s]/g, " ").split(/\s+/).filter(w => w.length > 1 && !stop.test(w));
+  let code = words.map(w => w[0]).join("").toUpperCase().replace(/[^A-Z]/g, "");
+  if (code.length < 2) code = n.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, 6);
+  if (code.length < 2) code = String(schoolId || "SCH").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6) || "SCH";
+  return code.slice(0, 8);
+}
+function nkFormatStudentId(schoolCode, seq) {
+  const code = String(schoolCode || "SCH").toUpperCase().replace(/[^A-Z0-9]/g, "") || "SCH";
+  const n = Number(seq) || 0;
+  if (n < 1 || n > 9999) throw new Error("Student ID sequence must be between 0001 and 9999 for school code " + code + ".");
+  return code + "-" + String(n).padStart(4, "0");
+}
+async function nkEnsureSchoolCode(schoolId, schoolName) {
+  const ref = doc(db, "schools", schoolId);
+  const snap = await getDoc(ref);
+  const data = snap.exists() ? snap.data() : {};
+  let code = String(data.schoolCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code) return code;
+  code = nkSuggestSchoolCode(data.name || schoolName || schoolId, schoolId);
+  // Avoid colliding with another school's published code when possible
+  try {
+    const all = await getDocs(collection(db, "schools"));
+    const used = new Set();
+    all.docs.forEach(d => {
+      if (d.id === schoolId) return;
+      const c = String((d.data() || {}).schoolCode || "").trim().toUpperCase();
+      if (c) used.add(c);
+    });
+    let base = code, i = 2;
+    while (used.has(code) && i < 50) {
+      code = (base + String(i)).slice(0, 8);
+      i++;
+    }
+  } catch (e) { /* listing may be restricted; keep suggested code */ }
+  await setDoc(ref, { schoolCode: code, updatedAt: serverTimestamp() }, { merge: true });
+  return code;
+}
+async function nkAllocateStudentId(ctx) {
+  const schoolCode = await nkEnsureSchoolCode(ctx.schoolId, ctx.schoolName || "");
+  const cRef = nkDoc(ctx, "uidCounters", "STU");
+  const allocated = await runTransaction(db, async tx => {
+    const cSnap = await tx.get(cRef);
+    const next = (cSnap.exists() ? Number(cSnap.data().last) || 0 : 0) + 1;
+    if (next > 9999) {
+      throw new Error("School " + schoolCode + " has reached the maximum of 9999 student IDs (format CODE-0001 to CODE-9999). Contact the Platform Owner before registering more students.");
+    }
+    tx.set(cRef, {
+      prefix: "STU",
+      schoolCode,
+      schoolId: ctx.schoolId,
+      last: next,
+      updatedAt: serverTimestamp()
+    });
+    return { studentId: nkFormatStudentId(schoolCode, next), seq: next, schoolCode };
+  });
+  return allocated;
+}
+
 async function nextUserUid(role, schoolId) {
   const prefix = USER_UID_PREFIX[role] || "USR";
   const ref = schoolId ? doc(db, "schools", schoolId, "uidCounters", prefix) : doc(db, "platformSettings", "uid-" + prefix);
@@ -12205,7 +12280,7 @@ const _nkRestoreAccount = nkRestoreAccount;
 nkRestoreAccount = async function (ctx, acc) { const r = await _nkRestoreAccount(ctx, acc); await nkSyncSafe(ctx, acc.uid, false); return r; };
 const _nkPermanentAccountFlow = nkPermanentAccountFlow;
 nkPermanentAccountFlow = async function (ctx, acc, after) { const r = await _nkPermanentAccountFlow(ctx, acc, after); await nkSyncSafe(ctx, acc.uid, false); return r; };
-const _nkStudentLinkWrite = nkStudentLinkWrite;
+/* Student link write is wrapped after its definition (see STUDENTS section). */
 /* ---------- account form ---------- */
 async function nkAccountForm(ctx, o) {
   const ex = o.existing || null;
@@ -12569,7 +12644,7 @@ async function nkPermissionsDialog(ctx, acc, after) {
 }
 
 /* =====================================================================
-   STUDENTS — records only (no login, no UID); internal database ID is automatic
+   STUDENTS — records only (no login); Student ID = SCHOOLCODE-0001 sequential per school
    ===================================================================== */
 async function nkStudentLinkWrite(ctx, student, newParent, oldParentUid) {
   const b = writeBatch(db);
@@ -12583,35 +12658,71 @@ async function nkSaveStudent(ctx, existing, v) {
   if (!nkCan(ctx, "records.manage")) throw new Error("The Platform Owner has not given you permission to change student records.");
   const meta = { action: existing ? "student.update" : "student.register", label: existing ? "Edited student record" : "Registered student", type: "student", id: existing ? existing.id : "", name: v.fullName };
   return nkRun(ctx, meta, async () => {
-    const b = writeBatch(db);
-    const ref = existing ? nkDoc(ctx, "students", existing.id) : doc(nkCol(ctx, "students"));
     const parentChanged = !existing || existing.parentUid !== v.parent.uid;
-    // Only new student records inherit the school's current period; editing an existing
-    // student never overwrites the student's historical admission/session information.
+    // Only new student records inherit the school's current period; editing never
+    // overwrites historical session fields or changes the Student ID.
     let currentAcademic = {};
     if (!existing) { const a = await getDoc(nkPointer(ctx)); currentAcademic = a.exists() ? a.data() : {}; }
     const selectedSession = v.session || currentAcademic.sessionName || "";
-    const data = { schoolId: ctx.schoolId, fullName: v.fullName, dob: v.dob, gender: v.gender, photo: v.photo || "", photoDataUrl: v.photo || v.photoDataUrl || "",
-      className: v.className, classId: v.classId, arm: v.arm || "", sectionId: v.sectionId || "", sectionName: v.sectionName || v.section || "", section: v.sectionName || v.section || "", sections: v.sectionName ? [v.sectionName] : [], session: selectedSession, sessionId: existing ? (existing.sessionId || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.sessionId || "") : ""), currentTermId: existing ? (existing.currentTermId || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.termId || "") : ""), currentTermName: existing ? (existing.currentTermName || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.termName || "") : ""), parentUid: v.parent.uid, parentName: v.parent.fullName,
-      parentRelationship: v.parent.relationship || "", additionalInfo: v.additionalInfo, status: v.status, updatedAt: serverTimestamp(), updatedBy: ctx.uid };
-    if (existing) b.update(ref, data);
-    else b.set(ref, { ...data, internalId: ref.id, deleted: false, createdAt: serverTimestamp(), createdBy: ctx.uid, createdByName: ctx.name });
-    if (parentChanged) {
-      if (existing && existing.parentUid) b.update(nkDoc(ctx, "users", existing.parentUid), { studentIds: arrayRemove(ref.id), updatedAt: serverTimestamp(), updatedBy: ctx.uid });
-      b.update(nkDoc(ctx, "users", v.parent.uid), { studentIds: arrayUnion(ref.id), updatedAt: serverTimestamp(), updatedBy: ctx.uid });
+    const data = {
+      schoolId: ctx.schoolId, fullName: v.fullName, dob: v.dob, gender: v.gender,
+      photo: v.photo || "", photoDataUrl: v.photo || v.photoDataUrl || "",
+      className: v.className, classId: v.classId, arm: v.arm || "",
+      sectionId: v.sectionId || "", sectionName: v.sectionName || v.section || "",
+      section: v.sectionName || v.section || "", sections: v.sectionName ? [v.sectionName] : [],
+      session: selectedSession,
+      sessionId: existing ? (existing.sessionId || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.sessionId || "") : ""),
+      currentTermId: existing ? (existing.currentTermId || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.termId || "") : ""),
+      currentTermName: existing ? (existing.currentTermName || "") : (nkLc(selectedSession) === nkLc(currentAcademic.sessionName) ? (currentAcademic.termName || "") : ""),
+      parentUid: v.parent.uid, parentName: v.parent.fullName,
+      parentRelationship: v.parent.relationship || "", additionalInfo: v.additionalInfo,
+      status: v.status, updatedAt: serverTimestamp(), updatedBy: ctx.uid
+    };
+    let studentDocId;
+    if (existing) {
+      studentDocId = existing.id;
+      const ref = nkDoc(ctx, "students", existing.id);
+      const b = writeBatch(db);
+      b.update(ref, data);
+      if (parentChanged) {
+        if (existing.parentUid) b.update(nkDoc(ctx, "users", existing.parentUid), { studentIds: arrayRemove(existing.id), updatedAt: serverTimestamp(), updatedBy: ctx.uid });
+        b.update(nkDoc(ctx, "users", v.parent.uid), { studentIds: arrayUnion(existing.id), updatedAt: serverTimestamp(), updatedBy: ctx.uid });
+      }
+      nkLogInto(b, ctx, { ...meta, id: existing.id });
+      if (parentChanged) nkLogInto(b, ctx, { action: "student.parent.link", label: "Linked student to parent " + v.parent.uid, type: "link", id: existing.id, name: v.fullName });
+      await b.commit();
+    } else {
+      // Sequential school-specific Student ID: SCHOOLCODE-0001 (exactly four digits).
+      const allocated = await nkAllocateStudentId(ctx);
+      studentDocId = allocated.studentId;
+      const clash = await getDoc(nkDoc(ctx, "students", studentDocId));
+      if (clash.exists()) throw new Error("Student ID " + studentDocId + " already exists. Try again to allocate the next number.");
+      const ref = nkDoc(ctx, "students", studentDocId);
+      const b = writeBatch(db);
+      b.set(ref, {
+        ...data,
+        studentId: studentDocId,
+        schoolCode: allocated.schoolCode,
+        studentSeq: allocated.seq,
+        internalId: studentDocId,
+        deleted: false,
+        createdAt: serverTimestamp(),
+        createdBy: ctx.uid,
+        createdByName: ctx.name
+      });
+      b.update(nkDoc(ctx, "users", v.parent.uid), { studentIds: arrayUnion(studentDocId), updatedAt: serverTimestamp(), updatedBy: ctx.uid });
+      nkLogInto(b, ctx, { ...meta, id: studentDocId, name: v.fullName + " · " + studentDocId });
+      nkLogInto(b, ctx, { action: "student.parent.link", label: "Linked student " + studentDocId + " to parent " + v.parent.uid, type: "link", id: studentDocId, name: v.fullName });
+      await b.commit();
     }
-    nkLogInto(b, ctx, { ...meta, id: ref.id });
-    if (parentChanged) nkLogInto(b, ctx, { action: "student.parent.link", label: "Linked student to parent " + v.parent.uid, type: "link", id: ref.id, name: v.fullName });
-    await b.commit();
-    // A newly registered or re-linked student must appear immediately in the
-    // correct Parent account's Linked Children list and parent data mirror.
-    // Always refresh parent mirror so Class/Section changes reach Parent Dashboard and fee visibility.
+    // Refresh Parent mirror so Linked Children and fees stay accurate.
     if (ctx.owner && typeof window.NAFBASEParentSyncSchool === "function") {
       try { await window.NAFBASEParentSyncSchool(ctx.schoolId); } catch (e) { console.warn("Parent mirror refresh after student save:", e); }
     }
-    return ref.id;
+    return studentDocId;
   });
 }
+const _nkStudentLinkWrite = nkStudentLinkWrite;
 nkStudentLinkWrite = async function (ctx, student, newParent, oldParentUid) {
   const r = await _nkStudentLinkWrite(ctx, student, newParent, oldParentUid);
   if (newParent && newParent.uid) await nkSyncSafe(ctx, newParent.uid, false);
@@ -12710,7 +12821,7 @@ async function nkStudentForm(ctx, o) {
   const form = el("form", { class: "nk-panel", novalidate: true },
     el("h3", { style: "margin:0 0 12px", text: ex ? "Edit student" : "Register student" }),
     grid,
-    el("p", { class: "nk-note", text: ex ? ("Internal ID: " + ex.id) : "An internal database ID is created automatically. Students have no login account and no UID. The current academic session is applied automatically." }),
+    el("p", { class: "nk-note", text: ex ? ("Internal ID: " + ex.id) : "Student ID is assigned automatically in the format SCHOOLCODE-0001 (for example SBH-0001). Students have no login account. The current academic session is applied automatically." }),
     msg,
     el("div", { style: "display:flex;gap:8px;margin-top:12px" }, submit, nkBtn("Cancel", () => o.onCancel && o.onCancel(), "sec")));
   form.addEventListener("submit", async event => {
@@ -14870,6 +14981,8 @@ async function nkOwnerShell(item, token, build) {
       const school = { id: sel.value, ...(fresh && fresh.exists() ? fresh.data() : schools.find(s => s.id === sel.value) || {}) };
       nkAutoPurgeExpired(nkCtxOwner(school)).catch(() => {});
       const ownerCtx = nkCtxOwner(school);
+      // Ensure schoolCode exists for sequential Student IDs (non-blocking).
+      nkEnsureSchoolCode(school.id, school.name || school.schoolName || "").catch(() => {});
       // Never block the entire Platform Owner dashboard on class seeding.
       // Each module renders immediately; Class Management initializes defaults locally.
       build(ownerCtx, school, holder, panelHost);
