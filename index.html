@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#00391d">
 <title>NAFBASE SCHOOLS ABJ | Platform Owner</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NAFBASE">
@@ -984,29 +984,19 @@ dialog::backdrop{background:#000a}
 /* ---------- Add to Home screen ---------- */
 (() => {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    // Relative path works on GitHub Pages (/NafbaseAbj/) and any subdirectory host.
-    navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then(reg => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then(function (reg) {
       try { reg.update(); } catch (e) {}
-      // Activate waiting worker without forcing a reload mid-login.
-      if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
-      reg.addEventListener("updatefound", () => {
-        const w = reg.installing;
-        if (!w) return;
-        w.addEventListener("statechange", () => {
-          if (w.state === "installed" && navigator.serviceWorker.controller) {
-            // New version ready; app continues with current session. Next navigation picks it up.
-            try { console.info("NAFBASE: an updated version is available."); } catch (e) {}
-          }
-        });
-      });
-    }).catch(err => { try { console.warn("NAFBASE SW register:", err); } catch (e) {} });
+      if (reg.waiting) {
+        try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+      }
+    }).catch(function () {});
   }
   const buttons = document.querySelectorAll(".install-btn"), help = document.querySelector(".install-help");
   const ua = navigator.userAgent;
   const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const inApp = /; wv\)|FBAN|FBAV|Instagram|Line\//i.test(ua);
   let prompt = null;
-  const hideAll = () => { buttons.forEach(b => b.classList.add("hidden")); help.classList.add("hidden"); };
+  const hideAll = () => { buttons.forEach(b => b.classList.add("hidden")); if (help) help.classList.add("hidden"); };
   const say = text => { help.textContent = text; help.classList.remove("hidden"); help.scrollIntoView({ block: "nearest" }); };
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) hideAll();
 

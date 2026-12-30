@@ -1,27 +1,14 @@
 {
   "name": "NAFBASE SCHOOLS ABJ",
   "short_name": "NAFBASE",
-  "description": "NAFBASE SCHOOLS ABJ \u2014 multi-school management platform for administrators, teachers, and parents.",
-  "id": "./",
+  "description": "NAFBASE SCHOOLS ABJ school management platform.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui",
-    "browser"
-  ],
   "orientation": "any",
-  "background_color": "#00391d",
   "theme_color": "#00391d",
+  "background_color": "#00391d",
   "lang": "en",
-  "dir": "ltr",
-  "categories": [
-    "education",
-    "productivity",
-    "business"
-  ],
-  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./icon-192.png",
